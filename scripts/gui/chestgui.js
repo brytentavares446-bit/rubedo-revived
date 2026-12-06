@@ -177,18 +177,72 @@ function takeItem(viewer, playerId, ref, expected) {
   openInventory(viewer, playerId);
 }
 
-/** Staff gives an item (back) to the target. @param {Player} viewer @param {string} playerId @param {number} index @param {string} expected */
-function giveItem(viewer, playerId, index, expected) {
+/** Same kind of item that can stack (same type, name, enchants...). @param {ItemStack} a @param {ItemStack} b */
+function stackable(a, b) {
+  try {
+    return a.isStackableWith(b);
+  } catch {
+    return sig(a).split("|")[0] === sig(b).split("|")[0] && (a.nameTag ?? "") === (b.nameTag ?? "");
+  }
+}
+
+/**
+ * Put one of the viewer's items into a chosen slot of the target's inventory
+ * (main inventory or hotbar only: slots 0-35, never armor or offhand).
+ * The slot must be empty, or hold the same item with room to stack.
+ * @param {Player} viewer @param {string} playerId
+ * @param {number} myIndex the viewer's slot @param {string} mySig what the viewer saw there
+ * @param {number} slot the target's slot @param {string} slotSig what the viewer saw in the target slot ("" = empty)
+ */
+function placeItem(viewer, playerId, myIndex, mySig, slot, slotSig) {
   const target = world.getPlayers().find((p) => p.id === playerId);
   if (!target) return openPlayers(viewer);
+  const back = () => openInventory(viewer, playerId);
   if (!canMoveItems(viewer, target)) {
     viewer.sendMessage(`${PREFIX} §cYou can't give items to ${target.name}`);
-    return openInventory(viewer, playerId);
+    return back();
   }
-  const res = moveItem(viewer, { kind: "inv", index }, target, expected);
-  viewer.sendMessage(`${PREFIX} ${res.startsWith("§a") ? `§aGave ${res.slice(2)} to ${target.name}` : res}`);
-  if (res.startsWith("§a")) console.warn(`[Rubedo] ${viewer.name} gave ${res.slice(2).replace(/§./g, "")} to ${target.name}`);
-  openGive(viewer, playerId);
+  if (!Number.isInteger(slot) || slot < 0 || slot > 35) return back(); // never armor/offhand
+  const mine = viewer.getComponent("minecraft:inventory")?.container;
+  const theirs = target.getComponent("minecraft:inventory")?.container;
+  if (!mine || !theirs || slot >= theirs.size) return back();
+  const item = mine.getItem(myIndex);
+  const there = theirs.getItem(slot);
+  if (!item || sig(item) !== mySig || sig(there) !== slotSig || item.typeId === GUI_ITEM) {
+    viewer.sendMessage(`${PREFIX} §cSomething changed since you opened the GUI. Refreshed.`);
+    return back();
+  }
+  const where = slot < 9 ? `hotbar slot ${slot + 1}` : `inventory slot ${slot - 8}`;
+  let moved;
+  if (!there) {
+    theirs.setItem(slot, item);
+    mine.setItem(myIndex, undefined);
+    moved = item.amount;
+  } else {
+    if (!stackable(there, item)) {
+      viewer.sendMessage(`${PREFIX} §cThat slot has a different item. Take it out first.`);
+      return back();
+    }
+    const room = there.maxAmount - there.amount;
+    if (room <= 0) {
+      viewer.sendMessage(`${PREFIX} §cThat stack is full`);
+      return back();
+    }
+    moved = Math.min(room, item.amount);
+    const grown = there.clone();
+    grown.amount = there.amount + moved;
+    theirs.setItem(slot, grown);
+    if (moved === item.amount) mine.setItem(myIndex, undefined);
+    else {
+      const rest = item.clone();
+      rest.amount = item.amount - moved;
+      mine.setItem(myIndex, rest);
+    }
+  }
+  const what = `${moved}x ${item.nameTag ?? item.typeId.replace(/^.*:/, "")}`;
+  viewer.sendMessage(`${PREFIX} §aPut ${what} in ${target.name}'s ${where}`);
+  console.warn(`[Rubedo] ${viewer.name} put ${what.replace(/§./g, "")} in ${target.name}'s ${where}`);
+  back();
 }
 
 // ── Inventory pages ──────────────────────────────────────────────────
@@ -260,7 +314,9 @@ const HELP = (/** @type {boolean} */ canMove) => ({
     "§7Row 5: §barmor §7(light blue) and §eoffhand §7(yellow)",
     "§7Coloured glass panes = empty slots",
     "§7Glass blocks in row 5 = section markers (hover them)",
-    ...(canMove ? ["", "§eClick an item to take it", "§eChest button: give your items to them"] : ["", "§7View only"]),
+    ...(canMove
+      ? ["", "§eClick an item to take it", "§eClick an empty slot to put an item there", "§eChest button: pick one of your items,", "§e  then the slot it goes in", "§7Armor and offhand can only be taken from"]
+      : ["", "§7View only"]),
   ],
 });
 
@@ -269,8 +325,9 @@ const HELP = (/** @type {boolean} */ canMove) => ({
  * Empty slots are coloured by section.
  * @param {(Slot | undefined)[]} slots @param {Player} p
  * @param {(index: number, item: ItemStack) => Slot} make
+ * @param {(index: number) => Slot | undefined} [makeEmpty]
  */
-function fillInventory(slots, p, make) {
+function fillInventory(slots, p, make, makeEmpty) {
   const inv = p.getComponent("minecraft:inventory")?.container;
   for (let i = 0; i < 36; i++) {
     const at = i < 9 ? 27 + i : i - 9; // hotbar -> row 4, main -> rows 1-3
@@ -278,7 +335,7 @@ function fillInventory(slots, p, make) {
     try {
       item = inv && i < inv.size ? inv.getItem(i) : undefined;
     } catch {}
-    slots[at] = item ? make(i, item) : emptySlot(i < 9 ? "hotbar" : "inventory");
+    slots[at] = item ? make(i, item) : (makeEmpty?.(i) ?? emptySlot(i < 9 ? "hotbar" : "inventory"));
   }
 }
 
@@ -298,11 +355,20 @@ function inventoryPage(viewer, playerId) {
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
 
-  fillInventory(slots, target, (index, item) => {
-    const s = itemSlot(item);
-    const expected = sig(item);
-    return { ...s, lore: [...(s.lore ?? []), ...hint], action: canMove ? () => takeItem(viewer, playerId, { kind: "inv", index }, expected) : undefined };
-  });
+  fillInventory(
+    slots,
+    target,
+    (index, item) => {
+      const s = itemSlot(item);
+      const expected = sig(item);
+      return { ...s, lore: [...(s.lore ?? []), ...hint], action: canMove ? () => takeItem(viewer, playerId, { kind: "inv", index }, expected) : undefined };
+    },
+    (index) => {
+      if (!canMove) return undefined;
+      const e = emptySlot(index < 9 ? "hotbar" : "inventory");
+      return { ...e, lore: ["§eClick to put one of your items here"], action: () => openPickItem(viewer, playerId, index) };
+    },
+  );
 
   const equip = target.getComponent("minecraft:equippable");
   const equipSlot = (/** @type {EquipmentSlot} */ slot, /** @type {number} */ at, /** @type {"armor" | "offhand"} */ part, /** @type {string} */ label) => {
@@ -332,7 +398,7 @@ function inventoryPage(viewer, playerId) {
   slots[45] = { name: "§e« Back to players", icon: icon("minecraft:arrow"), action: () => openPlayers(viewer) };
   slots[46] = HELP(canMove);
   if (canMove) {
-    slots[47] = { name: `§bGive items to ${target.name}`, lore: ["§7Opens your inventory: click an", "§7item to put it in theirs"], icon: icon("minecraft:chest"), action: () => openGive(viewer, playerId) };
+    slots[47] = { name: `§bGive items to ${target.name}`, lore: ["§7Pick one of your items, then the", "§7slot in their inventory it goes in"], icon: icon("minecraft:chest"), action: () => openGive(viewer, playerId) };
   } else {
     slots[47] = { name: "§7View only", lore: [viewer.id === target.id ? "§7This is you" : GUI_MOVE_ITEMS === "off" ? "§7Item moving is off (GUI_MOVE_ITEMS)" : "§7Only admins can move this player's items"], icon: GLASS() };
   }
@@ -343,29 +409,74 @@ function inventoryPage(viewer, playerId) {
 }
 
 /**
- * The viewer's own inventory: click an item to give it to the target.
- * @param {Player} viewer @param {string} playerId @returns {Page | undefined}
+ * The viewer's own inventory, to choose an item to give.
+ * slot === undefined: next you choose the slot (chest button).
+ * slot = 0-35: it goes straight into that slot (clicked an empty slot).
+ * @param {Player} viewer @param {string} playerId @param {number} [slot] @returns {Page | undefined}
  */
-function givePage(viewer, playerId) {
+function givePage(viewer, playerId, slot) {
   const target = world.getPlayers().find((p) => p.id === playerId);
   if (!target) return undefined;
+  const where = slot === undefined ? "" : slot < 9 ? ` §7→ hotbar slot ${slot + 1}` : ` §7→ inventory slot ${slot - 8}`;
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   fillInventory(slots, viewer, (index, item) => {
     const s = itemSlot(item);
     if (item.typeId === GUI_ITEM) return { ...s, lore: ["§7(the GUI item can't be given)"] };
-    const expected = sig(item);
-    return { ...s, lore: [...(s.lore ?? []), "", `§eClick to give to ${target.name}`], action: () => giveItem(viewer, playerId, index, expected) };
+    const mySig = sig(item);
+    if (slot === undefined) {
+      return { ...s, lore: [...(s.lore ?? []), "", `§eClick, then choose the slot in`, `§e${target.name}'s inventory`], action: () => openPickSlot(viewer, playerId, index, mySig) };
+    }
+    return { ...s, lore: [...(s.lore ?? []), "", `§eClick to put it in ${target.name}'s`, `§e${where.replace(/§7→ /, "").trim()}`], action: () => placeItem(viewer, playerId, index, mySig, slot, "") };
   });
   for (let s = 36; s < 45; s++) slots[s] = SPACER();
   slots[43] = MARKERS.inventory();
   slots[44] = MARKERS.hotbar();
-  slots[40] = { name: `§bYour inventory §7→ §e${target.name}`, lore: ["§7Click one of your items to put", `§7it in ${target.name}'s inventory`], icon: icon("minecraft:chest") };
+  slots[40] = { name: `§bYour inventory §7→ §e${target.name}${where}`, lore: ["§7Click one of your items"], icon: icon("minecraft:chest") };
   for (const s of [46, 47, 48, 50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
   slots[45] = { name: `§e« Back to ${target.name}'s inventory`, icon: icon("minecraft:arrow"), action: () => openInventory(viewer, playerId) };
   slots[49] = playerHead(target, ["", `§7Giving items to ${target.name}`]);
   slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
-  return { title: `§8Give to ${target.name}`, slots };
+  return { title: `§8Your items`, slots };
+}
+
+/**
+ * The target's inventory, to choose which slot the viewer's item goes in.
+ * Only main inventory + hotbar; armor and offhand aren't offered.
+ * @param {Player} viewer @param {string} playerId @param {number} myIndex @param {string} mySig @returns {Page | undefined}
+ */
+function pickSlotPage(viewer, playerId, myIndex, mySig) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  const mine = viewer.getComponent("minecraft:inventory")?.container?.getItem(myIndex);
+  if (!target || !mine) return undefined;
+  const name = mine.nameTag ?? mine.typeId.replace(/^.*:/, "").replace(/_/g, " ");
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  fillInventory(
+    slots,
+    target,
+    (index, item) => {
+      const s = itemSlot(item);
+      const slotSig = sig(item);
+      if (stackable(item, mine) && item.amount < item.maxAmount) {
+        return { ...s, lore: [...(s.lore ?? []), "", `§eClick to add your ${name} to this stack`], action: () => placeItem(viewer, playerId, myIndex, mySig, index, slotSig) };
+      }
+      return { ...s, lore: [...(s.lore ?? []), "", "§7Slot taken"] };
+    },
+    (index) => {
+      const e = emptySlot(index < 9 ? "hotbar" : "inventory");
+      return { ...e, lore: [`§eClick to put your ${name} here`], action: () => placeItem(viewer, playerId, myIndex, mySig, index, "") };
+    },
+  );
+  for (let s = 36; s < 45; s++) slots[s] = SPACER();
+  slots[43] = MARKERS.inventory();
+  slots[44] = MARKERS.hotbar();
+  slots[40] = { ...itemSlot(mine), name: `§bPlacing: §f${name}`, lore: ["§7Click a slot in their inventory", "§7or hotbar. Armor and offhand", "§7can't be filled from here."] };
+  for (const s of [46, 47, 48, 50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
+  slots[45] = { name: "§e« Choose a different item", icon: icon("minecraft:arrow"), action: () => openGive(viewer, playerId) };
+  slots[49] = playerHead(target, ["", `§7Choosing a slot in ${target.name}'s inventory`]);
+  slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `§8Pick a slot: ${target.name}`, slots };
 }
 
 // ── Showing pages ────────────────────────────────────────────────────
@@ -423,12 +534,23 @@ export function openInventory(player, playerId) {
   openPlayers(player);
 }
 
-/** @param {Player} player @param {string} playerId */
-function openGive(player, playerId) {
-  const page = givePage(player, playerId);
+/** @param {Player} player @param {string} playerId @param {number} [slot] */
+function openGive(player, playerId, slot) {
+  const page = givePage(player, playerId, slot);
   if (page) return show(player, page);
   player.sendMessage(`${PREFIX} §cThat player left`);
   openPlayers(player);
+}
+/** Clicked an empty slot: choose which of your items goes there. @param {Player} player @param {string} playerId @param {number} slot */
+function openPickItem(player, playerId, slot) {
+  openGive(player, playerId, slot);
+}
+/** Chose an item: now choose the slot. @param {Player} player @param {string} playerId @param {number} myIndex @param {string} mySig */
+function openPickSlot(player, playerId, myIndex, mySig) {
+  const page = pickSlotPage(player, playerId, myIndex, mySig);
+  if (page) return show(player, page);
+  player.sendMessage(`${PREFIX} §cThat item or player is gone`);
+  openInventory(player, playerId);
 }
 
 /** Open the GUI (the players page). @param {Player} player */

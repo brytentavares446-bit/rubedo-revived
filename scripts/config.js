@@ -6,7 +6,7 @@
 | Every module can be turned on/off in-game with /rubedo:module.
 */
 
-export const VERSION = "2.4.2";
+export const VERSION = "2.5.0";
 
 /**
  * Two levels, both plain tags so you can manage them with /tag too:

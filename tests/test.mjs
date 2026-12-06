@@ -180,7 +180,7 @@ if (BETA_MODE) {
   expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
   chat(staff,"-help ban"); run(1);
   expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
-  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.4.2"), "-v alias works");
+  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.5.0"), "-v alias works");
   chat(bob,"-op @s"); run(2); expect(!bob.hasTag(STAFF_TAG) && last(bob).includes("Unknown command"), "chat -op hidden from normal players");
   chat(staff,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for staff");
   const plainOp=makePlayer("PlainOp",{playerPermissionLevel:2}); join(plainOp);
@@ -308,11 +308,39 @@ if (BETA_MODE) {
   forms=await open(bobSlot,30);
   expect(!bob.inv[3] && gm.inv.includes(pick) && gm.msgs.some(m=>m.includes("Took 1x Bob's pick from Bob")), "clicking an item takes it into your inventory (same stack, enchants kept)");
   expect(logs.some(l=>l.includes("Gm took 1x Bob's pick from Bob")), "taking is logged to the console");
-  const gmSlot=gm.inv.indexOf(pick); const giveSlot=gmSlot<9?27+gmSlot:gmSlot-9;
-  forms=await open(bobSlot,47,giveSlot);
-  expect(forms[2] && label(forms[2].buttons[giveSlot]).includes("Click to give to Bob"), "give page shows your own inventory");
-  expect(bob.inv.includes(pick) && !gm.inv.includes(pick) && gm.msgs.some(m=>m.includes("Gave 1x Bob's pick to Bob")), "clicking your item gives it back");
-  expect(label(forms[2].buttons[0+(0<9?27:0)]).includes("can't be given"), "the GUI item can't be given away");
+  const btn=(i)=>i<9?27+i:i-9; // inventory index -> chest button
+  const gmSlot=gm.inv.indexOf(pick);
+  // chest button -> pick my item -> pick the slot (Bob's hotbar slot 9)
+  bob.inv[8]=undefined;
+  forms=await open(bobSlot,47,btn(gmSlot),btn(8));
+  expect(forms[2] && label(forms[2].buttons[btn(gmSlot)]).includes("choose the slot"), "give page shows your own inventory");
+  expect(label(forms[2].buttons[27]).includes("can't be given"), "the GUI item can't be given away");
+  expect(forms[3] && label(forms[3].buttons[btn(8)]).includes("put your Bob's pick here"), "then you pick the slot in their inventory");
+  expect(bob.inv[8]===pick && !gm.inv.includes(pick) && gm.msgs.some(m=>m.includes("Put 1x Bob's pick in Bob's hotbar slot 9")), "the item goes into exactly the chosen slot");
+  // click an empty slot in their inventory -> pick my item -> it goes there
+  bob.inv[8]=undefined; gm.inv[gmSlot]=pick; bob.inv[20]=undefined;
+  forms=await open(bobSlot,btn(20),btn(gmSlot));
+  expect(label(forms[1].buttons[btn(20)]).includes("put one of your items here"), "empty slots in their inventory are clickable");
+  expect(bob.inv[20]===pick && !gm.inv.includes(pick), "clicking an empty slot then your item puts it in that slot");
+  bob.inv[20]=undefined;
+  // adding to a matching stack
+  bob.inv[4]=new ItemStack("minecraft:emerald",10); const myEm=new ItemStack("minecraft:emerald",5); gm.inv[gm.inv.findIndex(x=>!x)]=myEm; const emSlot=gm.inv.indexOf(myEm);
+  forms=await open(bobSlot,47,btn(emSlot),btn(4));
+  expect(bob.inv[4].amount===15 && !gm.inv.includes(myEm), "you can add to a matching stack");
+  // a slot with a different item can't be chosen
+  bob.inv[5]=new ItemStack("minecraft:dirt",3); const myGold=new ItemStack("minecraft:gold_ingot",2); gm.inv[gm.inv.findIndex(x=>!x)]=myGold; const goldSlot=gm.inv.indexOf(myGold);
+  forms=await open(bobSlot,47,btn(goldSlot),btn(5));
+  expect(bob.inv[5].typeId==="minecraft:dirt" && gm.inv.includes(myGold) && label(forms[3].buttons[btn(5)]).includes("Slot taken"), "slots with a different item can't be chosen");
+  // armor / offhand can't be chosen
+  bob.equip={};
+  forms=await open(bobSlot,47,btn(goldSlot),37);
+  expect(!bob.equip.Head && gm.inv.includes(myGold) && forms[3] && [36,37,38,39,40,41,42].every(i=>!/Click to (put|add)/.test(label(forms[3].buttons[i]))), "armor and offhand slots can't be filled");
+  // something changed before the click
+  const myIron=new ItemStack("minecraft:iron_ingot",4); gm.inv[gm.inv.findIndex(x=>!x)]=myIron; const ironSlot=gm.inv.indexOf(myIron); bob.inv[6]=undefined;
+  responses.push({selection:bobSlot},{selection:47},{selection:btn(ironSlot)},()=>{bob.inv[6]=new ItemStack("minecraft:stone"); return {selection:btn(6)};});
+  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(7);
+  expect(bob.inv[6].typeId==="minecraft:stone" && gm.inv.includes(myIron) && gm.msgs.some(m=>m.includes("Something changed")), "nothing is placed if the slot filled up meanwhile");
+  bob.inv[4]=bob.inv[5]=bob.inv[6]=undefined; for (const it of [myGold,myIron]) gm.inv[gm.inv.indexOf(it)]=undefined;
   // icons use the right IDs for this game version (Mojang 1.26.60 raw IDs)
   bob.inv[6]=new ItemStack("minecraft:white_cushion"); bob.inv[7]=new ItemStack("minecraft:end_crystal");
   forms=await open(bobSlot);

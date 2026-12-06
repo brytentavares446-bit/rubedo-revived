@@ -12,7 +12,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.4.2-beta.mcaddon` | `RubedoRevived-v2.4.2-stable.mcaddon` |
+| File | `RubedoRevived-v2.5.0-beta.mcaddon` | `RubedoRevived-v2.5.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, any Minecraft **1.21.110+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -101,7 +101,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.4.2 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.5.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -162,8 +162,15 @@ to see that player's inventory.
    hotbar, armor and offhand, with enchants, durability and stack sizes. Use the
    arrow to go back, the clock to refresh and the barrier (or Esc) to close.
 4. **Click an item to take it** into your own inventory (the same stack, with
-   its enchants, name and durability). The **chest button** opens your own
-   inventory: click an item there to **give it** (back) to them.
+   its enchants, name and durability). Armor and offhand can be taken too.
+5. **Put items back in any slot you choose**, two ways:
+   * click an **empty slot** in their inventory, then one of **your** items: it
+     goes into that slot;
+   * or click the **chest button**, then one of your items, then the **slot**
+     in their inventory. Picking a slot with the same item adds to that stack.
+
+   Only the main inventory and hotbar can be filled this way, not armor or
+   offhand.
 
 Inventory view layout. Empty slots are coloured glass **panes**, so each section
 is easy to see. Row 5 also has a coloured glass **block** for each section:
