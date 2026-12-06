@@ -1,0 +1,92 @@
+import { world, system, Player, EquipmentSlot } from "@minecraft/server";
+import { BANNED_ITEMS, CBE_ENTITIES, MAX_NAMETAG_LENGTH } from "../config.js";
+import { flag, isTrusted, moduleOn, wildcard, gameModeOf } from "../core/utils.js";
+import { BETA } from "../core/beta.js";
+
+/**
+ * Minecraft Bedrock Anti CBE
+ * @license MIT
+ * @author Smell of curry (original), Rubedo Revived
+ * --------------------------------------------------------------------------
+ * Checks inventories for banned items, hacked enchants, oversized stacks and
+ * crash nametags, and clears them. Also removes entities used for Command
+ * Block Exploits. Now scans the whole inventory + armor, not just the held
+ * slot. With the beta API, illegal items can't even be picked up.
+ * --------------------------------------------------------------------------
+ */
+
+/** @param {import("@minecraft/server").ItemStack} item */
+function illegalReason(item) {
+  if (BANNED_ITEMS.some((p) => wildcard(p, item.typeId))) return `banned item ${item.typeId}`;
+  if (item.amount > item.maxAmount || item.amount < 1) return `stack of ${item.amount} ${item.typeId}`;
+  if ((item.nameTag?.length ?? 0) > MAX_NAMETAG_LENGTH) return `nametag length ${item.nameTag?.length}`;
+  try {
+    const lore = item.getLore();
+    if (lore.length > 20 || lore.some((l) => l.length > 100)) return "oversized lore";
+  } catch {}
+  try {
+    const ench = item.getComponent("minecraft:enchantable");
+    for (const e of ench?.getEnchantments() ?? []) {
+      if (e.level > e.type.maxLevel || e.level < 1) return `${e.type.id} ${e.level} (max ${e.type.maxLevel})`;
+    }
+  } catch {}
+  return undefined;
+}
+
+const ARMOR = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet, EquipmentSlot.Offhand];
+
+/** @param {Player} player */
+export function scanPlayer(player) {
+  if (!moduleOn("cbe") || isTrusted(player) || gameModeOf(player) === "creative") return;
+  const container = player.getComponent("minecraft:inventory")?.container;
+  if (container) {
+    for (let i = 0; i < container.size; i++) {
+      const item = container.getItem(i);
+      const reason = item && illegalReason(item);
+      if (reason) {
+        container.setItem(i, undefined);
+        flag(player, "cbe", reason);
+      }
+    }
+  }
+  const equip = player.getComponent("minecraft:equippable");
+  for (const slot of ARMOR) {
+    const item = equip?.getEquipment(slot);
+    const reason = item && illegalReason(item);
+    if (reason) {
+      equip?.setEquipment(slot, undefined);
+      flag(player, "cbe", `${reason} (${slot})`);
+    }
+  }
+}
+
+// Instant check when an item enters an inventory, plus a backup sweep.
+world.afterEvents.playerInventoryItemChange.subscribe(({ player }) => scanPlayer(player));
+system.runInterval(() => world.getPlayers().forEach(scanPlayer), 20);
+
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+  if (!moduleOn("cbe")) return;
+  try {
+    if (CBE_ENTITIES.includes(entity.typeId)) entity.remove();
+  } catch {}
+});
+
+// Beta: refuse to pick up illegal items in the first place
+if (BETA.pickup) {
+  world.beforeEvents.entityItemPickup.subscribe((ev) => {
+    if (ev.entity.typeId !== "minecraft:player" || !moduleOn("cbe")) return;
+    const player = /** @type {Player} */ (ev.entity);
+    if (isTrusted(player) || gameModeOf(player) === "creative") return;
+    const stack = ev.item.getComponent("minecraft:item")?.itemStack;
+    const reason = stack && illegalReason(stack);
+    if (!reason) return;
+    ev.cancel = true;
+    const itemEntity = ev.item;
+    system.run(() => {
+      try {
+        itemEntity.remove();
+      } catch {}
+    });
+    flag(player, "cbe", `tried to pick up ${reason}`);
+  });
+}

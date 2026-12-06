@@ -1,0 +1,350 @@
+import { system, world, makePlayer, leave, commands, kickFails, setBlock, setReadOnly } from "@minecraft/server";
+import { shown, responses } from "@minecraft/server-ui";
+import { STAFF_TAG } from "../scripts/config.js";
+import { ItemStack } from "@minecraft/server";
+const W=console.warn; const logs=[]; console.warn=(m)=>logs.push(String(m));
+const reg={cmds:{},enums:{}}; const BETA_MODE=!!process.env.MOCK_BETA; W(BETA_MODE?"=== BETA MODE ===":"=== STABLE MODE ===");
+await import("../scripts/main.js");
+system.beforeEvents.startup.fire({customCommandRegistry:{registerEnum(n,v){reg.enums[n]=v},registerCommand(c,cb){reg.cmds[c.name]={c,cb}}}});
+let ok=true; const expect=(c,m)=>{W((c?"PASS ":"FAIL ")+m); if(!c) ok=false};
+const run=(n,f)=>{for(let i=0;i<n;i++){f?.(i);system.step()}};
+const join=(p)=>{world.afterEvents.playerSpawn.fire({player:p,initialSpawn:true})};
+// Command callbacks run read-only: enforce that in the mock to catch illegal writes
+const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"+name].cb(src?{sourceType:"Entity",sourceEntity:src,initiator:src}:{sourceType:"Server"},...args) } finally{ setReadOnly(false) } };
+const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
+
+W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
+expect(Object.keys(reg.cmds).length===27 && Object.keys(reg.enums).length===7 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
+
+const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
+const op=makePlayer("Owner",{playerPermissionLevel:2});
+const bob=makePlayer("Bob"); const eve=makePlayer("Eve"); join(staff); join(op); join(bob); join(eve); run(45);
+
+// ── permissions + op system
+expect(cmd("ban",bob,[eve]).status===1, "non-staff can't use /rubedo:ban");
+expect(cmd("ban",op,[eve]).status===1, "game operator isn't staff until opped (OPERATORS_ARE_STAFF=false)");
+expect(cmd("op",bob,[bob]).status===1 && !bob.hasTag(STAFF_TAG), "normal player can't -op themselves");
+const cust=makePlayer("Cust",{playerPermissionLevel:3}); join(cust);
+expect(cmd("op",cust,[cust]).status===1, "Custom permission level (3) is NOT treated as operator");
+expect(cmd("op",staff,[bob]).status===1, "staff can't op others (STAFF_CAN_OP=false)");
+expect(cmd("op",op,[op]).status===1, "a game operator can't -op (needs /function rubedo/op first)");
+system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:op});
+expect(op.hasTag("Op") && cmd("bans",op).status===0, "/function rubedo/op makes you an admin (tag Op) with staff commands");
+let r0=cmd("op",op,[bob]); run(1);
+expect(r0.status===0 && bob.hasTag(STAFF_TAG) && !bob.hasTag("Op"), "admin can -op others (tag Staff, not Op)");
+expect(cmd("op",bob,[eve]).status===1, "staff opped with -op can't op others");
+expect(cmd("ops",op).message.includes("Owner") && cmd("ops",op).message.includes("Mod") && cmd("ops",op).message.includes("[admin]"), "-ops lists staff and admins");
+cmd("deop",op,"Bob"); run(1); expect(!bob.hasTag(STAFF_TAG), "-deop removes staff");
+bob.addTag(STAFF_TAG); bob.removeTag(STAFF_TAG); run(200);
+expect(!cmd("ops",op).message.includes("Bob"), "/tag remove keeps the staff list in sync");
+expect(cmd("op",null,[cust]).status===0, "console can op"); run(1);
+expect(cust.hasTag(STAFF_TAG), "console op applied");
+cmd("deop",op,"Cust"); run(1);
+const op2=makePlayer("OpTwo",{playerPermissionLevel:2}); join(op2);
+system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:op2});
+expect(op2.hasTag("Op"), "/function rubedo/op works for anyone allowed to run it");
+system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:op2});
+expect(!op2.hasTag("Op") && !op2.hasTag(STAFF_TAG), "/function rubedo/deop removes it");
+cmd("op",op,[op2]); run(1);
+leave(op2); cmd("deop",op,"optwo"); run(1);
+const op2b=makePlayer("OpTwo",{playerPermissionLevel:2}); op2b.addTag(STAFF_TAG); join(op2b);
+expect(!op2b.hasTag(STAFF_TAG), "-deop works on offline players (removed on join)");
+leave(op2b); leave(cust);
+// staff can't punish admins / other staff
+commands.length=0; let rp=cmd("ban",staff,[op]); run(2);
+expect(!kicked("Owner") && rp.message.includes("only Rubedo admins"), "staff can't ban an admin");
+// ── ban
+let r=cmd("ban",staff,[eve],30,"minutes","x-ray"); run(2);
+expect(r.status===0 && kicked("Eve"), "staff ban kicks player: "+r.message);
+expect(commands.find(c=>c.startsWith('kick "Eve"')).includes("x-ray"), "kick screen shows reason");
+commands.length=0; leave(eve); const eve2=makePlayer("Eve"); join(eve2); run(2);
+expect(kicked("Eve"), "banned player kicked again on rejoin");
+expect(cmd("bans",op).message.includes("Eve"), "/rubedo:bans lists ban");
+cmd("unban",null,"eve"); run(1); commands.length=0; run(101);
+expect(!kicked("Eve"), "console /rubedo:unban (case-insensitive) lifts ban");
+// expiry
+cmd("ban",op,[eve2],1,"seconds"); run(3); commands.length=0;
+const realNow=Date.now; Date.now=()=>realNow()+5000; run(101); Date.now=realNow;
+expect(!kicked("Eve"), "temp ban expires");
+// host can't be kicked -> ban lifted
+const host=makePlayer("Host"); kickFails.add("Host"); join(host); cmd("ban",staff,[host]); run(2);
+expect(!world.getDynamicPropertyIds().some(k=>k.includes("id-Host")), "ban removed when kick fails (world host)");
+
+// ── freeze
+cmd("freeze",staff,[bob],"suspicious"); run(1);
+expect(bob.inputPermissions.isPermissionCategoryEnabled(2)===false, "freeze disables movement input");
+bob.location={x:10.5,y:64,z:10.5}; run(20);
+expect(Math.abs(bob.location.x-0.5)<0.01, "frozen player teleported back");
+cmd("unfreeze",staff,[bob]); run(1);
+expect(bob.inputPermissions.isPermissionCategoryEnabled(2)===true, "unfreeze restores movement");
+
+// ── regions
+cmd("regionadd",staff,-10,-10,10,10,"Spawn"); run(1);
+expect(cmd("regionlist",staff).message.includes("Spawn"), "region created + listed");
+let e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:stone",location:{x:2,y:63,z:2},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+expect(e.cancel, "non-staff can't break blocks in region");
+bob.location={x:14.5,y:64,z:0.5}; e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:stone",location:{x:15,y:63,z:1},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+expect(!e.cancel, "breaking outside region allowed"); bob.location={x:0.5,y:64,z:0.5};
+const ib=(id,x=1)=>world.beforeEvents.playerInteractWithBlock.fire({player:bob,block:{typeId:id,location:{x,y:64,z:1},dimension:{id:"minecraft:overworld"}},isFirstEvent:true,cancel:false}).cancel;
+expect(!ib("minecraft:oak_door") && !ib("minecraft:chest") && ib("minecraft:stone"), "doors/chests usable, placing blocked in region");
+bob.location={x:1.5,y:64,z:1.5};
+cmd("regionperm",staff,"openContainers",false); run(1);
+staff.location={x:1.5,y:64,z:1.5}; cmd("regionperm",staff,"openContainers",false); run(1);
+expect(ib("minecraft:chest"), "regionperm openContainers=false blocks chests");
+const blocksX=[{location:{x:1,y:64,z:1}},{location:{x:40,y:64,z:40}}]; let kept;
+world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocksX,setImpactedBlocks(b){kept=b}});
+expect(kept?.length===1 && kept[0].location.x===40, "explosions don't break region blocks");
+if(!BETA_MODE){ bob.health.currentValue=14; world.afterEvents.entityHurt.fire({hurtEntity:bob,damageSource:{damagingEntity:eve2},damage:6});
+expect(bob.health.currentValue===20, "stable: PvP damage healed back in no-pvp region"); }
+staff.location={x:0.5,y:64,z:0.5}; bob.location={x:0.5,y:64,z:0.5};
+
+// ── gamemode
+e=world.beforeEvents.playerGameModeChange.fire({player:bob,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
+expect(e.cancel, "non-staff switch to creative cancelled");
+e=world.beforeEvents.playerGameModeChange.fire({player:staff,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
+expect(!e.cancel, "staff may switch to creative");
+cmd("spectate",staff); run(1); const was=staff.gm; cmd("spectate",staff); run(1);
+expect(was==="Spectator" && staff.gm==="Survival", "/rubedo:spectate toggles and restores gamemode");
+
+// ── nameSpoof
+for(const n of ["Bad;Name","x","§c§k§m§A§r§cToolbox Gamer§k§mA§r","Cool Name1234","Steve"]){ const p=makePlayer(n); join(p); }
+run(1);
+expect(kicked("Bad;Name") && kicked("x") && !kicked("Cool Name1234") && !kicked("Steve"), "nameSpoof: invalid names kicked, valid kept");
+expect(commands.some(c=>c.includes("Toolbox")), "Toolbox spoof name kicked");
+
+// ── nuker
+const miner=makePlayer("Miner"); miner.location={x:100.5,y:64,z:100.5}; let cancelled=0; for(let i=0;i<10;i++){ const ev2=world.beforeEvents.playerBreakBlock.fire({player:miner,block:{typeId:"minecraft:dirt",location:{x:100+(i%3),y:63,z:100},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false}); if(ev2.cancel) cancelled++; }
+expect(cancelled===9, `nuker: ${cancelled}/10 instant breaks cancelled before breaking`);
+e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:bedrock",location:{x:100,y:0,z:100},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+expect(e.cancel, "breaking bedrock cancelled");
+
+// ── cbe
+const mk=(typeId,extra={})=>({typeId,amount:1,maxAmount:64,getLore:()=>[],getComponent:()=>undefined,...extra});
+bob.inv[1]=mk("minecraft:creeper_spawn_egg"); bob.inv[2]=mk("minecraft:axolotl_bucket",{maxAmount:1}); bob.inv[3]=mk("minecraft:diamond_sword",{maxAmount:1,getComponent:()=>({getEnchantments:()=>[{type:{id:"sharpness",maxLevel:5},level:255}]})});
+bob.inv[4]=mk("minecraft:dirt",{nameTag:"A".repeat(200)});
+world.afterEvents.playerInventoryItemChange.fire({player:bob});
+expect(!bob.inv[1] && bob.inv[2] && !bob.inv[3] && !bob.inv[4], "cbe: spawn egg, 32k sword, crash name removed; axolotl bucket kept");
+let removed=false; world.afterEvents.entitySpawn.fire({entity:{typeId:"minecraft:command_block_minecart",remove(){removed=true}}});
+expect(removed, "command block minecart removed on spawn");
+
+// ── crasher
+const cr=makePlayer("Crashy"); join(cr); run(45); cr.location={x:30000000,y:64,z:0.5}; run(3);
+expect(world.getDynamicPropertyIds().some(k=>k==="rubedo:bans:id-Crashy"), "crasher: player at 30M coords banned");
+
+// ── movement + module toggle
+const sp=makePlayer("Speedy"); join(sp); run(45);
+run(60,()=>{sp.location={...sp.location,z:sp.location.z+0.9}});
+expect(logs.some(l=>l.includes("Speedy failed speed")) && sp.tp>0, "speed flagged + set back");
+const fl=makePlayer("Flyer"); join(fl); run(45); fl.isOnGround=false; run(15,()=>{fl.location={...fl.location,y:fl.location.y+0.3}});
+expect(logs.some(l=>l.includes("Flyer failed fly")), "fly flagged");
+cmd("module",staff,"speed",false); run(1);
+const sp2=makePlayer("Speedy2"); join(sp2); run(45); run(60,()=>{sp2.location={...sp2.location,z:sp2.location.z+0.9}});
+expect(!logs.some(l=>l.includes("Speedy2 failed speed")), "/rubedo:module speed false disables check");
+expect(cmd("module",staff,"speed").message.includes("off"), "module status shows off");
+
+// ── auto punishment (speed VL 40 -> kick) & alerts
+cmd("module",staff,"speed",true); run(1); commands.length=0;
+run(600,()=>{sp.location={...sp.location,z:sp.location.z+0.9}});
+expect(kicked("Speedy"), "persistent speeder auto-kicked at VL threshold");
+expect(staff.msgs.some(m=>m.includes("failed")) && op.msgs.some(m=>m.includes("failed")), "staff tag + operators get alerts");
+expect(!bob.msgs.some(m=>m.includes("failed")), "regular players don't get alerts");
+
+// ── inv / flags
+cmd("inv",staff,[bob]); run(1);
+expect(shown.some(s=>s.title.includes("Bob") && s.body.includes("axolotl")), "/rubedo:inv opens inventory form");
+expect(cmd("inv",null,[bob]).message.includes("axolotl"), "/rubedo:inv works from console");
+expect(cmd("flags",staff).message.includes("Recent flags"), "/rubedo:flags shows log");
+if(!BETA_MODE) expect(cmd("mute",staff,[bob]).status===1, "stable: mute explains it needs beta chat API");
+expect(!logs.some(l=>/error|failed:/.test(l) && !l.includes("failed ")), "no runtime errors logged");
+
+if (BETA_MODE) {
+  const chat=(p,message)=>{setReadOnly(true); try{ return world.beforeEvents.chatSend.fire({sender:p,message,cancel:false}) } finally{ setReadOnly(false) }};
+  const last=(p)=>p.msgs.filter(m=>!/failed §c| was (banned|kicked) for /.test(m)).at(-1)??"";
+  expect(logs.some(l=>l.includes("beta features: chat, hurt, place, attack, pickup, watchdog")), "all 6 beta features detected");
+  // watchdog
+  const wd=system.beforeEvents.watchdogTerminate.fire({terminateReason:"Hang",cancel:false});
+  expect(wd.cancel, "watchdog termination cancelled (original Smelly API behaviour)");
+  // chat commands
+  const vic=makePlayer("Smell of curry"); join(vic); run(2); commands.length=0;
+  let c=chat(staff,'-ban "Smell of curry" 20 mins Hes too good'); run(3);
+  expect(c.cancel && kicked("Smell of curry"), "-ban with quoted name + original 'mins' unit works");
+  expect(world.getDynamicProperty("rubedo:bans:id-Smell of curry")?.includes("Hes too good"), "unquoted multi-word reason captured");
+  chat(staff,"-unban smell of curry"); run(2);
+  expect(last(staff).includes("Unbanned"), "-unban with spaces (rest-of-line) works: "+last(staff));
+  c=chat(bob,"-ban Eve"); run(1);
+  expect(c.cancel && last(bob).includes("Unknown command"), "non-staff -ban looks like unknown command (like original)");
+  chat(bob,"-help"); run(1);
+  expect(last(bob).includes("-ping") && !last(bob).includes("-ban"), "-help shows non-staff only public commands");
+  chat(staff,"-help"); run(1);
+  expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
+  chat(staff,"-help ban"); run(1);
+  expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
+  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.4.2"), "-v alias works");
+  chat(bob,"-op @s"); run(2); expect(!bob.hasTag(STAFF_TAG) && last(bob).includes("Unknown command"), "chat -op hidden from normal players");
+  chat(staff,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for staff");
+  const plainOp=makePlayer("PlainOp",{playerPermissionLevel:2}); join(plainOp);
+  chat(plainOp,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for game operators without /function rubedo/op"); leave(plainOp);
+  chat(op,"-op Bob"); run(2); expect(bob.hasTag(STAFF_TAG), "chat -op works for admins");
+  chat(op,"-deop Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -deop works");
+  chat(bob,"-ping"); run(1); expect(/TPS: .*\d/.test(last(bob)), "-ping shows TPS: "+last(bob));
+  chat(staff,"-ban"); run(1); expect(last(staff).includes("Missing <player>") && last(staff).includes("Usage"), "missing args show usage");
+  chat(staff,"-ban Nobody"); run(1); expect(last(staff).includes("not online"), "unknown player reported");
+  // region via original sub-command syntax
+  staff.location={x:200.5,y:64,z:200.5};
+  chat(staff,"-region add 190 190 210 210 Arena"); run(2);
+  expect(last(staff).includes("Created region") && last(staff).includes("Arena"), "-region add (original syntax) works");
+  chat(staff,"-region permission set pvp true"); run(2);
+  expect(last(staff).includes("pvp to true"), "-region permission set (original syntax) works");
+  chat(staff,"-region permission set pvp maybe"); run(1);
+  expect(last(staff).includes("true or false"), "bad boolean rejected");
+  // mute
+  chat(staff,"-mute Bob 5 minutes spamming"); run(2);
+  c=chat(bob,"hello everyone"); run(1);
+  expect(c.cancel && last(bob).includes("muted"), "muted player's chat blocked");
+  c=chat(bob,"-ping"); expect(c.cancel, "muted players can still use commands (like original)");
+  chat(staff,"-mutes"); run(1); expect(last(staff).includes("Bob"), "-mutes lists mute");
+  chat(staff,"-unmute bob"); run(2); c=chat(bob,"hi again");
+  expect(!c.cancel, "-unmute lets them talk again");
+  // chat filter
+  c=chat(bob,"you are an arsehole lol"); expect(!c.cancel, "chat filter off by default");
+  chat(staff,"-module chatFilter true"); run(2);
+  c=chat(bob,"you are an arse lol"); run(1); expect(c.cancel && last(bob).includes("filter"), "chat filter blocks profanity when on");
+  c=chat(bob,"I live in Scunthorpe, class assignment"); expect(!c.cancel, "filter matches whole words (no Scunthorpe problem)");
+  c=chat(staff,"arse"); expect(!c.cancel, "staff bypass chat filter");
+  chat(staff,"-module chatFilter false"); run(2);
+  // database / itemdb
+  chat(staff,"-db set settings motd \"hello world\""); run(2);
+  chat(staff,"-db get settings motd"); run(1); expect(last(staff).includes("hello world"), "-db set/get works");
+  chat(staff,"-db list bans"); run(1); expect(last(staff).length>0, "-db list works");
+  const sword=new (await import("@minecraft/server")).ItemStack("minecraft:diamond_sword",1); sword.nameTag="Excalibur"; sword.ench=[{type:{id:"sharpness",maxLevel:5},level:5}];
+  staff.inv[0]=sword; chat(staff,"-itemdb savehand"); run(2);
+  const id=(last(staff).match(/id "([^"]+)"/)||[])[1];
+  expect(!!id, "-itemdb savehand saved: "+last(staff));
+  staff.inv.fill(undefined); chat(staff,`-itemdb get ${id}`); run(2);
+  const got=staff.inv.find(Boolean);
+  expect(got?.typeId==="minecraft:diamond_sword" && got.nameTag==="Excalibur" && got.ench[0]?.level===5, "-itemdb get restores item with name + enchants");
+  // cancellable hits
+  const atk=makePlayer("Aimbot"); const tgt=makePlayer("Target"); join(atk); join(tgt); atk.location={x:300.5,y:64,z:300.5};
+  tgt.location={x:300.5,y:64,z:308}; let a=world.beforeEvents.playerItemAttackEntity.fire({player:atk,target:tgt,cancel:false});
+  expect(a.cancel && logs.some(l=>l.includes("Aimbot failed reach") && l.includes("(blocked)")), "beta: 7-block hit cancelled before it lands");
+  const flagsBefore=logs.filter(l=>l.includes("Aimbot failed reach")).length;
+  world.afterEvents.entityHitEntity.fire({damagingEntity:atk,hitEntity:tgt});
+  expect(logs.filter(l=>l.includes("Aimbot failed reach")).length===flagsBefore, "no double-flag from after-event for same hit");
+  tgt.location={x:300.5,y:64,z:302.5}; a=world.beforeEvents.playerItemAttackEntity.fire({player:atk,target:tgt,cancel:false});
+  expect(!a.cancel, "beta: normal hit allowed");
+  atk.view={x:0,y:0,z:-1}; a=world.beforeEvents.playerItemAttackEntity.fire({player:atk,target:tgt,cancel:false});
+  expect(a.cancel, "beta: hit on target behind you cancelled");
+  // cancellable PvP in region
+  bob.location={x:1.5,y:64,z:1.5}; let hurt=world.beforeEvents.entityHurt.fire({hurtEntity:bob,damageSource:{damagingEntity:atk},damage:5,cancel:false});
+  expect(hurt.cancel, "beta: PvP damage cancelled in no-pvp region");
+  bob.location={x:200.5,y:64,z:200.5}; hurt=world.beforeEvents.entityHurt.fire({hurtEntity:bob,damageSource:{damagingEntity:atk},damage:5,cancel:false});
+  expect(!hurt.cancel, "beta: PvP allowed in region with pvp=true");
+  // cancellable placement
+  bob.location={x:500.5,y:64,z:500.5};
+  let pl=world.beforeEvents.playerPlaceBlock.fire({player:bob,block:{location:{x:500,y:64,z:502}},permutationToPlace:{type:{id:"minecraft:moving_block"}},cancel:false});
+  expect(pl.cancel, "beta: banned block placement cancelled");
+  pl=world.beforeEvents.playerPlaceBlock.fire({player:bob,block:{location:{x:500,y:64,z:520}},permutationToPlace:{type:{id:"minecraft:dirt"}},cancel:false});
+  expect(pl.cancel, "beta: out-of-reach placement cancelled");
+  pl=world.beforeEvents.playerPlaceBlock.fire({player:bob,block:{location:{x:500,y:64,z:502}},permutationToPlace:{type:{id:"minecraft:dirt"}},cancel:false});
+  expect(!pl.cancel, "beta: normal placement allowed");
+  // pickup
+  let removedItem=false; const itemEnt=(id)=>({typeId:"minecraft:item",getComponent:()=>({itemStack:{typeId:id,amount:1,maxAmount:64,getLore:()=>[],getComponent:()=>undefined}}),remove(){removedItem=true}});
+  let pk=world.beforeEvents.entityItemPickup.fire({entity:bob,item:itemEnt("minecraft:command_block"),cancel:false}); run(1);
+  expect(pk.cancel && removedItem, "beta: picking up banned item cancelled + item removed");
+  pk=world.beforeEvents.entityItemPickup.fire({entity:bob,item:itemEnt("minecraft:cobblestone"),cancel:false});
+  expect(!pk.cancel, "beta: normal pickup allowed");
+}
+
+// ── chest GUI (Chest-UI form)
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const gm=makePlayer("Gm"); gm.addTag(STAFF_TAG); join(gm); run(1);
+  const r=cmd("gui",gm); run(1);
+  expect(r.status===0 && gm.inv[0]?.typeId==="rubedo:gui", "-gui gives the GUI item");
+  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  let n=shown.length;
+  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(2);
+  const f=shown[n];
+  const title=(f?.title?.rawtext??[]).map(t=>t.text).join("");
+  expect(f && title.includes("§c§h§e§s§t§5§4") && f.buttons.length===54, "right-clicking the item opens a 54-slot chest form");
+  const heads=f.buttons.filter(b=>label(b).includes("Click to view inventory"));
+  expect(heads.length===world.getPlayers().length, `one player head per player (${heads.length})`);
+  expect(f.buttons.every(b=>b.icon===undefined || /^-?\d+$/.test(b.icon) || b.icon.startsWith("textures/")), "every icon resolves to an item id or texture");
+  // click Bob's head
+  const sword=new ItemStack("minecraft:diamond_sword"); sword.nameTag="Bob's sword"; bob.inv[3]=sword;
+  const bobSlot=f.buttons.findIndex(b=>label(b).includes("§eBob§r"));
+  n=shown.length; responses.push({selection:bobSlot});
+  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(3);
+  const inv=shown[n+1];
+  expect(inv && label(inv.buttons[30]).includes("Bob's sword") && label(inv.buttons[49]).includes("Bob"), "clicking a head shows that player's inventory in the chest");
+  expect(bob.inv[3]===sword && sword.lore.length===0, "viewing is read-only: the real item is untouched");
+  // back arrow
+  n=shown.length; responses.push({selection:bobSlot},{selection:45});
+  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(4);
+  expect(shown[n+2] && shown[n+2].buttons.filter(b=>label(b).includes("Click to view inventory")).length===heads.length, "back arrow returns to the player list");
+  // busy (chat open) -> retried
+  n=shown.length; responses.push({canceled:true,cancelationReason:"UserBusy"});
+  cmd("gui",gm,"open"); await tick(15);
+  expect(shown.length-n===2, "-gui open waits until chat is closed");
+  // ── taking / giving items
+  const { canMoveItems } = await import("../scripts/gui/chestgui.js");
+  expect(canMoveItems(gm,bob) && !canMoveItems(gm,staff) && canMoveItems(op,staff) && !canMoveItems(gm,gm), "staff can move normal players' items; only admins can move staff items");
+  const open=async(...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(sel.length+3); return shown.slice(k); };
+  const pick=new ItemStack("minecraft:diamond_pickaxe"); pick.nameTag="Bob's pick"; bob.inv[3]=pick;
+  let forms=await open(bobSlot);
+  const ip=forms[1];
+  expect(label(ip.buttons[30]).includes("Click to take"), "items say they can be taken");
+  const ic=(i)=>ip.buttons[i].icon;
+  expect(label(ip.buttons[0]).includes("empty inventory slot") && label(ip.buttons[28]).includes("empty hotbar slot") && label(ip.buttons[37]).includes("no helmet") && label(ip.buttons[42]).includes("no offhand"), "empty slots are labelled by section");
+  expect(new Set([ic(0),ic(28),ic(37),ic(42),ic(36)]).size===5 && ic(0)===ic(26) && ic(27+1)===ic(35) && ic(37)===ic(40), "each section has its own colour (inventory, hotbar, armor, offhand, spacer)");
+  expect(label(ip.buttons[46]).includes("How this works"), "help book explains the colours");
+  const mk=label(ip.buttons[43]);
+  expect(mk.includes("Main inventory") && mk.includes("§d■■■■■■■■■\n§d■■■■■■■■■\n§d■■■■■■■■■\n§8■■■■■■■■■\n§8■■■■■■■■■"), "main inventory marker shows a mini map (rows 1-3 highlighted)");
+  const hb=label(ip.buttons[44]);
+  expect(hb.includes("Hotbar") && hb.includes("§8■■■■■■■■■\n§8■■■■■■■■■\n§8■■■■■■■■■\n§f■■■■■■■■■\n§8■■■■■■■■■"), "hotbar marker shows a mini map (row 4 highlighted)");
+  expect(label(ip.buttons[36]).includes("§8■§b■■■■§8■■■■") && label(ip.buttons[41]).includes("§8■■■■■■§e■§8■■"), "armor/offhand markers highlight their slots");
+  expect(ic(36)!==ic(37) && ic(41)!==ic(42) && ic(43)!==ic(0) && ic(44)!==ic(28), "markers (glass blocks) look different from empty slots (panes)");
+  forms=await open(bobSlot,30);
+  expect(!bob.inv[3] && gm.inv.includes(pick) && gm.msgs.some(m=>m.includes("Took 1x Bob's pick from Bob")), "clicking an item takes it into your inventory (same stack, enchants kept)");
+  expect(logs.some(l=>l.includes("Gm took 1x Bob's pick from Bob")), "taking is logged to the console");
+  const gmSlot=gm.inv.indexOf(pick); const giveSlot=gmSlot<9?27+gmSlot:gmSlot-9;
+  forms=await open(bobSlot,47,giveSlot);
+  expect(forms[2] && label(forms[2].buttons[giveSlot]).includes("Click to give to Bob"), "give page shows your own inventory");
+  expect(bob.inv.includes(pick) && !gm.inv.includes(pick) && gm.msgs.some(m=>m.includes("Gave 1x Bob's pick to Bob")), "clicking your item gives it back");
+  expect(label(forms[2].buttons[0+(0<9?27:0)]).includes("can't be given"), "the GUI item can't be given away");
+  // icons use the right IDs for this game version (Mojang 1.26.60 raw IDs)
+  bob.inv[6]=new ItemStack("minecraft:white_cushion"); bob.inv[7]=new ItemStack("minecraft:end_crystal");
+  forms=await open(bobSlot);
+  expect(forms[1].buttons[33].icon===String(789*65536) && forms[1].buttons[34].icon===String((852+1)*65536), "item icons use the current IDs (white cushion, end crystal)");
+  bob.inv[6]=undefined; bob.inv[7]=undefined;
+  // the slot changed between opening and clicking
+  bob.inv[5]=new ItemStack("minecraft:emerald",10);
+  responses.push({selection:bobSlot},()=>{bob.inv[5].amount=3; return {selection:32};});
+  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(5);
+  expect(bob.inv[5]?.amount===3 && !gm.inv.some(i=>i?.typeId==="minecraft:emerald") && gm.msgs.some(m=>m.includes("slot changed")), "nothing moves if the slot changed after the GUI was drawn");
+  // armor
+  const helm=new ItemStack("minecraft:diamond_helmet"); bob.equip={Head:helm};
+  forms=await open(bobSlot,37);
+  expect(!bob.equip.Head && gm.inv.includes(helm), "armor can be taken too");
+  // protected: staff member's items
+  const modSlot=forms[0].buttons.findIndex(b=>label(b).includes("§eMod§r"));
+  staff.inv[2]=new ItemStack("minecraft:gold_ingot",5);
+  forms=await open(modSlot,29);
+  expect(staff.inv[2]?.amount===5 && label(forms[1].buttons[47]).includes("View only"), "staff can't take another staff member's items");
+  bob.inv[5]=undefined;
+  // non-staff
+  n=shown.length;
+  world.afterEvents.itemUse.fire({source:bob,itemStack:new ItemStack("rubedo:gui")}); await tick(2);
+  expect(shown.length===n, "non-staff can't open the GUI");
+  bob.inv[0]=new ItemStack("rubedo:gui"); bob.inv[7]=new ItemStack("rubedo:gui"); bob.inv[20]=new ItemStack("rubedo:gui"); const before=bob.msgs.length; run(4);
+  expect(!bob.inv[0] && !bob.inv[7] && !bob.inv[20], "non-staff lose every GUI item, not just the held one");
+  bob.inv[3]=new ItemStack("rubedo:gui"); run(4);
+  expect(!bob.inv[3] && bob.msgs.slice(before).filter(m=>m.includes("Only Rubedo staff")).length===1, "non-staff warning isn't spammed");
+  run(400);
+  expect(!gm.msgs.some(m=>m.includes("Two Rubedo packs")), "no duplicate warning with one pack (own heartbeat ignored)");
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:instance",message:"someoneelse|2.2.5"}); run(20*60);
+  expect(gm.msgs.some(m=>m.includes("Two Rubedo packs") && m.includes("v2.2.5")), "staff are warned when a second Rubedo pack is running");
+}
+
+W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

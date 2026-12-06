@@ -1,0 +1,565 @@
+import { system, world, CommandPermissionLevel, CustomCommandParamType as T, CustomCommandStatus, CustomCommandSource, Player } from "@minecraft/server";
+import { MODULES, VERSION, PREFIX, CHAT_PREFIX } from "./config.js";
+import { db_bans, db_mutes, db_settings, TABLES } from "./core/db.js";
+import { db_items, saveItem, deserializeItem } from "./core/itemdb.js";
+import { toMs, formatMs, TIME_UNITS } from "./core/time.js";
+import { isStaff, flagLog, getViolations, clearViolations, moduleOn } from "./core/utils.js";
+import { BETA, betaSummary, getTPS } from "./core/beta.js";
+import { ban, unban } from "./moderation/ban.js";
+import { mute, unmute, MUTE_SUPPORTED } from "./moderation/mute.js";
+import { freeze, unfreeze } from "./moderation/freeze.js";
+import { createRegion, getAllRegions, regionAt, removeRegionAt, setRegionPermission, PERMISSION_KEYS } from "./moderation/region.js";
+import { toggleSpectate } from "./moderation/spectate.js";
+import { showInventory, inventoryLines } from "./moderation/inv.js";
+import { op, deop, listStaff, canOp, canPunish } from "./moderation/staff.js";
+import { giveGuiItem, openGui } from "./gui/chestgui.js";
+import { reportDuplicate } from "./core/instance.js";
+
+/*
+|--------------------------------------------------------------------------
+| Commands
+|--------------------------------------------------------------------------
+| Every command is available two ways:
+|   - slash command:  /rubedo:ban Steve 20 minutes "x-ray"   (always works)
+|   - chat command:   -ban Steve 20 mins x-ray                (beta API, like original Rubedo)
+| plus from the BDS console (rubedo:ban ...).
+|
+| Handlers run in read-only mode (both slash callbacks and chat before-events),
+| so anything that changes the world is deferred with system.run.
+*/
+
+/** Enum values, shared by slash autocomplete and chat argument checking */
+export const ENUMS = {
+  "rubedo:timeunit": TIME_UNITS,
+  "rubedo:regionpermission": PERMISSION_KEYS,
+  "rubedo:module": Object.keys(MODULES),
+  "rubedo:dbaction": ["get", "set", "delete", "clear", "list"],
+  "rubedo:dbtable": Object.keys(TABLES),
+  "rubedo:itemaction": ["savehand", "get", "list", "delete"],
+  "rubedo:guiaction": ["get", "open"],
+};
+
+const ok = (message) => ({ status: CustomCommandStatus.Success, message });
+const err = (message) => ({ status: CustomCommandStatus.Failure, message: `§c${message}` });
+
+/** @param {import("@minecraft/server").CustomCommandOrigin} origin */
+export const senderOf = (origin) => {
+  const e = origin.initiator ?? origin.sourceEntity;
+  return e?.typeId === "minecraft:player" ? /** @type {Player} */ (e) : undefined;
+};
+
+/** Message sent after a deferred action finishes */
+function reply(origin, msg) {
+  const p = senderOf(origin);
+  if (p) p.sendMessage(msg);
+  else console.warn(`[Rubedo] ${msg.replace(/§./g, "")}`);
+}
+
+/** Player selector args come in as arrays */
+const players = (sel) => (Array.isArray(sel) ? sel : sel ? [sel] : []).filter((p) => p?.typeId === "minecraft:player");
+const names = (list) => list.map((t) => t.name).join(", ") || "nobody";
+const byName = (origin) => senderOf(origin)?.name ?? "Console";
+
+/** Split targets into ones this origin may punish and protected staff/operators */
+function punishable(origin, targets) {
+  const allowed = targets.filter((t) => canPunish(origin, t));
+  const blocked = targets.filter((t) => !canPunish(origin, t));
+  const note = blocked.length ? `\n§e${names(blocked)} §7is staff/operator: only Rubedo admins can do that` : "";
+  return { allowed, note };
+}
+
+/**
+ * @typedef {[string, T]} Param  [name, type]; for Enum the name is the enum id
+ * @typedef {{name: string, description: string, aliases?: string[], public?: boolean, opOnly?: boolean,
+ *   mandatory?: Param[], optional?: Param[],
+ *   run: (origin: import("@minecraft/server").CustomCommandOrigin, ...args: any[]) => any}} Cmd
+ */
+
+/** @type {Cmd[]} */
+export const COMMANDS = [
+  // ── Smelly API defaults ────────────────────────────────────────────
+  {
+    name: "help",
+    aliases: ["?", "h"],
+    public: true,
+    description: "Provides help/list of commands",
+    optional: [["page", T.String]],
+    run: (origin, arg) => ok(helpText(origin, arg)),
+  },
+  {
+    name: "version",
+    aliases: ["v"],
+    public: true,
+    description: "Get current Rubedo version",
+    run: () => ok(`${PREFIX} §fRubedo Revived v${VERSION} §7(original by Smell of curry)\n§7${betaSummary()}`),
+  },
+  {
+    name: "ping",
+    public: true,
+    description: "Returns the server's current TPS",
+    run: () => {
+      const tps = getTPS();
+      const color = tps >= 18 ? "§a" : tps >= 12 ? "§e" : "§c";
+      return ok(`§fPong! Current TPS: ${color}${tps.toFixed(1)}§7/20`);
+    },
+  },
+  {
+    name: "test",
+    public: true,
+    description: "Check that Rubedo is working",
+    run: () => ok("§aRubedo is working and configured properly!"),
+  },
+  {
+    name: "database",
+    aliases: ["db"],
+    description: "Read or edit Rubedo's database tables",
+    mandatory: [["rubedo:dbaction", T.Enum], ["rubedo:dbtable", T.Enum]],
+    optional: [["key", T.String], ["value", T.String]],
+    run: (origin, action, table, key, value) => {
+      const t = TABLES[table];
+      if (!t) return err(`Unknown table ${table}`);
+      if (action === "list") {
+        const keys = t.keys();
+        return ok(keys.length ? `§e${table}§7: ${keys.join(", ")}` : `§7Table ${table} is empty`);
+      }
+      if (action === "get") {
+        if (!key) return err("Usage: database get <table> <key>");
+        const data = t.get(key);
+        return data === undefined ? err(`No data could be found for key ${key}`) : ok(`§7${JSON.stringify(data)}`);
+      }
+      if (action === "set") {
+        if (!key || value === undefined) return err("Usage: database set <table> <key> <value>");
+        let parsed = value;
+        try {
+          parsed = JSON.parse(value);
+        } catch {}
+        system.run(() => {
+          t.set(key, parsed);
+          reply(origin, `§aSet key "${key}" to ${JSON.stringify(parsed)} on table "${table}"`);
+        });
+        return undefined;
+      }
+      if (action === "delete") {
+        if (!key) return err("Usage: database delete <table> <key>");
+        system.run(() => reply(origin, t.delete(key) ? `§aDeleted ${key} from ${table}` : `§cNo key ${key} in ${table}`));
+        return undefined;
+      }
+      if (action === "clear") {
+        system.run(() => reply(origin, `§aCleared table ${table} (${t.clear()} rows)`));
+        return undefined;
+      }
+      return err(`Unknown action ${action}`);
+    },
+  },
+  {
+    name: "itemdb",
+    aliases: ["itemdatabase"],
+    description: "Save held items and give them back later",
+    mandatory: [["rubedo:itemaction", T.Enum]],
+    optional: [["id", T.String]],
+    run: (origin, action, id) => {
+      const p = senderOf(origin);
+      if (action === "list") {
+        const rows = db_items.keys().map((k) => `§e${k}§7: ${db_items.get(k)?.typeId} x${db_items.get(k)?.amount}${db_items.get(k)?.nameTag ? ` "${db_items.get(k).nameTag}"` : ""}`);
+        return ok(rows.length ? rows.join("\n") : "§7No saved items");
+      }
+      if (action === "delete") {
+        if (!id) return err("Usage: itemdb delete <id>");
+        system.run(() => reply(origin, db_items.delete(id) ? `§aDeleted item ${id}` : `§cNo item with id ${id}`));
+        return undefined;
+      }
+      if (!p) return err("Only players can use this");
+      if (action === "savehand") {
+        const inv = p.getComponent("minecraft:inventory")?.container;
+        const item = inv?.getItem(p.selectedSlotIndex);
+        if (!item) return err("You are not holding an item");
+        system.run(() => reply(origin, `§a${item.typeId} has been saved with the id "${saveItem(item)}"`));
+        return undefined;
+      }
+      if (action === "get") {
+        if (!id) return err("Usage: itemdb get <id>");
+        const data = db_items.get(id);
+        if (!data) return err(`No item found with the id "${id}"`);
+        system.run(() => {
+          const leftover = p.getComponent("minecraft:inventory")?.container?.addItem(deserializeItem(data));
+          if (leftover) p.dimension.spawnItem(leftover, p.location);
+          reply(origin, `§aGave item ${data.typeId}`);
+        });
+        return undefined;
+      }
+      return err(`Unknown action ${action}`);
+    },
+  },
+
+  // ── Staff management (admins (/function rubedo/op) + console only) ──────────────
+  {
+    name: "op",
+    opOnly: true,
+    description: "Make a player Rubedo staff (admins only: /function rubedo/op)",
+    mandatory: [["player", T.PlayerSelector]],
+    run: (origin, sel) => {
+      const targets = players(sel);
+      if (!targets.length) return err("No matching players online");
+      const by = byName(origin);
+      system.run(() => targets.forEach((t) => op(t, by)));
+      return ok(`§aOpped §e${names(targets)}§a as Rubedo staff`);
+    },
+  },
+  {
+    name: "deop",
+    opOnly: true,
+    description: "Remove Rubedo staff from a player (works offline)",
+    mandatory: [["name", T.String]],
+    run: (origin, name) => {
+      const by = byName(origin);
+      system.run(() => reply(origin, deop(name, by) ? `§aDeopped §e${name}` : `§c${name} is not Rubedo staff`));
+      return undefined;
+    },
+  },
+  {
+    name: "ops",
+    opOnly: true,
+    description: "List Rubedo staff",
+    run: () => {
+      const rows = listStaff();
+      if (!rows.length) return ok("§7No Rubedo staff yet. Use -op <player>");
+      return ok(rows.map((r) => `${r.online ? "§a●" : "§7○"} §e${r.name}${r.admin ? " §c[admin]" : ""}§7 (opped by ${r.by})`).join("\n"));
+    },
+  },
+
+  // ── Moderation ─────────────────────────────────────────────────────
+  {
+    name: "ban",
+    description: "Ban players, optionally for a length of time",
+    mandatory: [["player", T.PlayerSelector]],
+    optional: [["length", T.Integer], ["rubedo:timeunit", T.Enum], ["reason", T.String]],
+    run: (origin, sel, length, unit, reason) => {
+      if (!players(sel).length) return err("No matching players online. Use unban for offline players.");
+      const { allowed: targets, note } = punishable(origin, players(sel));
+      if (!targets.length) return err(note.trim());
+      const ms = toMs(length, unit);
+      const by = byName(origin);
+      system.run(() => targets.forEach((t) => ban(t, ms, reason ?? "No Reason", by)));
+      return ok(`§cBanned §a${names(targets)}§c for ${formatMs(ms)}. Reason: "${reason ?? "No Reason"}"${note}`);
+    },
+  },
+  {
+    name: "unban",
+    description: "Unban a player by name",
+    mandatory: [["name", T.String]],
+    run: (origin, name) => {
+      system.run(() => reply(origin, unban(name) ? `§aUnbanned ${name}` : `§cNo ban found for ${name}`));
+      return undefined;
+    },
+  },
+  {
+    name: "bans",
+    description: "List active bans",
+    run: () => {
+      const bans = db_bans.values().filter((b) => !b.expire || b.expire > Date.now());
+      if (!bans.length) return ok("§7No active bans");
+      return ok(bans.map((b) => `§e${b.player}§7 - ${b.reason} §8(${b.expire ? formatMs(b.expire - Date.now()) + " left" : "forever"}, by ${b.by})`).join("\n"));
+    },
+  },
+  {
+    name: "mute",
+    description: "Mute a player for a length of time",
+    mandatory: [["player", T.PlayerSelector]],
+    optional: [["length", T.Integer], ["rubedo:timeunit", T.Enum], ["reason", T.String]],
+    run: (origin, sel, length, unit, reason) => {
+      if (!MUTE_SUPPORTED) return err("Mute needs the beta API (chatSend). Enable Beta APIs and use the beta build.");
+      if (!players(sel).length) return err("No matching players online");
+      const { allowed: targets, note } = punishable(origin, players(sel));
+      if (!targets.length) return err(note.trim());
+      const ms = toMs(length, unit);
+      const by = byName(origin);
+      system.run(() =>
+        targets.forEach((t) => {
+          mute(t, ms, reason ?? "No Reason", by);
+          t.sendMessage(`§cYou have been muted by §f"${by}"§c for ${formatMs(ms)}. Reason: "${reason ?? "No Reason"}"`);
+        }),
+      );
+      return ok(`§cMuted §a${names(targets)}§c for ${formatMs(ms)}. Reason: "${reason ?? "No Reason"}"${note}`);
+    },
+  },
+  {
+    name: "unmute",
+    description: "Unmute a player by name",
+    mandatory: [["name", T.String]],
+    run: (origin, name) => {
+      system.run(() => reply(origin, unmute(name) ? `§aUnmuted ${name}` : `§cNo mute found for ${name}`));
+      return undefined;
+    },
+  },
+  {
+    name: "mutes",
+    description: "List active mutes",
+    run: () => {
+      const mutes = db_mutes.values().filter((m) => !m.expire || m.expire > Date.now());
+      if (!mutes.length) return ok("§7No active mutes");
+      return ok(mutes.map((m) => `§e${m.player}§7 - ${m.reason} §8(${m.expire ? formatMs(m.expire - Date.now()) + " left" : "forever"}, by ${m.by})`).join("\n"));
+    },
+  },
+  {
+    name: "freeze",
+    description: "Freeze a player so they can't move",
+    mandatory: [["player", T.PlayerSelector]],
+    optional: [["reason", T.String]],
+    run: (origin, sel, reason) => {
+      const { allowed: targets, note } = punishable(origin, players(sel));
+      if (!targets.length) return err(note.trim() || "No matching players online");
+      const by = byName(origin);
+      system.run(() =>
+        targets.forEach((t) => {
+          freeze(t, reason ?? "No Reason", by);
+          t.sendMessage(`§cYou have been frozen by §f"${by}"§c. Reason: "${reason ?? "No Reason"}"`);
+        }),
+      );
+      return ok(`§cFroze §a${names(targets)}§c. Reason: "${reason ?? "No Reason"}"${note}`);
+    },
+  },
+  {
+    name: "unfreeze",
+    description: "Unfreeze a player",
+    mandatory: [["player", T.PlayerSelector]],
+    run: (origin, sel) => {
+      const targets = players(sel);
+      system.run(() =>
+        targets.forEach((t) => {
+          unfreeze(t);
+          t.sendMessage("§aYou have been unfrozen");
+        }),
+      );
+      return ok(`§aUnfroze ${names(targets)}`);
+    },
+  },
+  {
+    name: "spectate",
+    description: "Toggle spectator mode on yourself",
+    run: (origin) => {
+      const p = senderOf(origin);
+      if (!p) return err("Only players can spectate");
+      system.run(() => reply(origin, toggleSpectate(p) ? "§aNow spectating" : "§aLeft spectator mode"));
+      return undefined;
+    },
+  },
+  {
+    name: "gui",
+    description: "Get the Rubedo GUI item (right-click it), or -gui open to open the chest GUI directly",
+    optional: [["rubedo:guiaction", T.Enum]],
+    run: (origin, action = "get") => {
+      const p = senderOf(origin);
+      if (!p) return err("Only players can use the GUI");
+      if (action === "open") {
+        system.run(() => openGui(p)); // waits until chat is closed
+        return ok("§aClose chat to see the GUI");
+      }
+      system.run(() => giveGuiItem(p));
+      return ok("§aHold the §bRubedo GUI§a and right-click to open it");
+    },
+  },
+  {
+    name: "inv",
+    description: "View the inventory of a player",
+    mandatory: [["player", T.PlayerSelector]],
+    run: (origin, sel) => {
+      const target = players(sel)[0];
+      if (!target) return err("Player not found");
+      const viewer = senderOf(origin);
+      if (!viewer) return ok(inventoryLines(target).join("\n"));
+      system.run(() => showInventory(viewer, target));
+      return ok("§7Close chat to see the inventory");
+    },
+  },
+
+  // ── Regions ────────────────────────────────────────────────────────
+  {
+    name: "regionadd",
+    aliases: ["region add"],
+    description: "Add a protection region (full height, x/z corners)",
+    mandatory: [["from_x", T.Integer], ["from_z", T.Integer], ["to_x", T.Integer], ["to_z", T.Integer]],
+    optional: [["name", T.String]],
+    run: (origin, fx, fz, tx, tz, name) => {
+      const dim = senderOf(origin)?.dimension.id ?? "minecraft:overworld";
+      system.run(() => {
+        const r = createRegion({ x: fx, z: fz }, { x: tx, z: tz }, dim, name);
+        reply(origin, `§aCreated region §e${r.name}§a from ${fx} -64 ${fz} to ${tx} 320 ${tz} in ${dim}`);
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "regionremove",
+    aliases: ["region remove"],
+    description: "Remove the region you're standing in",
+    run: (origin) => {
+      const p = senderOf(origin);
+      if (!p) return err("Only players can use this");
+      const loc = p.location;
+      const dim = p.dimension.id;
+      system.run(() => {
+        const r = removeRegionAt(loc, dim);
+        reply(origin, r ? `§aRemoved region §e${r.name}` : "§cYou are not in a region");
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "regionlist",
+    aliases: ["region list", "region permission list"],
+    description: "List all regions and their permissions",
+    run: () => {
+      const regions = getAllRegions();
+      if (!regions.length) return ok("§7No regions have been made yet");
+      return ok(regions.map((r) => `§e${r.name}§7: ${r.from.x}, ${r.from.z} -> ${r.to.x}, ${r.to.z} (${r.dimension}) ${JSON.stringify(r.permissions)}`).join("\n"));
+    },
+  },
+  {
+    name: "regionperm",
+    aliases: ["region permission set", "region perm"],
+    description: "Set a permission on the region you're standing in",
+    mandatory: [["rubedo:regionpermission", T.Enum], ["value", T.Boolean]],
+    run: (origin, key, value) => {
+      const p = senderOf(origin);
+      if (!p) return err("Only players can use this");
+      const region = regionAt(p.location, p.dimension.id);
+      if (!region) return err("You are not in a region");
+      system.run(() => setRegionPermission(region, key, value));
+      return ok(`§aChanged permission ${key} to ${value} in region §e${region.name}`);
+    },
+  },
+
+  // ── Anti-cheat ─────────────────────────────────────────────────────
+  {
+    name: "flags",
+    description: "Show violation levels and recent flags",
+    optional: [["player", T.PlayerSelector]],
+    run: (origin, sel) => {
+      const lines = [];
+      for (const t of sel ? players(sel) : world.getPlayers()) {
+        const vls = Object.entries(getViolations(t)).map(([k, v]) => `${k}:${v.toFixed(1)}`);
+        lines.push(`§e${t.name}§7 ${vls.length ? vls.join(", ") : "clean"}`);
+      }
+      lines.push("§6Recent flags:");
+      for (const l of flagLog.slice(-10)) lines.push(`§8${l.time.slice(11, 19)}§7 ${l.line}`);
+      return ok(lines.join("\n"));
+    },
+  },
+  {
+    name: "clearflags",
+    description: "Reset violation levels (everyone if no player given)",
+    optional: [["player", T.PlayerSelector]],
+    run: (origin, sel) => {
+      if (sel) players(sel).forEach((t) => clearViolations(t));
+      else clearViolations();
+      return ok("§aViolation levels reset");
+    },
+  },
+  {
+    name: "module",
+    description: "Show or toggle an anti-cheat module",
+    mandatory: [["rubedo:module", T.Enum]],
+    optional: [["enabled", T.Boolean]],
+    run: (origin, name, enabled) => {
+      if (enabled === undefined) return ok(`§e${name}§7 is ${moduleOn(name) ? "§aon" : "§coff"}`);
+      system.run(() => {
+        db_settings.set(`module.${name}`, enabled);
+        reply(origin, `§7Module §e${name}§7 is now ${enabled ? "§aon" : "§coff"}`);
+      });
+      return undefined;
+    },
+  },
+];
+
+// ── Permissions / execution ─────────────────────────────────────────
+
+/** @param {Cmd} cmd @param {import("@minecraft/server").CustomCommandOrigin} origin */
+export function canUse(cmd, origin) {
+  if (cmd.opOnly) return canOp(origin);
+  if (cmd.public || origin.sourceType === CustomCommandSource.Server) return true;
+  const p = senderOf(origin);
+  return !!p && isStaff(p);
+}
+
+/**
+ * Run a command with already-parsed arguments.
+ * @param {Cmd} cmd @param {import("@minecraft/server").CustomCommandOrigin} origin @param {any[]} args
+ */
+export function execute(cmd, origin, args) {
+  if (!canUse(cmd, origin)) return err(cmd.opOnly ? "Only Rubedo admins can use this command (/function rubedo/op)" : "You are not Rubedo staff. A Rubedo admin can give you access with -op");
+  const who = senderOf(origin)?.name ?? "Console";
+  if (!cmd.public) console.warn(`[Rubedo] ${who} ran ${cmd.name} ${args.filter((a) => a !== undefined).map((a) => (Array.isArray(a) ? a.map((p) => p.name).join(",") : a)).join(" ")}`);
+  try {
+    return cmd.run(origin, ...args);
+  } catch (e) {
+    console.warn(`[Rubedo] ${cmd.name} failed: ${e}`);
+    return err(`Command failed: ${e}`);
+  }
+}
+
+/** "<player: PlayerSelector> [length: Integer]" */
+export function usage(cmd, prefix = CHAT_PREFIX) {
+  const fmt = ([name, type], optional) => {
+    const label = type === T.Enum ? `${name.replace("rubedo:", "")}: ${ENUMS[name].join("|")}` : `${name}: ${type === T.PlayerSelector ? "player" : type.toLowerCase()}`;
+    return optional ? `[${label}]` : `<${label}>`;
+  };
+  const params = [...(cmd.mandatory ?? []).map((p) => fmt(p, false)), ...(cmd.optional ?? []).map((p) => fmt(p, true))];
+  return `${prefix}${cmd.name} ${params.join(" ")}`.trim();
+}
+
+/** Original -help: paged list, or details for one command. */
+function helpText(origin, arg) {
+  const prefix = BETA.chat ? CHAT_PREFIX : "/rubedo:";
+  const usable = COMMANDS.filter((c) => canUse(c, origin));
+  const PER_PAGE = 10;
+  const maxPages = Math.max(1, Math.ceil(usable.length / PER_PAGE));
+  if (arg && isNaN(Number(arg))) {
+    const name = arg.replace(/^[-/]/, "").replace(/^rubedo:/, "").toLowerCase();
+    const cmd = usable.find((c) => c.name === name || c.aliases?.includes(name));
+    if (!cmd) return `§cThe command ${arg} does not exist`;
+    const lines = [`§e${cmd.name}§7${cmd.aliases?.length ? ` (aliases: ${cmd.aliases.join(", ")})` : ""}`, `§f${cmd.description}`, `§7Usage: §f${usage(cmd, prefix)}`];
+    if (BETA.chat) lines.push(`§7Slash: §f${usage(cmd, "/rubedo:")}`);
+    return lines.join("\n");
+  }
+  const page = Math.min(maxPages, Math.max(1, parseInt(arg ?? "1") || 1));
+  const lines = [`§2--- Showing help page ${page} of ${maxPages} (${prefix}help <page>) ---`];
+  for (const c of usable.slice((page - 1) * PER_PAGE, page * PER_PAGE)) lines.push(`§e${prefix}${c.name}§7 - ${c.description}`);
+  if (BETA.chat) lines.push(`§7Tip: ${CHAT_PREFIX}help <command> for usage. Slash versions: /rubedo:<command>`);
+  return lines.join("\n");
+}
+
+// ── Slash command registration ──────────────────────────────────────
+system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
+  for (const [name, values] of Object.entries(ENUMS)) {
+    try {
+      reg.registerEnum(name, values);
+    } catch (e) {
+      reportDuplicate(`a pack that already registered ${name}`);
+    }
+  }
+  for (const cmd of COMMANDS) {
+    try {
+      registerOne(reg, cmd);
+    } catch (e) {
+      reportDuplicate(`a pack that already registered /rubedo:${cmd.name}`);
+      console.warn(`[Rubedo] could not register /rubedo:${cmd.name}: ${e}`);
+    }
+  }
+});
+
+/** @param {import("@minecraft/server").CustomCommandRegistry} reg @param {Cmd} cmd */
+function registerOne(reg, cmd) {
+  {
+    reg.registerCommand(
+      {
+        name: `rubedo:${cmd.name}`,
+        description: cmd.description,
+        permissionLevel: CommandPermissionLevel.Any, // checked with the staff tag, like original Rubedo
+        cheatsRequired: false,
+        mandatoryParameters: (cmd.mandatory ?? []).map(([name, type]) => ({ name, type })),
+        optionalParameters: (cmd.optional ?? []).map(([name, type]) => ({ name, type })),
+      },
+      (origin, ...args) => execute(cmd, origin, args),
+    );
+  }
+}

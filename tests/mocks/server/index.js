@@ -1,0 +1,61 @@
+const ev=()=>{const subs=[];return{subs,subscribe(f){subs.push(f);return f},unsubscribe(){},fire(e){subs.forEach(f=>f(e));return e}}};
+let queued=[]; const intervals=[];
+export let readOnly=false;
+export const system={currentTick:0,
+  runInterval(f,n){intervals.push({f,n})}, sendScriptEvent(id,message){queued.push(()=>this.afterEvents.scriptEventReceive.fire({id,message}))}, run(f){queued.push(f)}, runTimeout(f){queued.push(f)},
+  beforeEvents:Object.assign({startup:ev()}, process.env.MOCK_BETA?{watchdogTerminate:ev()}:{}), afterEvents:{scriptEventReceive:ev()},
+  step(){this.currentTick++;for(const i of intervals)if(this.currentTick%i.n===0)i.f();const q=queued;queued=[];q.forEach(f=>f())}};
+export const commands=[]; export const kickFails=new Set();
+const props=new Map();
+const blocks=new Map(); export function setBlock(x,y,z,id){blocks.set(`${x},${y},${z}`,id)}
+export function mkBlock(x,y,z,dim){const id=blocks.get(`${x},${y},${z}`)??(y<64?"minecraft:stone":"minecraft:air");
+  return {typeId:id,isAir:id==="minecraft:air",isLiquid:false,location:{x,y,z},dimension:dim,getTags:()=>id.includes("wheat")?["minecraft:crop"]:[],
+   setType(t){blocks.set(`${x},${y},${z}`,t);this.typeId=t}}}
+export const entities=[]; let entN=0;
+function mkContainer(size){const a=new Array(size).fill(undefined);return{size,get emptySlotsCount(){return a.filter(x=>!x).length},getItem:i=>a[i],setItem:(i,v)=>{a[i]=v},addItem:(it)=>{const k=a.findIndex(x=>!x);if(k<0)return it;a[k]=it;return undefined},_a:a}}
+const dimension={id:"minecraft:overworld",getBlock:(l)=>mkBlock(l.x,l.y,l.z,dimension),getEntities:(o)=>entities.filter(e=>!o?.type||e.typeId===o.type),
+  spawnItem(item,l){guard("spawnItem");},particles:0,spawnParticle(){this.particles++},
+  spawnEntity(type,l){guard("spawnEntity");const inv=mkContainer(54);let owner;const e={id:"ent-"+(++entN),typeId:type,location:{...l},dimension,isValid:true,nameTag:"",tags:new Set(),
+    addTag(t){this.tags.add(t)},hasTag(t){return this.tags.has(t)},triggerEvent(n){this.events=[...(this.events??[]),n]},teleport(loc){this.location={...loc}},remove(){this.isValid=false;entities.splice(entities.indexOf(this),1)},
+    get owner(){return owner},getComponent(c){if(c==="minecraft:inventory")return{container:inv};if(c==="minecraft:tameable")return{tame(p){owner=p;return true},get isTamed(){return !!owner},get tamedToPlayer(){return owner}};return undefined}};
+    entities.push(e);return e},
+  runCommand(c){ if(readOnly) throw new Error("read-only"); commands.push(c); const m=c.match(/^kick "([^"]+)"/); if(m&&kickFails.has(m[1])) return {successCount:0}; return {successCount:1}}};
+export const players=[];
+const guard=(name)=>{ if(readOnly) throw new Error(`${name} not allowed in read-only mode`); };
+export const world={
+  getPlayers:(o)=>o?.name?players.filter(p=>p.name===o.name):[...players], getAllPlayers:()=>[...players], getDimension:()=>dimension,
+  getDynamicProperty:(k)=>props.get(k), setDynamicProperty(k,v){guard("setDynamicProperty"); v===undefined?props.delete(k):props.set(k,v)}, getDynamicPropertyIds:()=>[...props.keys()],
+  afterEvents:{playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
+  beforeEvents:Object.assign({playerBreakBlock:ev(),playerInteractWithBlock:ev(),explosion:ev(),playerGameModeChange:ev()},
+    process.env.MOCK_BETA?{chatSend:ev(),entityHurt:ev(),playerPlaceBlock:ev(),playerItemAttackEntity:ev(),entityItemPickup:ev()}:{})};
+export const EquipmentSlot={Head:"Head",Chest:"Chest",Legs:"Legs",Feet:"Feet",Offhand:"Offhand"};
+export const GameMode={Adventure:"Adventure",Creative:"Creative",Spectator:"Spectator",Survival:"Survival"};
+export const InputPermissionCategory={Camera:1,Movement:2};
+export const PlayerPermissionLevel={Visitor:0,Member:1,Operator:2,Custom:3};
+export const CommandPermissionLevel={Any:0,GameDirectors:1,Admin:2};
+export const CustomCommandParamType={Boolean:"Boolean",Integer:"Integer",Float:"Float",String:"String",Enum:"Enum",PlayerSelector:"PlayerSelector"};
+export class EnchantmentType{constructor(id){this.id=id;this.maxLevel=5}}
+export class ItemStack{constructor(typeId,amount=1){this.nameTag=undefined;this.typeId=typeId;this.amount=amount;this.maxAmount=64;this.keepOnDeath=false;this.lore=[];this.ench=[];this.cd=[];this.cp=[];
+  const self=this; this._ench={getEnchantments:()=>self.ench,addEnchantment:(e)=>self.ench.push(e)}}
+  getLore(){return this.lore} setLore(l){this.lore=l} getCanDestroy(){return this.cd} setCanDestroy(v){this.cd=v} getCanPlaceOn(){return this.cp} setCanPlaceOn(v){this.cp=v}
+  getComponent(c){return c==="minecraft:enchantable"?this._ench:undefined}
+  clone(){const c=new ItemStack(this.typeId,this.amount);c.nameTag=this.nameTag;c.lore=[...this.lore];return c}}
+export const CustomCommandStatus={Success:0,Failure:1}; export const CustomCommandSource={Entity:"Entity",Server:"Server"};
+export class Player{}
+export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined); const pprops=new Map(); const perms={2:true};
+  const p=Object.assign(Object.create(Player.prototype),{id:"id-"+name,name,typeId:"minecraft:player",isValid:true,location:{x:0.5,y:64,z:0.5},dimension,
+   isOnGround:true,isFlying:false,isGliding:false,isInWater:false,isSwimming:false,isClimbing:false,isSneaking:false,
+   tags:new Set(),gm:"Survival",playerPermissionLevel:0,msgs:[],effects:{},inv,health:{currentValue:20,effectiveMax:20,setCurrentValue(v){this.currentValue=v}},
+   hasTag(t){return this.tags.has(t)},addTag(t){this.tags.add(t)},removeTag(t){this.tags.delete(t)},
+   getGameMode(){return this.gm},setGameMode(g){guard("setGameMode");this.gm=g},getEffect(id){return this.effects[id]},
+   sendMessage(m){this.msgs.push(m)},teleport(l){guard("teleport");this.location={...l};this.tp=(this.tp||0)+1},applyDamage(){},
+   getHeadLocation(){return{x:this.location.x,y:this.location.y+1.62,z:this.location.z}},view:{x:0,y:0,z:1},getViewDirection(){return this.view},
+   getDynamicProperty:(k)=>pprops.get(k),setDynamicProperty(k,v){v===undefined?pprops.delete(k):pprops.set(k,v)},
+   inputPermissions:{setPermissionCategory(c,v){perms[c]=v},isPermissionCategoryEnabled:(c)=>perms[c]},
+   selectedSlotIndex:0, getComponent(c){ if(c==="minecraft:inventory")return{container:{size:36,getItem:i=>inv[i],setItem:(i,v)=>{inv[i]=v},addItem:(it)=>{const k=inv.findIndex(x=>!x);if(k<0)return it;inv[k]=it;return undefined}}};
+     if(c==="minecraft:equippable")return{getEquipment:(sl)=>this.equip?.[sl],setEquipment:(sl,v)=>{this.equip={...(this.equip??{}),[sl]:v}}};
+     if(c==="minecraft:health")return this.health; return undefined}},opts);
+  players.push(p); return p}
+export function leave(p){players.splice(players.indexOf(p),1); world.afterEvents.playerLeave.fire({playerId:p.id,playerName:p.name})}
+export function setReadOnly(v){readOnly=v}
+export class Container{}

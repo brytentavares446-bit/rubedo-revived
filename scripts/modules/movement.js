@@ -1,0 +1,238 @@
+import { world, system, Player } from "@minecraft/server";
+import { MODULES, MOVEMENT as M } from "../config.js";
+import { flag, isTrusted, moduleOn, gameModeOf, effectLevel } from "../core/utils.js";
+import { isFrozen } from "../moderation/freeze.js";
+
+/**
+ * Minecraft Bedrock Anti Fly / Speed
+ * @license MIT
+ * @author Smell of curry, moisesgamingtv9 (original anti fly), Rubedo Revived
+ * --------------------------------------------------------------------------
+ * The original anti fly measured horizontal velocity while the player
+ * wasn't tagged "on_ground" by a player.json animation controller. This
+ * version reads movement state straight from the Script API and checks:
+ *   fly:   survival flight, rising higher than a jump, hovering mid-air,
+ *          claiming to be on the ground over air (NoFall / ground spoof),
+ *          blinking / short teleports
+ *   speed: horizontal speed averaged over 5 ticks
+ * Like the original, cheaters get teleported back to their last grounded
+ * location (optionally with damage).
+ * --------------------------------------------------------------------------
+ */
+
+const WINDOW = 5;
+const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "vine", "ladder", "honey_block"];
+
+/**
+ * @typedef {{x:number,y:number,z:number}} V3
+ * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
+ *   ignoreUntil: number, speedBuf: number, spoofBuf: number, airTicks: number, groundY?: number,
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastPearl: number, lastLaunch: number}} MoveState
+ */
+/** @type {Map<string, MoveState>} */
+const states = new Map();
+
+/** @param {Player} player */
+function getState(player) {
+  let s = states.get(player.id);
+  if (!s) {
+    s = { hist: [], ignoreUntil: system.currentTick + 40, speedBuf: 0, spoofBuf: 0, airTicks: 0, hover: 0,
+      lastIce: -1e9, bounceUntil: -1e9, lastHurt: -1e9, lastPearl: -1e9, lastLaunch: -1e9 };
+    states.set(player.id, s);
+  }
+  return s;
+}
+
+/** @param {import("@minecraft/server").Dimension} dim */
+function blockAt(dim, x, y, z) {
+  try {
+    return dim.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) });
+  } catch {
+    return undefined;
+  }
+}
+
+/** @param {Player} player */
+function supported(player) {
+  const { x, y, z } = player.location;
+  const r = 0.35;
+  for (const dy of [0.05, 0.55]) {
+    for (const [ox, oz] of [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]]) {
+      const b = blockAt(player.dimension, x + ox, y - dy, z + oz);
+      if (!b || (!b.isAir && !b.isLiquid)) return true;
+    }
+  }
+  try {
+    return player.dimension.getEntities({ location: { x, y: y - 0.5, z }, maxDistance: 1.5, excludeTypes: ["minecraft:player", "minecraft:item"] }).length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** @param {MoveState} s @param {V3} loc */
+function reset(s, loc, dim, now) {
+  s.last = { x: loc.x, y: loc.y, z: loc.z };
+  s.lastDim = dim;
+  s.hist = [{ x: loc.x, z: loc.z, t: now }];
+  s.airTicks = 0;
+  s.hover = 0;
+  s.groundY = loc.y;
+}
+
+/** Teleport back to the last grounded location (original PreviousLocation.back). @param {Player} player @param {MoveState} s */
+function setback(player, s) {
+  s.ignoreUntil = system.currentTick + 3;
+  s.hist = [];
+  s.airTicks = 0;
+  s.hover = 0;
+  s.groundY = undefined;
+  const target = s.safe;
+  if (!target) return;
+  player.teleport({ x: target.x, y: target.y, z: target.z }, { dimension: world.getDimension(target.dim), keepVelocity: false });
+  s.last = { x: target.x, y: target.y, z: target.z };
+  if (MODULES.fly.damageOnSetback) {
+    try {
+      player.applyDamage(4);
+    } catch {}
+  }
+}
+
+/** @param {Player} player @param {"fly"|"speed"} module @param {string} detail @param {MoveState} s */
+function fail(player, module, detail, s, weight = 1) {
+  flag(player, module, detail, weight);
+  setback(player, s);
+}
+
+/** @param {Player} player */
+function check(player) {
+  const now = system.currentTick;
+  const s = getState(player);
+  const loc = player.location;
+  const dim = player.dimension;
+
+  if (!s.last || s.lastDim !== dim.id || now < s.ignoreUntil) {
+    reset(s, loc, dim.id, now);
+    if (player.isOnGround) s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
+    return;
+  }
+  const dx = loc.x - s.last.x, dy = loc.y - s.last.y, dz = loc.z - s.last.z;
+  const h = Math.hypot(dx, dz);
+  s.last = { x: loc.x, y: loc.y, z: loc.z };
+
+  const gm = gameModeOf(player);
+  const riding = !!player.getComponent("minecraft:riding");
+  if (gm === "creative" || gm === "spectator" || riding || isTrusted(player) || isFrozen(player)) {
+    reset(s, loc, dim.id, now);
+    s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
+    return;
+  }
+  const flyOn = moduleOn("fly");
+  const speedOn = moduleOn("speed");
+
+  const gliding = player.isGliding;
+  const inWater = player.isInWater || player.isSwimming;
+  const climbing = player.isClimbing;
+  const recentHurt = now - s.lastHurt < 40;
+  const recentLaunch = now - s.lastLaunch < 80;
+  const belowId = blockAt(dim, loc.x, loc.y - 0.2, loc.z)?.typeId ?? "";
+  const feetId = blockAt(dim, loc.x, loc.y + 0.1, loc.z)?.typeId ?? "";
+  if (belowId.includes("ice")) s.lastIce = now;
+  if (belowId.includes("slime") || belowId.endsWith("bed")) s.bounceUntil = now + 60;
+
+  // Blink / teleport
+  if (flyOn) {
+    const limit = gliding ? M.maxTickDistance * 2 : M.maxTickDistance;
+    if (h > limit || dy > 5) {
+      if (h > 64 || now - s.lastPearl < 100 || recentLaunch) return reset(s, loc, dim.id, now);
+      return fail(player, "fly", `blink: moved ${h.toFixed(2)} blocks in 1 tick`, s, 2);
+    }
+    if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
+  }
+
+  // Speed
+  s.hist.push({ x: loc.x, z: loc.z, t: now });
+  while (s.hist.length > WINDOW + 1) s.hist.shift();
+  if (speedOn && !(gliding || inWater || recentHurt || recentLaunch) && s.hist.length > WINDOW) {
+    const first = s.hist[0];
+    const avg = Math.hypot(loc.x - first.x, loc.z - first.z) / Math.max(1, now - first.t);
+    let limit = M.speedLimit * (1 + 0.2 * effectLevel(player, "speed"));
+    if (now - s.lastIce < 40) limit *= M.iceMultiplier;
+    if (now < s.bounceUntil) limit *= 1.5;
+    if (avg > limit) {
+      if (++s.speedBuf > M.speedBuffer) {
+        s.speedBuf = M.speedBuffer / 2;
+        return fail(player, "speed", `${avg.toFixed(2)} b/t > ${limit.toFixed(2)}`, s);
+      }
+    } else s.speedBuf = Math.max(0, s.speedBuf - 0.25);
+  }
+
+  // Ground spoof / NoFall
+  if (player.isOnGround) {
+    if (flyOn && !inWater && !climbing && !supported(player)) {
+      if (++s.spoofBuf > M.groundSpoofBuffer) {
+        s.spoofBuf = 0;
+        return fail(player, "fly", "ground spoof: on ground while standing on air", s);
+      }
+    } else {
+      s.spoofBuf = Math.max(0, s.spoofBuf - 0.5);
+      s.airTicks = 0;
+      s.hover = 0;
+      s.groundY = loc.y;
+      s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
+    }
+    return;
+  }
+
+  // Airborne
+  s.airTicks++;
+  const airExempt =
+    gliding || inWater || climbing || recentHurt || recentLaunch || now < s.bounceUntil ||
+    effectLevel(player, "levitation") > 0 || effectLevel(player, "slow_falling") > 0 ||
+    SLOW_BLOCKS.some((b) => feetId.includes(b));
+  if (airExempt || s.groundY === undefined) {
+    s.groundY = loc.y;
+    s.hover = 0;
+    return;
+  }
+  if (!flyOn) return;
+
+  const maxH = M.maxJumpHeight + 0.75 * effectLevel(player, "jump_boost");
+  const gained = loc.y - s.groundY;
+  if (gained > maxH) return fail(player, "fly", `rose ${gained.toFixed(2)} blocks (max ${maxH.toFixed(2)})`, s);
+
+  if (s.airTicks > 5 && Math.abs(dy) < 0.02) s.hover++;
+  else s.hover = Math.max(0, s.hover - 1);
+  if (s.hover > M.hoverTicks) fail(player, "fly", `hovering for ${s.hover} ticks`, s);
+}
+
+system.runInterval(() => {
+  for (const player of world.getPlayers()) {
+    try {
+      check(player);
+    } catch (e) {
+      console.warn(`[Rubedo] movement error for ${player.name}: ${e}`);
+    }
+  }
+}, 1);
+
+// Things that legitimately cause odd movement
+world.afterEvents.playerSpawn.subscribe(({ player }) => {
+  const s = getState(player);
+  s.last = undefined;
+  s.ignoreUntil = system.currentTick + 40;
+});
+world.afterEvents.playerLeave.subscribe(({ playerId }) => states.delete(playerId));
+world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
+  if (hurtEntity.typeId === "minecraft:player") getState(/** @type {Player} */ (hurtEntity)).lastHurt = system.currentTick;
+});
+world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
+  const s = getState(source);
+  if (itemStack.typeId === "minecraft:ender_pearl") s.lastPearl = system.currentTick;
+  if (itemStack.typeId === "minecraft:wind_charge" || itemStack.typeId === "minecraft:firework_rocket") s.lastLaunch = system.currentTick;
+});
+world.afterEvents.itemCompleteUse.subscribe(({ source, itemStack }) => {
+  if (itemStack.typeId === "minecraft:chorus_fruit") getState(source).lastPearl = system.currentTick;
+});
+world.afterEvents.itemReleaseUse.subscribe(({ source, itemStack }) => {
+  if (itemStack?.typeId === "minecraft:trident") getState(source).lastLaunch = system.currentTick;
+});

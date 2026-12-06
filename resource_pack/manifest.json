@@ -1,0 +1,36 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "§cRubedo §7Revived §fResources",
+    "description": "Rubedo Revived resource pack: draws the chest GUI (Chest-UI by LeGend077 & Herobrine64, CC BY 4.0).",
+    "uuid": "280de056-9722-4509-b1ff-129a978733b5",
+    "version": [
+      2,
+      4,
+      2
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      110
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "a19a2ab1-df44-426b-81c9-f630acc72d8f",
+      "version": [
+        2,
+        4,
+        2
+      ]
+    }
+  ],
+  "metadata": {
+    "authors": [
+      "Smell of curry (original Rubedo)",
+      "Rubedo Revived contributors"
+    ],
+    "license": "MIT"
+  }
+}

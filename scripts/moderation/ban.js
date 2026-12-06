@@ -1,0 +1,91 @@
+import { world, system, Player } from "@minecraft/server";
+import { APPEAL_LINK, MODULES } from "../config.js";
+import { db_bans } from "../core/db.js";
+import { toMs, formatMs } from "../core/time.js";
+import { kick, setPunishHandler, alertStaff } from "../core/utils.js";
+
+/**
+ * Ban a player. Port of Rubedo's Ban model.
+ * @param {Player} player
+ * @param {number|null} lengthMs null = forever
+ */
+export function ban(player, lengthMs = null, reason = "No Reason", by = "Rubedo Anti Cheat") {
+  const data = {
+    key: player.id,
+    player: player.name,
+    nameLower: player.name.toLowerCase(),
+    date: Date.now(),
+    length: lengthMs,
+    expire: lengthMs ? Date.now() + lengthMs : null,
+    reason,
+    by,
+  };
+  db_bans.set(player.id, data);
+  enforce(player);
+  return data;
+}
+
+/** Unban by player name (works while they're offline). */
+export function unban(name) {
+  const lower = name.toLowerCase();
+  let removed = 0;
+  for (const key of db_bans.keys()) {
+    if (db_bans.get(key)?.nameLower === lower) removed += db_bans.delete(key) ? 1 : 0;
+  }
+  return removed > 0;
+}
+
+/** @param {Player} player */
+function getBan(player) {
+  let data = db_bans.get(player.id);
+  if (!data) {
+    // Fallback: match by name (e.g. id changed)
+    const lower = player.name.toLowerCase();
+    data = db_bans.values().find((b) => b.nameLower === lower);
+  }
+  if (!data) return undefined;
+  if (data.expire && data.expire < Date.now()) {
+    db_bans.delete(data.key);
+    return undefined;
+  }
+  return data;
+}
+
+/** @param {Player} player */
+function enforce(player) {
+  const data = getBan(player);
+  if (!data) return;
+  kick(
+    player,
+    [
+      "§cYou have been banned!",
+      `§aReason: §f${data.reason}`,
+      `§fExpiry: §b${data.expire ? formatMs(data.expire - Date.now()) : "Forever"}`,
+      `§fAppeal at: §b${APPEAL_LINK}`,
+    ],
+    () => {
+      // Kick failed: this is the world host / owner. Like original Rubedo, lift the ban.
+      db_bans.delete(data.key);
+      console.warn(`[Rubedo] Could not kick ${player.name} (host?), ban removed`);
+    },
+  );
+}
+
+world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+  if (initialSpawn) enforce(player);
+});
+system.runInterval(() => {
+  for (const player of world.getPlayers()) enforce(player);
+}, 100);
+
+// Automatic punishments from the violation system
+setPunishHandler((player, module) => {
+  const cfg = MODULES[module];
+  if (cfg.action === "ban") {
+    ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: ${module}`);
+    alertStaff(`§c${player.name} was banned for ${module}`);
+  } else if (cfg.action === "kick") {
+    kick(player, ["§cYou have been kicked!", `§aReason: §fHacking: ${module}`]);
+    alertStaff(`§c${player.name} was kicked for ${module}`);
+  }
+});

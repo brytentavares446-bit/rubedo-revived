@@ -1,0 +1,230 @@
+/*
+|--------------------------------------------------------------------------
+| Rubedo Revived configuration
+|--------------------------------------------------------------------------
+| Based on the original Rubedo config by Smell of curry.
+| Every module can be turned on/off in-game with /rubedo:module.
+*/
+
+export const VERSION = "2.4.2";
+
+/**
+ * Two levels, both plain tags so you can manage them with /tag too:
+ *
+ *   ADMIN_TAG ("Op")    given by /function rubedo/op. Admins can -op/-deop
+ *                       other players and punish staff. Remove it with
+ *                       /tag <player> remove Op
+ *   STAFF_TAG ("Staff") given by -op <player>. Staff can use the moderation
+ *                       commands, the chest GUI and get alerts, but can't op
+ *                       anyone. Remove with -deop <name> or /tag <player> remove Staff
+ *
+ * Only players who can run commands (/function, /tag) can make an admin, so the
+ * world's "default permission" should be Member, not Operator.
+ */
+export const ADMIN_TAG = "Op";
+export const STAFF_TAG = "Staff";
+
+/**
+ * false (default): game operators aren't Rubedo staff until opped. They are
+ *   exempt from anti-cheat checks (they could /gamemode or /give anyway).
+ * true: every game operator is automatically Rubedo staff.
+ */
+export const OPERATORS_ARE_STAFF = false;
+
+/**
+ * Chest GUI: who can take items out of a player's inventory (into their own)
+ * and give items back.
+ *   "staff" (default): staff can, from normal players. Moving items of other
+ *            staff, admins or operators needs an admin.
+ *   "admin": only admins (/function rubedo/op).
+ *   "off":   view only.
+ * Every move is logged to the server console.
+ */
+/** @type {"staff" | "admin" | "off"} */
+export const GUI_MOVE_ITEMS = /** @type {any} */ ("staff");
+
+/**
+ * Chest GUI inventory view: empty slots are coloured glass by section, so
+ * you can see where the armor, offhand, inventory and hotbar are.
+ * false = plain light gray glass.
+ */
+export const GUI_LEGEND = true;
+export const GUI_LEGEND_COLORS = {
+  armor: "minecraft:light_blue_stained_glass_pane",
+  offhand: "minecraft:yellow_stained_glass_pane",
+  inventory: "minecraft:magenta_stained_glass_pane",
+  hotbar: "minecraft:white_stained_glass_pane",
+};
+
+/** Shown on the ban screen. Change this to your own Discord/website. */
+export const APPEAL_LINK = "https://discord.gg/your-server";
+
+export const PREFIX = "§l§4[§cRubedo§4]§r";
+
+/**
+ * Chat command prefix, like original Rubedo: -ban, -help, -region add ...
+ * Needs the beta API (world.beforeEvents.chatSend). Slash commands
+ * (/rubedo:ban) always work too.
+ */
+export const CHAT_PREFIX = "-";
+
+/**
+ * Original Smelly API cancelled the script watchdog so heavy servers don't
+ * get their scripts killed. Needs the beta API. Set false to let the watchdog
+ * stop runaway scripts (safer while you're editing code).
+ */
+export const CANCEL_WATCHDOG = true;
+
+/** Default permissions given to new regions */
+export const DEFAULT_REGION_PERMISSIONS = {
+  doorsAndSwitches: true,
+  openContainers: true,
+  pvp: false,
+};
+
+/**
+ * Violation system. Each failed check adds VL; VL decays over time.
+ * action: "none" | "kick" | "ban"  (ban length in minutes, 0 = forever)
+ */
+export const MODULES = {
+  cbe: { enabled: true, action: "kick", vl: 5 }, // hacked items / command block exploits
+  crasher: { enabled: true, action: "ban", vl: 1, banMinutes: 0, maxCoordinate: 1_000_000 },
+  fly: { enabled: true, action: "kick", vl: 30, damageOnSetback: false },
+  speed: { enabled: true, action: "kick", vl: 40 },
+  gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
+  nameSpoof: { enabled: true },
+  nuker: { enabled: true, action: "kick", vl: 20 },
+  place: { enabled: true, action: "none", vl: 0 },
+  reach: { enabled: true, action: "kick", vl: 20 },
+  combat: { enabled: true, action: "kick", vl: 20 }, // killaura + autoclicker
+  // Blocks chat messages containing words from lang/profanity.js (shipped with
+  // the original but never enabled). Off by default: the list is broad and
+  // blocks some normal words. Needs the beta API.
+  chatFilter: { enabled: false },
+};
+
+export const VL_DECAY = { intervalTicks: 200, amount: 1 };
+
+/** Movement tuning (fly / speed / ground spoof / blink) */
+export const MOVEMENT = {
+  speedLimit: 0.45, // blocks per tick, averaged over 5 ticks
+  iceMultiplier: 2.6,
+  speedBuffer: 6,
+  maxJumpHeight: 1.35,
+  hoverTicks: 12,
+  groundSpoofBuffer: 12,
+  maxTickDistance: 4,
+};
+
+/** Combat tuning */
+export const COMBAT = {
+  maxEntityReach: 4.0, // eye to hitbox, melee
+  maxBlockReach: 7, // original Rubedo MAX_REACH_LIMIT
+  maxAngle: 100,
+  maxTargets: 3,
+  targetWindowTicks: 5,
+  maxCps: 20,
+};
+
+/** Anti nuker: a block broken faster than this after the last one is cancelled */
+export const IMPOSSIBLE_BREAK_TIME = 70; // ms (same as original)
+
+/** Blocks that may be broken quickly (original VAILD_BLOCK_TAGS) */
+export const FAST_BREAK_BLOCK_TAGS = ["snow", "lush_plants_replaceable", "azalea_log_replaceable", "minecraft:crop", "fertilize_area"];
+
+/** Blocks that can never be broken in survival */
+export const IMPOSSIBLE_BREAKS = [
+  "minecraft:bedrock",
+  "minecraft:barrier",
+  "minecraft:command_block",
+  "minecraft:chain_command_block",
+  "minecraft:repeating_command_block",
+  "minecraft:structure_block",
+  "minecraft:end_portal_frame",
+  "minecraft:end_gateway",
+  "minecraft:end_portal",
+  "minecraft:invisible_bedrock",
+  "minecraft:reinforced_deepslate",
+];
+
+/** Max length of an item's custom name (original MAX_NAMETAG_LENGTH) */
+export const MAX_NAMETAG_LENGTH = 32;
+
+/** Entities that get removed on spawn (original CBE_ENTITIES) */
+export const CBE_ENTITIES = ["minecraft:command_block_minecart", "minecraft:npc", "minecraft:agent"];
+
+/**
+ * Items non-staff can't hold. Supports "*" wildcards.
+ * Trimmed from the original list: legit survival items that were
+ * flagged in 2022 (fish/axolotl/tadpole buckets, powder snow bucket,
+ * bee nests and beehives) were removed.
+ */
+export const BANNED_ITEMS = [
+  "minecraft:*_spawn_egg",
+  "minecraft:spawn_egg",
+  "minecraft:allow",
+  "minecraft:deny",
+  "minecraft:barrier",
+  "minecraft:bedrock",
+  "minecraft:border_block",
+  "minecraft:command_block",
+  "minecraft:chain_command_block",
+  "minecraft:repeating_command_block",
+  "minecraft:command_block_minecart",
+  "minecraft:structure_block",
+  "minecraft:structure_void",
+  "minecraft:jigsaw",
+  "minecraft:debug_stick",
+  "minecraft:light_block*",
+  "minecraft:invisible_bedrock",
+  "minecraft:invisiblebedrock",
+  "minecraft:moving_block",
+  "minecraft:movingblock",
+  "minecraft:piston_arm_collision",
+  "minecraft:sticky_piston_arm_collision",
+  "minecraft:mob_spawner",
+  "minecraft:spawner",
+  "minecraft:trial_spawner",
+  "minecraft:vault",
+  "minecraft:end_portal_frame",
+  "minecraft:end_portal",
+  "minecraft:end_gateway",
+  "minecraft:portal",
+  "minecraft:frosted_ice",
+  "minecraft:reinforced_deepslate",
+  "minecraft:budding_amethyst",
+  "minecraft:fire",
+  "minecraft:soul_fire",
+  "minecraft:water",
+  "minecraft:flowing_water",
+  "minecraft:lava",
+  "minecraft:flowing_lava",
+  "minecraft:bubble_column",
+  "minecraft:info_update",
+  "minecraft:info_update2",
+  "minecraft:unknown",
+  "minecraft:reserved*",
+  "minecraft:netherreactor",
+  "minecraft:glowingobsidian",
+  "minecraft:client_request_placeholder_block",
+  "minecraft:npc_spawn",
+  "minecraft:camera",
+  // Education Edition items
+  "minecraft:balloon",
+  "minecraft:chemical_heat",
+  "minecraft:chemistry_table",
+  "minecraft:compound",
+  "minecraft:compoundcreator",
+  "minecraft:glow_stick",
+  "minecraft:hard_glass*",
+  "minecraft:hard_stained_glass*",
+  "minecraft:ice_bomb",
+  "minecraft:medicine",
+  "minecraft:rapid_fertilizer",
+  "minecraft:sparkler",
+  "minecraft:underwater_torch",
+  "minecraft:colored_torch*",
+];
+
+/** Blocks non-staff can't place (original BANNED_BLOCKS) */
+export const BANNED_BLOCKS = ["minecraft:moving_block", "minecraft:piston_arm_collision", "minecraft:sticky_piston_arm_collision"];

@@ -1,0 +1,336 @@
+# Rubedo Revived
+
+**Rubedo**, the anti-cheat by **Smell of curry** (MIT, 2022), brought back for modern
+Minecraft Bedrock. The last release (v1.1.3-beta) targeted Minecraft 1.19.21 and the
+long-removed `mojang-minecraft` beta API, so it no longer loads on current versions.
+
+Rubedo Revived keeps Rubedo's modules, the chest GUI (player heads → inventories), `-` chat commands, mutes, ban
+screen, regions and moderation tools, plus the Smelly API extras it shipped with
+(`-ping`, `-database`, `-itemdb`, watchdog protection).
+
+## Two builds
+
+| | **Beta build** (default) | **Stable build** |
+|---|---|---|
+| File | `RubedoRevived-v2.4.2-beta.mcaddon` | `RubedoRevived-v2.4.2-stable.mcaddon` |
+| Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, any Minecraft **1.21.110+** |
+| Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
+| Mutes | ✅ | ❌ |
+| Profanity chat filter (optional) | ✅ | ❌ |
+| Reach / killaura hits | **cancelled** before they land | flagged after |
+| Banned / out-of-reach block placing | **cancelled** | removed after |
+| Region PvP | damage **cancelled** | healed back |
+| Banned item pickup | **blocked** | removed from inventory |
+| Watchdog protection (original Smelly API) | ✅ | ❌ |
+| Breaks on game updates | **Yes**: bump the version (see below) | No |
+
+Both builds use the same code. Each beta feature checks that its API exists first,
+so if an update removes one, only that feature falls back to stable behaviour.
+`-version` shows which beta features are active. Slash commands (`/rubedo:ban`)
+work in both builds.
+
+Neither build overrides `player.json`. The original replaced the vanilla player
+entity, which broke vanilla features as well as Rubedo on every update.
+
+## What changed from the original
+
+| Original Rubedo (2022) | Rubedo Revived |
+|---|---|
+| Scoreboard "database" | World dynamic properties |
+| `player.json` + animation-controller tags (`on_ground`, `gliding`…) | Read directly from the Script API |
+| Nuker: block breaks, then gets restored (plus chest contents) | Break is **cancelled before it happens**, so no dupes |
+| Freeze: teleport back every second | Movement input disabled + teleport fallback |
+| Anti-gamemode: scan every second | Gamemode change **cancelled** before it happens |
+| Anti-CBE: only checked the held item | Whole inventory + armor, instantly when items change |
+| Anti-fly: horizontal velocity only | Fly, hover, high jump, ground-spoof/NoFall, blink, **speed** |
+| Reach: 7 blocks from feet | Blocks: 7 from eyes. Hits: 4 from eyes to hitbox |
+| Crasher: banned past 100k blocks (caught explorers) | Configurable, default 1,000,000 |
+| Name-spoof regex had a bug (`)-_` range let `;<=>@[\]` through) | Fixed |
+| Banned item list included legit items (fish/axolotl buckets, bee nests…) | Trimmed |
+| Regions: interactions only | Also break/place, explosions and PvP |
+| `beforeChat` commands with `-` prefix | Same `-` commands (beta) **and** `/rubedo:` slash commands |
+| Chest GUI (`-inv`) | Never worked: it needed a `binocraft:gui` item the pack didn't include. Replaced with a form |
+| Profanity list shipped but unused | Optional `chatFilter` module (beta) |
+| — | **New:** killaura, autoclicker, staff alerts, violation levels, auto kick/ban |
+
+## Modules
+
+| Module | Detects | Default action |
+|---|---|---|
+| `cbe` | Banned items, 32k enchants, oversized stacks, crash names, command block minecarts | remove item, kick at VL 5 |
+| `crasher` | Teleporting to absurd coordinates | permanent ban |
+| `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
+| `speed` | Speed/bhop | setback, kick at VL 40 |
+| `gamemode` | Non-staff in creative/spectator | change cancelled. 1h ban if found anyway |
+| `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join |
+| `nuker` | Breaking faster than 70 ms or >15/s, breaking bedrock etc. | cancel break, kick at VL 20 |
+| `place` | Placing banned blocks | remove block |
+| `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
+| `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
+| `chatFilter` | Messages with words from `lang/profanity.js` (beta) | **off by default**: the list is broad |
+
+Thresholds and actions (`none` / `kick` / `ban`) are in `scripts/config.js`.
+Toggle modules live with `/rubedo:module <name> <true|false>`.
+
+## Install on BDS (Linux)
+
+```bash
+# stop the server first if you use --enable-beta-apis
+./install.sh /opt/bedrock-server --enable-beta-apis           # beta build + turn on Beta APIs
+./install.sh /opt/bedrock-server "My World" --enable-beta-apis
+./install.sh /opt/bedrock-server --stable                     # stable build, no experiments
+```
+
+The script copies the pack and registers it in the world. It removes the old
+broken Rubedo v1 and the other Rubedo build if either is registered.
+
+**Beta APIs on BDS:** there's no `server.properties` option for experiments.
+They're stored in the world's `level.dat`. `--enable-beta-apis` runs
+`tools/enable-beta-apis.py`, which edits it for you:
+
+```bash
+tools/enable-beta-apis.py "/opt/bedrock-server/worlds/Bedrock level" --check   # show current state
+tools/enable-beta-apis.py "/opt/bedrock-server/worlds/Bedrock level"           # turn on
+tools/enable-beta-apis.py "/opt/bedrock-server/worlds/Bedrock level" --disable # turn off
+```
+
+It keeps the original as `level.dat.bak` and refuses to write unless it can read
+and rewrite the file byte for byte. **Stop the server first**, because BDS rewrites
+`level.dat` on shutdown. Alternatively, create the world in the game with "Beta APIs"
+toggled on under Experiments, then copy it to the server.
+
+Then start BDS and look for:
+```
+[Rubedo] Rubedo Revived v2.4.2 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+```
+
+For Realms or single player, open the `.mcaddon` (it imports both packs), add the
+behavior **and** resource pack to the world, and (for the beta build) enable
+**Beta APIs** under Experiments. Then run `-op @s` (or `/function rubedo/op`) as
+the world owner.
+
+Also recommended in `server.properties`:
+```properties
+online-mode=true
+server-authoritative-movement=server-auth-with-rewind
+correct-player-movement=true
+server-authoritative-block-breaking=true
+```
+
+## Staff and `-op`
+
+Nobody is staff by default, and being a game operator isn't enough. There are
+two levels, both plain tags:
+
+| Level | Tag | How you get it | Can do |
+|---|---|---|---|
+| **Admin** | `Op` | `/function rubedo/op` (makes *you* an admin) | everything, incl. `-op`/`-deop` others and punishing staff |
+| **Staff** | `Staff` | an admin runs `-op <player>` | moderation commands, `-gui`, alerts. Can't op anyone |
+
+Removing:
+
+```
+-deop <name>                 # admins; works offline too
+/function rubedo/deop        # remove yourself
+/tag "Name" remove Op        # remove an admin
+/tag "Name" remove Staff     # remove staff
+```
+
+`-ops` lists staff and admins. Staff can't ban/mute/freeze other staff,
+admins or operators; only admins and the console can. The console can also run
+`rubedo:op "Name"`.
+
+**Important:** `/function` and `/tag` work for anyone who can run commands, so
+the real gate is the world's permissions. Set the world's default permission
+to **Member** (Settings → Multiplayer → Permission Level, or
+`default-player-permission-level=member` in `server.properties`) and only give
+Operator to people you trust. Operators also skip the anti-cheat checks (they
+could `/gamemode` or `/give` anyway). Set `OPERATORS_ARE_STAFF = true` in
+`config.js` to make every operator staff automatically.
+
+## Chest GUI
+
+The chest GUI from the later Rubedo: player heads in a double chest, click one
+to see that player's inventory.
+
+1. Staff run `-gui` (or `/rubedo:gui`) to get the **Rubedo GUI** item, a
+   glowing diamond that says "Right Click Me". It's also in the creative
+   menu, but non-staff lose it automatically.
+2. Hold it and right-click (on mobile, tap). A double chest opens with **a head
+   for every online player**, showing their gamemode, position and flags.
+3. Click a head to see **that player's inventory in the chest**: main inventory,
+   hotbar, armor and offhand, with enchants, durability and stack sizes. Use the
+   arrow to go back, the clock to refresh and the barrier (or Esc) to close.
+4. **Click an item to take it** into your own inventory (the same stack, with
+   its enchants, name and durability). The **chest button** opens your own
+   inventory: click an item there to **give it** (back) to them.
+
+Inventory view layout. Empty slots are coloured glass **panes**, so each section
+is easy to see. Row 5 also has a coloured glass **block** for each section:
+hover it for a mini map of where that section is. The book in the bottom row
+explains it all in-game.
+
+| Row | What | Empty slots |
+|---|---|---|
+| 1-3 | Main inventory (the 27 inside slots) | magenta glass |
+| 4 | Hotbar | white glass |
+| 5 | Helmet, chestplate, leggings, boots · offhand | light blue · yellow |
+| 6 | Back · help · give items · refresh · player · close | |
+
+Who can move items is set by `GUI_MOVE_ITEMS` in `config.js`: `"staff"`
+(default; moving the items of other staff, admins or operators needs an admin),
+`"admin"`, or `"off"` (view only). Every move is logged to the console. If the
+slot changed since the chest was drawn, nothing moves and it refreshes.
+`GUI_LEGEND = false` makes empty slots plain light gray; the colours are in
+`GUI_LEGEND_COLORS`.
+
+`-gui open` opens it without the item (it appears once you close chat).
+
+The chest is a form drawn to look like a chest
+([Chest-UI](https://github.com/Herobrine643928/Chest-UI)), not a real
+container: there are no entities or real items, nobody else can see or use
+someone's open GUI, and the only way items move is the take/give clicks above,
+done by the script after checking permissions.
+
+Non-staff lose every copy of the GUI item (any slot, offhand or cursor) within
+2 ticks, and can't open it.
+
+It needs the resource pack (it draws the chest). The `.mcaddon` contains both
+packs. **Only add ONE Rubedo behavior pack** (beta *or* stable) to a world;
+Rubedo warns staff in chat if it detects a second copy.
+
+Chest-UI draws items by numeric IDs, which Mojang shifts when items are added.
+They're set for **1.26.60**. If icons look wrong (wrong colour or wrong item)
+after a Minecraft update, regenerate them from Mojang's data for your version:
+
+```bash
+git clone --depth 1 --branch v1.26.70.X --filter=blob:none --sparse \
+    https://github.com/Mojang/bedrock-samples.git bs   # tag = your version
+(cd bs && git sparse-checkout set metadata/vanilladata_modules)
+tools/update-item-ids.py bs/metadata/vanilladata_modules/mojang-items.json v1.26.70.X
+./build.sh
+```
+
+## Commands
+
+Every command works three ways:
+
+* **Chat** (beta build), like the original: `-ban "Smell of curry" 20 mins Hes too good`
+* **Slash**, with autocomplete: `/rubedo:ban "Smell of curry" 20 minutes "Hes too good"`
+* **BDS console**: `rubedo:ban Steve`
+
+Names with spaces need quotes. In chat, the last text argument (a reason) can be
+unquoted and takes the rest of the line. Time units accept `seconds/minutes/hours/
+days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`…).
+
+**Everyone:**
+
+| Command | Description |
+|---|---|
+| `-help [page\|command]` (`-?`, `-h`) | Paged command list, or usage for one command |
+| `-version` (`-v`) | Version + which beta features are active |
+| `-ping` | Server TPS |
+| `-test` | Check Rubedo is running |
+
+**Staff only** (non-staff get "Unknown command", like the original):
+
+| Command | Description |
+|---|---|
+| `-ban <player> [length] [unit] [reason]` | Ban (no length = forever) |
+| `-unban <name>` | Unban by name (works offline) |
+| `-bans` | List active bans |
+| `-mute <player> [length] [unit] [reason]` | Mute (beta) |
+| `-unmute <name>` / `-mutes` | Unmute / list mutes |
+| `-freeze <player> [reason]` / `-unfreeze <player>` | Lock movement |
+| `-spectate` | Toggle spectator, restoring your previous gamemode |
+| `-inv <player>` | View inventory, armor and enchants |
+| `-region add <from_x> <from_z> <to_x> <to_z> [name]` | Protect an area (full height) |
+| `-region remove` | Remove the region you're standing in |
+| `-region list` | List regions and their permissions |
+| `-region permission set <doorsAndSwitches\|openContainers\|pvp> <true\|false>` | Set a permission for the region you're in |
+| `-flags [player]` | Violation levels + the last 10 flags |
+| `-clearflags [player]` | Reset violation levels |
+| `-module <name> [true\|false]` | Show or toggle a module |
+| `-database <get\|set\|delete\|clear\|list> <table> [key] [value]` (`-db`) | Inspect or edit Rubedo's data (bans, mutes, freezes, regions, settings, items) |
+| `-itemdb <savehand\|get\|list\|delete> [id]` | Save the held item (name, lore, enchants, durability) and give copies back later |
+
+Region commands also have flat names (`-regionadd`, `-regionremove`, `-regionlist`,
+`-regionperm`), which are the only form for slash commands (`/rubedo:regionadd`).
+Commands still work while you're muted, as in the original. Staff command use
+is logged to the server console.
+
+Every flag is logged as `[Rubedo] ...` in the server output:
+```bash
+journalctl -u bedrock -f | grep Rubedo
+```
+
+## Limitations
+
+* **Old ban data isn't migrated.** Rubedo v1 stored bans in scoreboards keyed by
+  an internal ID that can't be mapped to players today. Re-ban anyone who needs it.
+  Its leftover `deny` blocks at Y -64 under old regions are harmless.
+* **Stable build:** no chat commands or mutes, and region PvP damage is healed back
+  rather than cancelled (knockback still applies).
+* **Watchdog cancelling** (beta, on by default like the original) keeps heavy servers'
+  scripts alive, but a real infinite loop would then freeze the server instead of
+  being stopped. Set `CANCEL_WATCHDOG = false` in `config.js` while you're editing code.
+* Script-based anti-cheats can't reliably catch timer, subtle reach, aim assist,
+  X-ray or ESP. Pair this with server-authoritative movement.
+* **The chest GUI** is tested against a mock of the API, not in a real game.
+  `-inv <player>` is a plain-form fallback.
+* Thresholds are tuned to avoid false positives. Watch `/rubedo:flags` for a few
+  days and adjust `config.js` for your players.
+
+## Updating for a new Minecraft version (beta build)
+
+Beta APIs only load on the game version they were released for. After a Minecraft
+update the beta build stops loading: the content log says the `@minecraft/server`
+version isn't found. The fix is usually just version numbers:
+
+1. Find the beta API versions for your game version (e.g. 1.27.0):
+   ```bash
+   npm view @minecraft/server versions --json | grep 'beta.1.27.0-stable'
+   npm view @minecraft/server-ui versions --json | grep 'beta.1.27.0-stable'
+   ```
+   You get something like `2.14.0-beta.1.27.0-stable`.
+2. In `manifest.json`, set the dependencies to the short form: `"2.14.0-beta"` for
+   `@minecraft/server`, and the matching `server-ui` beta. Update `min_engine_version`.
+3. In `package.json`, set `devDependencies` to the full versions
+   (`2.14.0-beta.1.27.0-stable`), then:
+   ```bash
+   npm install
+   npm run check      # typecheck against Mojang's new types + run the test suite
+   ./build.sh         # builds dist/*.mcaddon and *.mcpack
+   ```
+4. `npm run check` points at anything Mojang renamed or removed. Beta features
+   that disappear switch to stable fallbacks automatically. `-version` lists any
+   that are unavailable.
+
+The stable build doesn't need any of this.
+
+## Development
+
+```
+scripts/
+  main.js            entry point
+  config.js          all settings
+  commands.js        command definitions (shared by slash + chat)
+  chat.js            "-" commands, mutes, chat filter (beta)
+  core/              storage, violations, beta detection, attack hook, item db
+  modules/           anti-cheat checks
+  moderation/        bans, mutes, freezes, regions, spectate, inventory viewer
+  lang/profanity.js  original Rubedo word list
+tools/enable-beta-apis.py   turn Beta APIs on/off in level.dat
+tests/                      mock Script API + ~80 scenarios (npm test)
+build.sh / install.sh
+```
+
+## Credits
+
+* Original Rubedo and Smelly API: **Smell of curry**, with contributions from
+  **moisesgamingtv9** (anti-fly) and **Visual1mpact** (anti-reach).
+  https://github.com/smell-of-curry/rubedo
+* Licensed MIT (see `LICENSE`), except the Chest-UI files below.
+* Chest GUI form: [Chest-UI](https://github.com/Herobrine643928/Chest-UI) by LeGend077 & Herobrine64
+  (pattern function by Aex66), CC BY 4.0. Modified: only the 54-slot layout, no
+  furnace or inventory section. See `scripts/gui/chestui/NOTICE.md`.
