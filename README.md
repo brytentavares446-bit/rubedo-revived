@@ -10,6 +10,11 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
+* **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
+  antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
+  a welcome message with what Rubedo does and what to do next. Operators are
+  reminded to run it until it's done. The pack description in Minecraft now says
+  it protects Worlds, Realms and Servers.
 * **v2.11.2:** the GUI won't give illegal items (like a Knockback 1000 stick) to
   normal players, where the anti-cheat would destroy them. You keep the item.
 * **v2.11.1:** **Ender chest viewer**, like the old Rubedo: open a player's ender
@@ -30,7 +35,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.11.2-beta.mcaddon` | `RubedoRevived-v2.11.2-stable.mcaddon` |
+| File | `RubedoRevived-v2.12.0-beta.mcaddon` | `RubedoRevived-v2.12.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -120,13 +125,14 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.11.2 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.12.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
 behavior **and** resource pack to the world, and (for the beta build) enable
-**Beta APIs** under Experiments. Then run `-op @s` (or `/function rubedo/op`) as
-the world owner.
+**Beta APIs** under Experiments. Then, as the world owner, run
+**`/function rubedo/start`** for the first-time setup and `/function rubedo/op` to
+become a Rubedo admin.
 
 Also recommended in `server.properties`:
 ```properties

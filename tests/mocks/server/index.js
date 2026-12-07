@@ -2,9 +2,9 @@ const ev=()=>{const subs=[];return{subs,subscribe(f){subs.push(f);return f},unsu
 let queued=[]; const intervals=[];
 export let readOnly=false;
 export const system={currentTick:0,
-  runInterval(f,n){intervals.push({f,n})}, sendScriptEvent(id,message){queued.push(()=>this.afterEvents.scriptEventReceive.fire({id,message}))}, run(f){queued.push(f)}, runTimeout(f){queued.push(f)},
+  runInterval(f,n){const it={f,n,id:intervals.length+1};intervals.push(it);return it.id}, clearRun(id){const k=intervals.findIndex(i=>i.id===id);if(k>=0)intervals.splice(k,1)}, sendScriptEvent(id,message){queued.push(()=>this.afterEvents.scriptEventReceive.fire({id,message}))}, run(f){queued.push(f)}, runTimeout(f){queued.push(f)},
   beforeEvents:Object.assign({startup:ev()}, process.env.MOCK_BETA?{watchdogTerminate:ev()}:{}), afterEvents:{scriptEventReceive:ev()},
-  step(){this.currentTick++;for(const i of intervals)if(this.currentTick%i.n===0)i.f();const q=queued;queued=[];q.forEach(f=>f())}};
+  step(){this.currentTick++;for(const i of [...intervals])if(this.currentTick%i.n===0)i.f();const q=queued;queued=[];q.forEach(f=>f())}};
 export const commands=[]; export const kickFails=new Set();
 const props=new Map();
 const blocks=new Map(); export function setBlock(x,y,z,id){blocks.set(`${x},${y},${z}`,id)}

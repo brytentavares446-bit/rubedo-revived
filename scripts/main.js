@@ -17,6 +17,7 @@ import "./moderation/freeze.js";
 import "./moderation/region.js";
 import "./moderation/staff.js";
 import "./moderation/lockdown.js";
+import "./core/setup.js";
 
 // Anti-cheat modules (original Rubedo autoload list + new ones)
 import "./modules/cbe.js";

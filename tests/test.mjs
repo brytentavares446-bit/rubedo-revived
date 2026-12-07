@@ -136,6 +136,28 @@ expect(cancelled===9, `nuker: ${cancelled}/10 instant breaks cancelled before br
 e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:bedrock",location:{x:100,y:0,z:100},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
 expect(e.cancel, "breaking bedrock cancelled");
 
+// ── first-time setup (/function rubedo/start)
+{
+  const { isSetUp } = await import("../scripts/core/setup.js");
+  expect(!isSetUp() && op.msgs.some(m=>m.includes("Run §f/function rubedo/start")), "before setup, operators are reminded to run /function rubedo/start");
+  expect(!bob.msgs.some(m=>m.includes("rubedo/start")), "normal players don't get the setup reminder");
+  const before=op.msgs.length;
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:op});
+  run(15*3);
+  const mid=op.msgs.slice(before);
+  expect(mid.some(m=>m.includes("Unpacking Rubedo Revived")) && !isSetUp(), "setup unpacks step by step");
+  run(15*5);
+  const out=op.msgs.slice(before).join("\n");
+  expect(out.includes("Protection active") && out.includes("Worlds") && out.includes("Realms") && out.includes("Servers") && out.includes("/function rubedo/op"), "setup ends with the welcome message: Worlds, Realms and Servers + next steps");
+  expect(isSetUp(), "setup is remembered in the world");
+  const after=makePlayer("LateOp",{playerPermissionLevel:2}); join(after); run(3);
+  expect(!after.msgs.some(m=>m.includes("rubedo/start")), "no reminder once it's set up");
+  const n=op.msgs.length; run(60);
+  expect(op.msgs.length===n, "the setup stops after one run (no repeating messages)");
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:start"});
+  expect(logs.some(l=>l.includes("set up from the console")), "console can run it too");
+}
+
 // ── cbe
 const mk=(typeId,extra={})=>({typeId,amount:1,maxAmount:64,getLore:()=>[],getComponent:()=>undefined,...extra});
 bob.inv[1]=mk("minecraft:creeper_spawn_egg"); bob.inv[2]=mk("minecraft:axolotl_bucket",{maxAmount:1}); bob.inv[3]=mk("minecraft:diamond_sword",{maxAmount:1,getComponent:()=>({getEnchantments:()=>[{type:{id:"sharpness",maxLevel:5},level:255}]})});

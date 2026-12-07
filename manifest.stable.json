@@ -1,13 +1,13 @@
 {
   "format_version": 2,
   "header": {
-    "name": "\u00a7cRubedo \u00a77Revived \u00a7fv2.11.2",
-    "description": "Rubedo anti-cheat by Smell of curry, revived. Normal build: no experiments needed. Use /rubedo: commands (chat - commands need the beta build).",
+    "name": "\u00a7cRubedo \u00a77Revived \u00a7fv2.12.0",
+    "description": "Rubedo anti-cheat by Smell of curry, revived. Protects Worlds, Realms and Servers. Normal build: no experiments needed. Use /rubedo: commands (chat - commands need the beta build).",
     "uuid": "1d502d2a-ddab-471e-8a67-29d8349d656d",
     "version": [
       2,
-      11,
-      2
+      12,
+      0
     ],
     "min_engine_version": [
       1,
@@ -21,8 +21,8 @@
       "uuid": "0b85d310-1d74-48a1-97b0-04d30377ddec",
       "version": [
         2,
-        11,
-        2
+        12,
+        0
       ]
     },
     {
@@ -31,8 +31,8 @@
       "uuid": "8999a45d-b198-44b0-b365-22d25bbe2a7c",
       "version": [
         2,
-        11,
-        2
+        12,
+        0
       ],
       "entry": "scripts/main.js"
     }
@@ -50,8 +50,8 @@
       "uuid": "280de056-9722-4509-b1ff-129a978733b5",
       "version": [
         2,
-        11,
-        2
+        12,
+        0
       ]
     }
   ],
