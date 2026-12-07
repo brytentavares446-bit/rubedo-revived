@@ -299,6 +299,18 @@ export function canMoveItems(viewer, target) {
   return isStaff(viewer) && (!isTrusted(target) || isAdmin(viewer));
 }
 
+/**
+ * Would the anti-cheat destroy this item in the target's inventory? Staff and
+ * operators aren't checked, so anything is fine for them.
+ * @param {Player} target @param {ItemStack} item @returns {string | undefined} why
+ */
+function destroyedFor(target, item) {
+  if (isTrusted(target)) return undefined;
+  return illegalReason(item);
+}
+/** Lore for an item that can't be given. @param {Player} target @param {string} why */
+const illegalLore = (target, why) => ["", "§c⚠ Illegal item: " + why, `§cIt would be destroyed in ${target.name}'s`, "§cinventory, so it can't be given."];
+
 /** A short fingerprint so we only move the item the viewer actually saw. @param {ItemStack | undefined} item */
 function sig(item) {
   return item ? `${item.typeId}|${item.amount}|${item.nameTag ?? ""}` : "";
@@ -417,6 +429,11 @@ function placeItem(viewer, playerId, myIndex, mySig, slot, slotSig, into = "inv"
   const there = theirs.getItem(slot);
   if (!item || sig(item) !== mySig || sig(there) !== slotSig || item.typeId === GUI_ITEM) {
     viewer.sendMessage(`${PREFIX} §cSomething changed since you opened the GUI. Refreshed.`);
+    return back();
+  }
+  const illegal = destroyedFor(target, item);
+  if (illegal) {
+    viewer.sendMessage(`${PREFIX} §cNot given: that item is illegal (${illegal}). The anti-cheat would destroy it in ${target.name}'s ${ender ? "ender chest" : "inventory"}. You keep it.`);
     return back();
   }
   const where = ender ? `ender chest slot ${slot + 1}` : slot < 9 ? `hotbar slot ${slot + 1}` : `inventory slot ${slot - 8}`;
@@ -646,6 +663,8 @@ function givePage(viewer, playerId, slot) {
   fillInventory(slots, viewer, (index, item) => {
     const s = itemSlot(item);
     if (item.typeId === GUI_ITEM) return { ...s, lore: ["§7(the GUI item can't be given)"] };
+    const why = destroyedFor(target, item);
+    if (why) return { ...s, lore: [...(s.lore ?? []), ...illegalLore(target, why)] };
     const mySig = sig(item);
     if (slot === undefined) {
       return { ...s, lore: [...(s.lore ?? []), "", `§eClick, then choose the slot in`, `§e${target.name}'s inventory`], action: () => openPickSlot(viewer, playerId, index, mySig) };
@@ -752,6 +771,8 @@ function enderGivePage(viewer, playerId, slot) {
   fillInventory(slots, viewer, (index, item) => {
     const s = itemSlot(item);
     if (item.typeId === GUI_ITEM) return { ...s, lore: ["§7(the GUI item can't be given)"] };
+    const why = destroyedFor(target, item);
+    if (why) return { ...s, lore: [...(s.lore ?? []), ...illegalLore(target, why)] };
     const mySig = sig(item);
     return { ...s, lore: [...(s.lore ?? []), "", `§eClick to put it in ${target.name}'s`, `§eender chest slot ${slot + 1}`], action: () => placeItem(viewer, playerId, index, mySig, slot, "", "ender") };
   });

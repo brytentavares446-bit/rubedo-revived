@@ -546,7 +546,7 @@ if (!BETA_MODE) {
   }
   // ender chest viewer
   {
-    const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+    const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="function"?x:{selection:x})); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
     const findHead=(form,name)=>form.buttons.findIndex(b=>label(b).includes(`§e${name}§r`));
     const ec=makePlayer("Enderman"); join(ec); run(1);
     const relic=new ItemStack("minecraft:diamond_sword"); relic.nameTag="Ender Relic"; ec.ender[2]=relic;
@@ -584,6 +584,26 @@ if (!BETA_MODE) {
     expect(!hk.ender[1] && !gm.inv.includes(k32) && gm.msgs.some(m=>m.includes("Destroyed a hacked/banned item")), "clicking a hacked item destroys it instead of giving it to staff");
     hk.gm="Survival"; hk.ender[3]=new ItemStack("minecraft:command_block"); run(21);
     expect(!hk.ender[3], "the anti-cheat scans ender chests too");
+    // giving an illegal item is refused, the admin keeps it
+    const tgtP=makePlayer("Receiver"); join(tgtP); run(1);
+    const kb=new ItemStack("minecraft:stick"); kb.nameTag="KB stick"; kb.ench=[{type:{id:"knockback",maxLevel:2},level:1000}];
+    for(let i=0;i<36;i++) gm.inv[i]=undefined; gm.inv[4]=kb; tgtP.ender.fill(undefined);
+    const rh=findHead((await fromMenu(gm,20))[1],"Receiver");
+    fm=await fromMenu(gm,20,rh,47);
+    const gp=fm[3]; const kbSlot=gp.buttons.findIndex(b=>label(b).includes("KB stick"));
+    expect(kbSlot>=0 && label(gp.buttons[kbSlot]).includes("Illegal item") && label(gp.buttons[kbSlot]).includes("can't be given"), "give page marks illegal items (Knockback 1000 stick)");
+    fm=await fromMenu(gm,20,rh,47,kbSlot); run(2);
+    expect(gm.inv[4]===kb && !tgtP.inv.includes(kb), "clicking it gives nothing; you keep the item");
+    fm=await fromMenu(gm,20,rh,52,0);
+    const eg=fm[4]; const kbE=eg.buttons.findIndex(b=>label(b).includes("KB stick"));
+    expect(kbE>=0 && label(eg.buttons[kbE]).includes("Illegal item"), "ender chest give page marks it too");
+    // the item turns illegal after the page was drawn: refused on click
+    const plain=new ItemStack("minecraft:stick"); plain.nameTag="Plain stick"; gm.inv[4]=plain;
+    const fresh=(await fromMenu(gm,20,rh,47))[3]; const pSlot=fresh.buttons.findIndex(b=>label(b).includes("Plain stick"));
+    const before=gm.msgs.length;
+    fm=await fromMenu(gm,20,rh,47,pSlot,()=>{ plain.ench=[{type:{id:"knockback",maxLevel:2},level:1000}]; return {selection:0}; }); run(2);
+    expect(gm.inv[4]===plain && !tgtP.inv.includes(plain) && gm.msgs.slice(before).some(m=>m.includes("Not given: that item is illegal")), "checked again on click: illegal items are never given");
+    gm.inv[4]=undefined;
   }
 
   // non-staff

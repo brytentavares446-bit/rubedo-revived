@@ -10,6 +10,8 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
+* **v2.11.2:** the GUI won't give illegal items (like a Knockback 1000 stick) to
+  normal players, where the anti-cheat would destroy them. You keep the item.
 * **v2.11.1:** **Ender chest viewer**, like the old Rubedo: open a player's ender
   chest from their inventory page, take items and put items back. Unlike the
   original, legit items keep their enchants and names; hacked items are
@@ -28,7 +30,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.11.1-beta.mcaddon` | `RubedoRevived-v2.11.1-stable.mcaddon` |
+| File | `RubedoRevived-v2.11.2-beta.mcaddon` | `RubedoRevived-v2.11.2-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -118,7 +120,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.11.1 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.11.2 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -378,8 +380,10 @@ items list.
 Admins and staff are never checked, so **your own** custom items are safe in
 **your** inventory and ender chest. They get destroyed when:
 
-* you **give one to a normal player** (dropping it, a chest, or the GUI): the
-  anti-cheat removes it from their inventory or ender chest;
+* you **give one to a normal player** (dropping it or through a chest): the
+  anti-cheat removes it from their inventory or ender chest. **The GUI won't let
+  you:** illegal items are marked "⚠ Illegal item" on the give pages and can't be
+  clicked, and it's checked again when you click, so you keep the item;
 * you **lose staff/admin** (`-deop`, or the `Op`/`Staff` tag removed): from then
   on your own inventory and ender chest are checked too;
 * you **click one in someone's inventory or ender chest in the GUI**: it's
