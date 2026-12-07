@@ -277,6 +277,8 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`â
 | `-mute <player> [length] [unit] [reason]` | Mute (beta) |
 | `-unmute <name>` / `-mutes` | Unmute / list mutes |
 | `-freeze <player> [reason]` / `-unfreeze <player>` | Lock movement |
+| `-gui [open]` | Get the GUI item (`open`: open the GUI directly) |
+| `-chat [normal\|staff\|admin]` | Switch your chat channel (see [Chat channels](#chat-channels-beta-build)) |
 | `-spectate` | Toggle spectator, restoring your previous gamemode |
 | `-inv <player>` | View inventory, armor and enchants |
 | `-region add <from_x> <from_z> <to_x> <to_z> [name]` | Protect an area (full height) |
