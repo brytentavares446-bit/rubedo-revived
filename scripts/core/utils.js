@@ -64,6 +64,11 @@ export function moduleOn(name) {
   return typeof override === "boolean" ? override : !!MODULES[name]?.enabled;
 }
 
+/** Message Rubedo admins only (tag "Op"), e.g. settings changes. @param {string} msg */
+export function alertAdmins(msg) {
+  for (const p of world.getPlayers()) if (isAdmin(p)) p.sendMessage(`${PREFIX} ${msg}`);
+}
+
 /** @param {string} msg */
 export function alertStaff(msg) {
   for (const p of world.getPlayers()) if (isStaff(p)) p.sendMessage(`${PREFIX} ${msg}`);

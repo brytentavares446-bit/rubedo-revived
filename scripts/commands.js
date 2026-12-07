@@ -3,7 +3,8 @@ import { MODULES, VERSION, PREFIX, CHAT_PREFIX } from "./config.js";
 import { db_bans, db_mutes, db_settings, TABLES } from "./core/db.js";
 import { db_items, saveItem, deserializeItem } from "./core/itemdb.js";
 import { toMs, formatMs, TIME_UNITS } from "./core/time.js";
-import { isStaff, flagLog, getViolations, clearViolations, moduleOn } from "./core/utils.js";
+import { isStaff, flagLog, getViolations, clearViolations, moduleOn, alertAdmins } from "./core/utils.js";
+import { CHAT_MODES, setChatMode, toggleChatMode } from "./moderation/chatmode.js";
 import { BETA, betaSummary, getTPS } from "./core/beta.js";
 import { ban, unban } from "./moderation/ban.js";
 import { mute, unmute, MUTE_SUPPORTED } from "./moderation/mute.js";
@@ -37,6 +38,7 @@ export const ENUMS = {
   "rubedo:dbtable": Object.keys(TABLES),
   "rubedo:itemaction": ["savehand", "get", "list", "delete"],
   "rubedo:guiaction": ["get", "open"],
+  "rubedo:chatmode": CHAT_MODES,
 };
 
 const ok = (message) => ({ status: CustomCommandStatus.Success, message });
@@ -359,6 +361,18 @@ export const COMMANDS = [
     },
   },
   {
+    name: "chat",
+    description: "Switch your chat: normal, staff (staff + admins see it) or admin (admins only)",
+    optional: [["rubedo:chatmode", T.Enum]],
+    run: (origin, mode) => {
+      const p = senderOf(origin);
+      if (!p) return err("Only players have a chat channel");
+      if (!BETA.chat) return err("Chat channels need the beta build (Beta APIs)");
+      system.run(() => p.sendMessage(`${PREFIX} ${mode ? setChatMode(p, mode) : toggleChatMode(p)}`));
+      return undefined;
+    },
+  },
+  {
     name: "inv",
     description: "View the inventory of a player",
     mandatory: [["player", T.PlayerSelector]],
@@ -465,6 +479,7 @@ export const COMMANDS = [
       system.run(() => {
         db_settings.set(`module.${name}`, enabled);
         reply(origin, `§7Module §e${name}§7 is now ${enabled ? "§aon" : "§coff"}`);
+        alertAdmins(`§e${byName(origin)}§7 turned ${name} ${enabled ? "§aON" : "§cOFF"}`);
       });
       return undefined;
     },

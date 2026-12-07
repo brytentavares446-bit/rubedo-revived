@@ -1,7 +1,8 @@
 import { world, system, ItemStack, EquipmentSlot, Player } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
 import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS } from "../config.js";
-import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertStaff } from "../core/utils.js";
+import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins } from "../core/utils.js";
+import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } from "../moderation/chatmode.js";
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
@@ -104,6 +105,25 @@ function menuPage(viewer) {
     lore: [`§7${on}/${Object.keys(MODULES).length} checks on`, "§7Turn each check on or off", "", "§eClick to open"],
     action: () => openSettings(viewer),
   };
+  const mode = getChatMode(viewer);
+  const modes = CHAT_MODES.filter((m) => canUseMode(viewer, m));
+  const next = modes[(modes.indexOf(mode) + 1) % modes.length];
+  slots[22] = {
+    name: `§6§lChat: ${chatLabel(mode)}`,
+    icon: icon(mode === "admin" ? "minecraft:redstone_torch" : mode === "staff" ? "minecraft:soul_torch" : "minecraft:torch", "minecraft:torch"),
+    lore: [
+      "§7Who sees what you type in chat:",
+      ...modes.map((m) => `${m === mode ? "§a▶ " : "§8  "}${chatLabel(m)} §7${m === "normal" ? "everyone" : m === "staff" ? "staff + admins" : "admins only"}`),
+      ...(BETA.chat ? [] : ["", "§eNeeds the beta build (Beta APIs)"]),
+      "",
+      `§eClick to switch to ${chatLabel(next)}`,
+      "§7(or type -chat)",
+    ],
+    action: () => {
+      viewer.sendMessage(`${PREFIX} ${setChatMode(viewer, next)}`);
+      openMenu(viewer);
+    },
+  };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
   return { title: TITLE, slots };
 }
@@ -173,7 +193,7 @@ function settingsPage(viewer) {
     lore: ["§7Undo every in-game change and use", "§7the defaults from config.js", "", "§eClick to reset"],
     action: () => {
       for (const name of Object.keys(MODULES)) db_settings.delete(`module.${name}`);
-      alertStaff(`§e${viewer.name}§7 reset all anti-cheat checks to their defaults`);
+      alertAdmins(`§e${viewer.name}§7 reset all anti-cheat checks to their defaults`);
       console.warn(`[Rubedo] ${viewer.name} reset all modules to defaults`);
       openSettings(viewer);
     },
@@ -187,7 +207,7 @@ function toggleModule(viewer, name) {
   if (!isStaff(viewer)) return;
   const on = !moduleOn(/** @type {any} */ (name));
   db_settings.set(`module.${name}`, on);
-  alertStaff(`§e${viewer.name}§7 turned ${MODULE_INFO[/** @type {keyof typeof MODULE_INFO} */ (name)]?.name ?? name} ${on ? "§aON" : "§cOFF"}`);
+  alertAdmins(`§e${viewer.name}§7 turned ${MODULE_INFO[/** @type {keyof typeof MODULE_INFO} */ (name)]?.name ?? name} ${on ? "§aON" : "§cOFF"}`);
   console.warn(`[Rubedo] ${viewer.name} turned module ${name} ${on ? "on" : "off"}`);
   openSettings(viewer);
 }

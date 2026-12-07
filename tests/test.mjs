@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===27 && Object.keys(reg.enums).length===7 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===28 && Object.keys(reg.enums).length===8 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -180,13 +180,26 @@ if (BETA_MODE) {
   expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
   chat(staff,"-help ban"); run(1);
   expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
-  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.6.0"), "-v alias works");
+  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.7.0"), "-v alias works");
   chat(bob,"-op @s"); run(2); expect(!bob.hasTag(STAFF_TAG) && last(bob).includes("Unknown command"), "chat -op hidden from normal players");
   chat(staff,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for staff");
   const plainOp=makePlayer("PlainOp",{playerPermissionLevel:2}); join(plainOp);
   chat(plainOp,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for game operators without /function rubedo/op"); leave(plainOp);
   chat(op,"-op Bob"); run(2); expect(bob.hasTag(STAFF_TAG), "chat -op works for admins");
   chat(op,"-deop Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -deop works");
+  // chat channels
+  const said=(p,t)=>p.msgs.some(m=>m.includes(t));
+  chat(bob,"-chat staff"); run(2); expect(last(bob).includes("Unknown command"), "normal players can't use -chat");
+  chat(staff,"-chat admin"); run(2); expect(last(staff).includes("Only Rubedo admins"), "staff can't use admin chat");
+  chat(staff,"-chat staff"); run(2); chat(staff,"psst staff only"); run(2);
+  expect(said(staff,"[Staff] §eMod§7: §fpsst staff only") && said(op,"psst staff only") && !said(bob,"psst staff only"), "staff chat reaches staff + admins, not players");
+  chat(op,"-chat"); run(2); chat(op,"admins only here"); run(2);
+  expect(said(op,"[Admin] §eOwner§7: §fadmins only here") && !said(staff,"admins only here") && !said(bob,"admins only here"), "-chat toggles admins into admin chat: staff and players don't see it");
+  chat(op,"-chat normal"); run(2); let pub=world.beforeEvents.chatSend.fire({sender:op,message:"hello all",cancel:false});
+  expect(!pub.cancel, "-chat normal goes back to public chat");
+  staff.removeTag(STAFF_TAG); pub=world.beforeEvents.chatSend.fire({sender:staff,message:"still staff?",cancel:false}); run(1);
+  expect(!pub.cancel, "losing staff switches you back to normal chat"); staff.addTag(STAFF_TAG);
+  chat(staff,"-chat normal"); run(2);
   chat(bob,"-ping"); run(1); expect(/TPS: .*\d/.test(last(bob)), "-ping shows TPS: "+last(bob));
   chat(staff,"-ban"); run(1); expect(last(staff).includes("Missing <player>") && last(staff).includes("Usage"), "missing args show usage");
   chat(staff,"-ban Nobody"); run(1); expect(last(staff).includes("not online"), "unknown player reported");
@@ -373,7 +386,8 @@ if (BETA_MODE) {
   expect(st[0].buttons.filter(b=>/§l(ON|OFF) /.test(label(b))).length===names.length, `every module has a switch (${names.length})`);
   st=await settings(flySlot+9);
   const { moduleOn: isOn } = await import("../scripts/core/utils.js");
-  expect(!isOn("fly") && st[1] && label(st[1].buttons[flySlot+9]).includes("OFF") && gm.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells staff)");
+  expect(!isOn("fly") && st[1] && label(st[1].buttons[flySlot+9]).includes("OFF") && op.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells admins)");
+  expect(!gm.msgs.some(m=>m.includes("turned Fly")) && !staff.msgs.some(m=>m.includes("turned Fly")) && !bob.msgs.some(m=>m.includes("turned Fly")), "settings changes are NOT shown to staff or players, only admins");
   st=await settings(flySlot);
   expect(isOn("fly"), "clicking the check's icon turns it back on");
   await settings(names.indexOf("chatFilter")>=0 ? [10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("chatFilter")] : 0);

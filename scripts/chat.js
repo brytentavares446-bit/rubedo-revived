@@ -4,6 +4,7 @@ import { BETA } from "./core/beta.js";
 import { moduleOn, isTrusted, flag } from "./core/utils.js";
 import { toMs } from "./core/time.js";
 import { getMute } from "./moderation/mute.js";
+import { getChatMode, sendToChannel } from "./moderation/chatmode.js";
 import { COMMANDS, ENUMS, execute, usage, canUse } from "./commands.js";
 import { PROFANITY } from "./lang/profanity.js";
 
@@ -15,7 +16,8 @@ import { PROFANITY } from "./lang/profanity.js";
 |    "quoted strings" stay together. A final text argument (like a reason)
 |    takes the rest of the message, so quotes are optional there.
 | 2. Mutes (commands still work while muted, like the original).
-| 3. Optional profanity filter (module "chatFilter", off by default).
+| 3. Staff/admin chat channels (-chat).
+| 4. Optional profanity filter (module "chatFilter", off by default).
 */
 
 /** Lookup table: "region permission set" -> command */
@@ -150,7 +152,15 @@ if (BETA.chat) {
       return;
     }
 
-    // 3. Profanity filter
+    // 3. Staff / admin chat channels
+    const mode = getChatMode(sender);
+    if (mode !== "normal") {
+      data.cancel = true;
+      system.run(() => sendToChannel(sender, mode, message));
+      return;
+    }
+
+    // 4. Profanity filter
     if (moduleOn("chatFilter") && !isTrusted(sender) && PROFANITY_RE.test(message)) {
       data.cancel = true;
       system.run(() => sender.sendMessage("§cYour message was blocked by the chat filter"));

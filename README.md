@@ -12,7 +12,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.6.0-beta.mcaddon` | `RubedoRevived-v2.6.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.7.0-beta.mcaddon` | `RubedoRevived-v2.7.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, any Minecraft **1.21.110+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -101,7 +101,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.6.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.7.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -199,8 +199,8 @@ illegal items, crasher, gamemode, name spoof, placing, chat filter) with an
 icon and a green/red switch under it. Hover for what it catches and what
 happens to cheaters (e.g. "kick at 30 violations"); click the icon or the switch
 to turn it on or off. **Reset to defaults** undoes all in-game changes. It's the
-same setting as `-module <name> <true|false>`; staff are told about every change
-and it's logged to the console.
+same setting as `-module <name> <true|false>`; admins are told about every
+change and it's logged to the console.
 
 `-gui open` opens it without the item (it appears once you close chat).
 
@@ -228,6 +228,23 @@ git clone --depth 1 --branch v1.26.70.X --filter=blob:none --sparse \
 tools/update-item-ids.py bs/metadata/vanilladata_modules/mojang-items.json v1.26.70.X
 ./build.sh
 ```
+
+## Chat channels (beta build)
+
+Staff can switch where their chat messages go:
+
+| Command | Who sees your messages | Who can use it |
+|---|---|---|
+| `-chat normal` | everyone | anyone |
+| `-chat staff` | staff + admins, as **[Staff] Name: …** | staff, admins |
+| `-chat admin` | admins only, as **[Admin] Name: …** | admins |
+| `-chat` | toggles between your private channel and normal | staff, admins |
+
+The **Chat** button in the GUI main menu does the same. Your channel is
+remembered; if you lose staff/admin you're put back in normal chat. Channel
+messages are also logged to the console.
+
+Anti-cheat setting changes (GUI or `-module`) are announced to **admins only**.
 
 ## Commands
 
