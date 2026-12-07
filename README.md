@@ -17,7 +17,8 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   after 3 blocked messages, and **slow mode** (`-slowmode <seconds>`, or the clock
   in the settings page; off by default, so there's no timer unless you want one).
   Chat features need the beta build. New **Banned Players** page in the GUI: who's
-  banned, why, by whom and for how long; click one to unban.
+  banned, why, by whom and for how long; click one to unban. **Player names fill
+  themselves in** in chat commands: `-kick Talk` finds `Talking Ben3117`.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -355,8 +356,22 @@ Every command works three ways:
 * **Slash**, with autocomplete: `/rubedo:ban "Smell of curry" 20 minutes "Hes too good"`
 * **BDS console**: `rubedo:ban Steve`
 
-Names with spaces need quotes. In chat, the last text argument (a reason) can be
-unquoted and takes the rest of the line. Time units accept `seconds/minutes/hours/
+**Player names in chat commands fill themselves in** (beta build): type the whole
+name (spaces are fine, no quotes needed), just the **start** of it, or 3+ letters
+from the middle. For a player called `Talking Ben3117`:
+
+```
+-kick Talking Ben3117 griefing     full name, the reason is "griefing"
+-kick Talk griefing                 the start of the name
+-mute ben31 10 minutes spam         part of the name
+```
+
+If what you typed fits more than one player (`Talk` with `Talking Ben3117` and
+`Talkative` online), nothing happens: it lists the matches and asks you to type
+more. A full name always wins. Offline names (`-unban`, `-deop`) and slash
+commands still need the full name; slash commands with spaces need quotes. In
+chat, the last text argument (a reason) can be unquoted and takes the rest of
+the line. Time units accept `seconds/minutes/hours/
 days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`…).
 
 **Everyone:**

@@ -258,6 +258,25 @@ if (BETA_MODE) {
   expect(cmd("slowmode",staff).message.includes("5s"), "-slowmode shows the current setting");
   cmd("slowmode",staff,0); run(1);
   const a3=say(sl,"third"); expect(!a3.cancel, "-slowmode 0 turns it off");
+  // partial player names in chat commands
+  const tb=makePlayer("Talking Ben3117"); join(tb); run(1);
+  const lastStaff=()=>staff.msgs.slice(-4).join("\n");
+  commands.length=0; say(staff,"-kick Talking Ben3117 griefing"); run(2);
+  expect(commands.some(c=>c.startsWith('kick "Talking Ben3117"') && /Reason: §fgriefing$/.test(c)), "full name with a space, no quotes needed: the reason isn't eaten");
+  commands.length=0; say(staff,"-kick Talk spamming"); run(2);
+  expect(commands.some(c=>c.startsWith('kick "Talking Ben3117"') && c.includes("spamming")), "-kick Talk finds Talking Ben3117");
+  commands.length=0; say(staff,"-kick talking b"); run(2);
+  expect(commands.some(c=>c.startsWith('kick "Talking Ben3117"')), "the start of a name with a space works too");
+  say(staff,"-mute ben31 10 minutes spam"); run(2);
+  { const { getMute } = await import("../scripts/moderation/mute.js"); expect(getMute(tb)?.length===600000, "part of a name (3+ letters) works: -mute ben31 10 minutes"); }
+  say(staff,"-unmute Talking Ben3117"); run(1);
+  const ta=makePlayer("Talkative"); join(ta); run(1);
+  commands.length=0; say(staff,"-kick Talk"); run(2);
+  expect(!commands.some(c=>/^kick "Talk/.test(c)) && lastStaff().includes("matches 2 players") && lastStaff().includes("Talkative"), "if the start fits 2 players, it asks you to type more");
+  say(staff,"-kick T"); run(1);
+  expect(lastStaff().includes("not online"), "one letter isn't enough");
+  commands.length=0; say(staff,"-kick talkative"); run(2);
+  expect(commands.some(c=>c.startsWith('kick "Talkative"')), "the full name still wins when another name starts the same");
 } else {
   expect(cmd("slowmode",staff,5).status===1, "stable: slow mode explains it needs the beta build");
 }

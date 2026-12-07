@@ -35,6 +35,41 @@ export function tokenize(text) {
 }
 
 /**
+ * Find the player a chat command means, starting at tokens[i]. The name can
+ * be typed in full (spaces and all, no quotes needed), or just the start of
+ * it: "-kick Talk" finds "Talking Ben3117". If the start fits more than one
+ * player, it asks for more instead of guessing.
+ * @param {string[]} tokens @param {number} i
+ * @returns {{players: Player[], used: number} | {error: string}}
+ */
+export function resolvePlayer(tokens, i) {
+  const online = world.getPlayers();
+  const max = Math.min(5, tokens.length - i);
+  const cand = (/** @type {number} */ n) => tokens.slice(i, i + n).join(" ").replace(/^@/, "").toLowerCase();
+  // 1. Full name, longest first ("Talking Ben3117 griefing" → "Talking Ben3117")
+  for (let n = max; n >= 1; n--) {
+    const found = online.filter((p) => p.name.toLowerCase() === cand(n));
+    if (found.length) return { players: found, used: n };
+  }
+  // 2. The start of a name ("Talk" or "talking b")
+  for (let n = max; n >= 1; n--) {
+    const c = cand(n);
+    if (c.length < 2) continue;
+    const found = online.filter((p) => p.name.toLowerCase().startsWith(c));
+    if (found.length === 1) return { players: found, used: n };
+    if (found.length > 1) return { error: `"${tokens.slice(i, i + n).join(" ")}" matches ${found.length} players: ${found.map((p) => p.name).join(", ")}. Type more of the name.` };
+  }
+  // 3. Part of a name, 3+ letters ("ben31")
+  const c1 = cand(1);
+  if (c1.length >= 3) {
+    const found = online.filter((p) => p.name.toLowerCase().includes(c1));
+    if (found.length === 1) return { players: found, used: 1 };
+    if (found.length > 1) return { error: `"${tokens[i]}" matches ${found.length} players: ${found.map((p) => p.name).join(", ")}. Type more of the name.` };
+  }
+  return { error: `Player "${tokens[i]}" is not online` };
+}
+
+/**
  * Convert chat tokens to typed arguments for a command.
  * @returns {{args: any[]} | {error: string}}
  */
@@ -55,10 +90,10 @@ function parseArgs(cmd, tokens, sender) {
         if (tok === "@s") args.push([sender]);
         else if (tok === "@a") args.push(world.getPlayers());
         else {
-          const lower = tok.replace(/^@/, "").toLowerCase();
-          const found = world.getPlayers().filter((p) => p.name.toLowerCase() === lower);
-          if (!found.length) return { error: `Player "${tok}" is not online` };
-          args.push(found);
+          const res = resolvePlayer(tokens, i);
+          if ("error" in res) return { error: res.error };
+          args.push(res.players);
+          i += res.used - 1;
         }
         break;
       }
