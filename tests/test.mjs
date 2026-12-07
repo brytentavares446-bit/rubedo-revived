@@ -628,6 +628,7 @@ if (!BETA_MODE) {
     const { isItemBanned } = await import("../scripts/core/itembans.js");
     let fm=await fromMenu(gm,40);
     expect(label(fm[0].buttons[40]).includes("Banned Items") && fm[1].buttons.some(b=>label(b).includes("All *_spawn_egg")), "menu → Banned Items lists the banned items");
+    expect(fm[0].buttons[40].icon!==fm[0].buttons[49].icon, "Banned Items (nether star) doesn't look like Close (barrier)");
     const eggSlot=fm[1].buttons.findIndex(b=>label(b).includes("*_spawn_egg"));
     fm=await fromMenu(gm,40,eggSlot); run(1);
     expect(!isItemBanned("minecraft:creeper_spawn_egg"), "clicking a banned item unbans it");

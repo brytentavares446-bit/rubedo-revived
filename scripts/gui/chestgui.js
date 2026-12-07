@@ -158,7 +158,7 @@ function menuPage(viewer) {
   const bans = allBans();
   slots[40] = {
     name: "§d§lBanned Items",
-    icon: icon("minecraft:barrier", "minecraft:bedrock"),
+    icon: icon("minecraft:nether_star", "minecraft:barrier"),
     lore: [`§7${bans.length} banned (${bans.filter((b) => b.custom).length} added in game)`, "§7Ban items from your inventory,", "§7click a banned item to unban it", "", "§eClick to open"],
     action: () => openItemBans(viewer),
   };
