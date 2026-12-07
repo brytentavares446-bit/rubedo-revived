@@ -8,6 +8,14 @@ Rubedo Revived keeps Rubedo's modules, the chest GUI (player heads → inventori
 screen, regions and moderation tools, plus the Smelly API extras it shipped with
 (`-ping`, `-database`, `-itemdb`, watchdog protection).
 
+## What's new
+
+* **v2.9.0:** ban, kick and mute examples (`-examples` / `/rubedo:examples`, also in
+  `-help <command>` and when a command is typed wrong), and a new `-kick` command.
+  See [Ban, kick and mute examples](#ban-kick-and-mute-examples).
+* **v2.8.0:** the normal (stable) build now blocks reach/killaura hits, region PvP
+  damage and banned item pickups, with no experiments needed (Minecraft 1.26.60+).
+
 ## Two builds
 
 | | **Beta build** (default) | **Stable build** |
