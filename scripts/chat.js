@@ -4,6 +4,7 @@ import { BETA } from "./core/beta.js";
 import { moduleOn, isTrusted, flag } from "./core/utils.js";
 import { toMs } from "./core/time.js";
 import { getMute } from "./moderation/mute.js";
+import { checkSpam } from "./moderation/spam.js";
 import { getChatMode, sendToChannel } from "./moderation/chatmode.js";
 import { COMMANDS, ENUMS, execute, usage, canUse, bestExample } from "./commands.js";
 import { PROFANITY } from "./lang/profanity.js";
@@ -155,7 +156,15 @@ if (BETA.chat) {
       return;
     }
 
-    // 3. Staff / admin chat channels
+    // 3. Spam and slow mode (staff aren't limited)
+    const spam = checkSpam(sender, message);
+    if (spam) {
+      data.cancel = true;
+      system.run(() => sender.sendMessage(spam));
+      return;
+    }
+
+    // 4. Staff / admin chat channels
     const mode = getChatMode(sender);
     if (mode !== "normal") {
       data.cancel = true;
@@ -163,7 +172,7 @@ if (BETA.chat) {
       return;
     }
 
-    // 4. Profanity filter
+    // 5. Profanity filter
     if (moduleOn("chatFilter") && !isTrusted(sender) && PROFANITY_RE.test(message)) {
       data.cancel = true;
       system.run(() => sender.sendMessage("§cYour message was blocked by the chat filter"));

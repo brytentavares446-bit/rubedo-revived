@@ -113,9 +113,24 @@ export const MODULES = {
   combat: { enabled: true, action: "kick", vl: 20 }, // killaura + autoclicker
   // Blocks chat messages containing words from lang/profanity.js (shipped with
   // the original but never enabled). Off by default: the list is broad and
-  // blocks some normal words. Needs the beta API.
-  chatFilter: { enabled: false },
+  // blocks some normal words. Needs the beta API. Muted after `vl` blocked
+  // messages (action "none" = only block them).
+  chatFilter: { enabled: false, action: "mute", vl: 3, muteMinutes: 5 },
+  // Chat spam: too many messages too fast, or the same message over and over
+  // (see SPAM below). Muted after `vl` spam warnings. Needs the beta API.
+  spam: { enabled: true, action: "mute", vl: 3, muteMinutes: 5 },
 };
+
+/**
+ * Chat spam (beta build). Staff and operators are never limited.
+ *   slowModeSeconds: everyone must wait this long between messages
+ *     (0 = no timer, type as fast as you like). Change it in game with
+ *     -slowmode <seconds> or the clock in the GUI's settings page.
+ *   maxMessages / windowSeconds: more messages than this in that many
+ *     seconds is spam.
+ *   maxRepeats: sending the same message this many times in a row is spam.
+ */
+export const SPAM = { slowModeSeconds: 0, maxMessages: 5, windowSeconds: 4, maxRepeats: 3 };
 
 export const VL_DECAY = { intervalTicks: 200, amount: 1 };
 

@@ -16,6 +16,7 @@ import { op, deop, listStaff, canOp, canPunish } from "./moderation/staff.js";
 import { giveGuiItem, openGui } from "./gui/chestgui.js";
 import { reportDuplicate } from "./core/instance.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
+import { getSlowMode, setSlowMode } from "./moderation/spam.js";
 import { banItem, unbanItem, allBans, liftedBans, normalizeId } from "./core/itembans.js";
 
 /*
@@ -328,6 +329,29 @@ export const COMMANDS = [
         }),
       );
       return ok(`§cKicked §a${names(targets)}§c. Reason: "${why}"${note}`);
+    },
+  },
+  {
+    name: "slowmode",
+    description: "Seconds players must wait between chat messages (0 = off)",
+    optional: [["seconds", T.Integer]],
+    examples: [
+      [["5"], "everyone waits 5 seconds between messages"],
+      [["0"], "turn slow mode off"],
+    ],
+    run: (origin, seconds) => {
+      if (!MUTE_SUPPORTED) return err("Slow mode needs the beta API (chatSend). Enable Beta APIs and use the beta build.");
+      if (seconds === undefined) {
+        const s = getSlowMode();
+        return ok(s ? `§eSlow mode: §f${s}s §ebetween messages` : "§eSlow mode is §aoff");
+      }
+      const by = byName(origin);
+      system.run(() => {
+        const s = setSlowMode(seconds);
+        reply(origin, s ? `§eSlow mode on: §f${s}s §ebetween messages (staff aren't limited)` : "§aSlow mode off");
+        alertAdmins(`§e${by}§7 set slow mode to ${s ? `§f${s}s` : "§aOFF"}`);
+      });
+      return undefined;
     },
   },
   {

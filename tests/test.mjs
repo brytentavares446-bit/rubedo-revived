@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===34 && Object.keys(reg.enums).length===9 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===35 && Object.keys(reg.enums).length===9 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -225,6 +225,36 @@ expect(shown.some(s=>s.title.includes("Bob") && s.body.includes("axolotl")), "/r
 expect(cmd("inv",null,[bob]).message.includes("axolotl"), "/rubedo:inv works from console");
 expect(cmd("flags",staff).message.includes("Recent flags"), "/rubedo:flags shows log");
 if(!BETA_MODE) expect(cmd("mute",staff,[bob]).status===1, "stable: mute explains it needs beta chat API");
+// ── chat spam + slow mode
+if (BETA_MODE) {
+  const say=(p,message)=>{setReadOnly(true); try{ return world.beforeEvents.chatSend.fire({sender:p,message,cancel:false}) } finally{ setReadOnly(false) }};
+  const { getMute } = await import("../scripts/moderation/mute.js");
+  const sp=makePlayer("Spammer"); join(sp); run(1);
+  const res=[]; for(let i=0;i<5;i++) res.push(say(sp,`hello number ${i}`).cancel);
+  expect(res.every(c=>!c), "normal chatting isn't blocked (no timer by default)");
+  let c=say(sp,"one more"); run(1);
+  expect(c.cancel && sp.msgs.at(-1).includes("too fast"), "6 messages in 4 seconds: blocked as spam");
+  say(sp,"again"); say(sp,"and again"); run(2);
+  expect(getMute(sp) && sp.msgs.some(m=>m.includes("You have been muted for 5m")), "after 3 spam warnings: muted for 5 minutes");
+  expect(staff.msgs.some(m=>m.includes("Spammer§c was muted")), "staff are told about the auto mute");
+  c=say(sp,"hi"); run(1);
+  expect(c.cancel && sp.msgs.at(-1).includes("muted"), "muted players can't chat");
+  const rp=makePlayer("Repeater"); join(rp); run(1);
+  say(rp,"buy my stuff"); const r2=say(rp,"BUY MY STUFF!!"); const r3=say(rp,"buy my stuff"); run(1);
+  expect(!r2.cancel && r3.cancel && rp.msgs.at(-1).includes("same message"), "the same message 3 times in a row is blocked");
+  const sl=makePlayer("Slowpoke"); join(sl); run(1);
+  cmd("slowmode",staff,5); run(1);
+  expect(staff.msgs.slice(-4).some(m=>m.includes("Slow mode on: §f5s")), "-slowmode 5 turns slow mode on");
+  const a1=say(sl,"first"); const a2=say(sl,"second"); run(1);
+  expect(!a1.cancel && a2.cancel && sl.msgs.at(-1).includes("wait"), "slow mode: second message within 5s is blocked");
+  const s1=say(staff,"staff one"); const s2=say(staff,"staff two");
+  expect(!s1.cancel && !s2.cancel, "staff aren't limited by slow mode");
+  expect(cmd("slowmode",staff).message.includes("5s"), "-slowmode shows the current setting");
+  cmd("slowmode",staff,0); run(1);
+  const a3=say(sl,"third"); expect(!a3.cancel, "-slowmode 0 turns it off");
+} else {
+  expect(cmd("slowmode",staff,5).status===1, "stable: slow mode explains it needs the beta build");
+}
 expect(!logs.some(l=>/error|failed:/.test(l) && !l.includes("failed ")), "no runtime errors logged");
 
 if (BETA_MODE) {
@@ -246,7 +276,7 @@ if (BETA_MODE) {
   chat(bob,"-help"); run(1);
   expect(last(bob).includes("-ping") && !last(bob).includes("-ban"), "-help shows non-staff only public commands");
   chat(staff,"-help"); run(1);
-  expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
+  expect(last(staff).includes("page 1 of 4"), "-help pages for staff: "+last(staff).split("\n")[0]);
   chat(staff,"-help ban"); run(1);
   expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
   expect(last(staff).includes("Examples:") && last(staff).includes("-ban Steve 7 days Using fly hacks"), "-help ban shows examples");
@@ -501,6 +531,16 @@ if (!BETA_MODE) {
   expect(isOn("fly"), "clicking the check's icon turns it back on");
   await settings(names.indexOf("chatFilter")>=0 ? [10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("chatFilter")] : 0);
   expect(isOn("chatFilter"), "chat filter can be turned on from the GUI");
+  { // slow mode clock in the settings page
+    const { getSlowMode } = await import("../scripts/moderation/spam.js");
+    st=await settings();
+    expect(label(st[0].buttons[46]).includes("Slow Mode: §aOFF"), "settings page has a Slow Mode clock (OFF)");
+    st=await settings(46);
+    expect(getSlowMode()===3 && label(st[1].buttons[46]).includes("3s"), "clicking the clock sets slow mode to 3s");
+    expect(label(st[0].buttons[[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("spam")]+9]).includes("Mute"), "anti-spam's pane is the mute (yellow) one");
+    await settings(47);
+    expect(getSlowMode()===0, "reset to defaults turns slow mode off");
+  }
   await settings(47);
   expect(!isOn("chatFilter") && isOn("fly"), "reset to defaults undoes in-game changes");
   // ── quick ban, kick and lockdown

@@ -3,6 +3,7 @@ import { APPEAL_LINK, MODULES } from "../config.js";
 import { db_bans } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
 import { kick, setPunishHandler, alertStaff } from "../core/utils.js";
+import { mute, MUTE_SUPPORTED } from "./mute.js";
 
 /**
  * Ban a player. Port of Rubedo's Ban model.
@@ -84,6 +85,11 @@ setPunishHandler((player, module) => {
   if (cfg.action === "ban") {
     ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: ${module}`);
     alertStaff(`§c${player.name} was banned for ${module}`);
+  } else if (cfg.action === "mute" && MUTE_SUPPORTED) {
+    const ms = toMs(cfg.muteMinutes, "minutes");
+    mute(player, ms, `Auto mute: ${module}`, "Rubedo Anti Cheat");
+    player.sendMessage(`§cYou have been muted for ${formatMs(ms)} (${module === "spam" ? "spamming" : "chat filter"}).`);
+    alertStaff(`§e${player.name}§c was muted for ${formatMs(ms)} (${module})`);
   } else if (cfg.action === "kick") {
     kick(player, ["§cYou have been kicked!", `§aReason: §fHacking: ${module}`]);
     alertStaff(`§c${player.name} was kicked for ${module}`);

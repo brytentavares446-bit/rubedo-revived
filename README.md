@@ -11,8 +11,12 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 ## What's new
 
 * **v2.13.0:** Anti-Cheat Settings: a **glowing icon** means a check is ON, and the
-  pane under it is **coloured by punishment**: white none, yellow chat, red kick,
-  black ban, with a colour key.
+  pane under it is **coloured by punishment**: white none, yellow mute, red kick,
+  black ban, with a colour key. New **anti-spam** (too fast, or the same message
+  again and again: blocked, then muted for 5 minutes), the **chat filter** now mutes
+  after 3 blocked messages, and **slow mode** (`-slowmode <seconds>`, or the clock
+  in the settings page; off by default, so there's no timer unless you want one).
+  Chat features need the beta build.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -94,7 +98,8 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `place` | Placing banned blocks | remove block |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
-| `chatFilter` | Messages with words from `lang/profanity.js` (beta) | **off by default**: the list is broad |
+| `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
+| `spam` | Too many messages too fast, or the same message again and again (beta) | block message, mute 5 min after 3 |
 
 Thresholds and actions (`none` / `kick` / `ban`) are in `scripts/config.js`.
 Toggle modules live with `/rubedo:module <name> <true|false>`.
@@ -245,13 +250,17 @@ icon and a glass pane under it:
   | Pane | Punishment | Checks (default) |
   |---|---|---|
   | ⬜ white | none: the cheat is just blocked or removed | placing |
-  | 🟨 yellow | chat: the message is blocked (mute level) | chat filter |
+  | 🟨 yellow | mute: the message is blocked, then a mute | chat filter, anti-spam |
   | 🟥 red | kick (they can rejoin) | fly, speed, reach, combat, nuker, illegal items, name spoof |
   | ⬛ black | ban | crasher, gamemode |
 
   The colours follow each check's `action` in `config.js`, and the bottom row
   has a colour key. Set `GUI_SETTINGS_PANES = "onoff"` for the old green/red
   switches; the colours are in `GUI_ACTION_COLORS`.
+
+The **clock** in the bottom row is **slow mode**: click it to step through off,
+3, 5, 10, 30 and 60 seconds between messages (beta build; staff aren't limited).
+Spam is caught even with slow mode off. Limits are in `SPAM` in `config.js`.
 
 Hover for what it catches and what happens to cheaters (e.g. "kick at 30
 violations"); click the icon or the pane to turn it on or off. **Reset to defaults** undoes all in-game changes. It's the
@@ -367,6 +376,7 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`�
 | `-lockdown [on\|off\|status]` (`-panic`) | Kick everyone except admins/operators, block joins (admins only) |
 | `-banitem [item]` | Ban an item (no item = the one you're holding) |
 | `-unbanitem <item>` | Unban an item, also default ones (`minecraft:*_spawn_egg` works) |
+| `-slowmode [seconds]` | Seconds everyone must wait between chat messages, `0` = off (beta) |
 | `-banneditems` | List banned items |
 | `-mute <player> [length] [unit] [reason]` | Mute (beta) |
 | `-unmute <name>` / `-mutes` | Unmute / list mutes |

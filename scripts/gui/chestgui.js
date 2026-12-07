@@ -7,6 +7,7 @@ import { canPunish } from "../moderation/staff.js";
 import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
 import { formatMs } from "../core/time.js";
 import { illegalReason } from "../modules/cbe.js";
+import { getSlowMode, setSlowMode, SLOWMODE_STEPS } from "../moderation/spam.js";
 import { banItem, unbanItem, allBans, liftedBans, resetItemBans, isItemBanned } from "../core/itembans.js";
 import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } from "../moderation/chatmode.js";
 import { db_settings } from "../core/db.js";
@@ -188,6 +189,7 @@ const MODULE_INFO = {
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
   combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },
   chatFilter: { icon: "minecraft:writable_book", name: "Chat Filter", desc: ["Blocks messages with bad words", "(off by default: the list is broad)"] },
+  spam: { icon: "minecraft:bell", name: "Anti-Spam", desc: ["Too many messages too fast,", "or the same message again and again"] },
 };
 /** module icon rows (1 and 3) with their toggles right below (rows 2 and 4) */
 const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
@@ -196,7 +198,7 @@ const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 function actionText(name) {
   const m = /** @type {any} */ (MODULES)[name] ?? {};
   if (!m.action || m.action === "none") return m.vl === undefined ? "§7Action: block / remove" : "§7Action: flag only (alerts staff)";
-  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${m.banMinutes} min` : "ban") : m.action;
+  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${m.banMinutes} min` : "ban") : m.action === "mute" ? `mute for ${m.muteMinutes ?? 5} min` : m.action;
   return `§7Action: §c${what}§7 at ${m.vl} violations`;
 }
 
@@ -205,14 +207,15 @@ function actionText(name) {
  * @param {string} name @returns {keyof typeof GUI_ACTION_COLORS}
  */
 function actionLevel(name) {
-  if (name === "chatFilter") return "chat";
+  const a0 = /** @type {any} */ (MODULES)[name]?.action;
+  if (name === "chatFilter" || name === "spam" || a0 === "mute") return "chat";
   if (name === "nameSpoof") return "kick"; // kicked on join
   const a = /** @type {any} */ (MODULES)[name]?.action;
   return a === "ban" ? "ban" : a === "kick" ? "kick" : "none";
 }
 const LEVELS = {
   none: { label: "§fNo punishment", text: "§7The cheat is blocked or removed,", text2: "§7the player isn't punished." },
-  chat: { label: "§eChat (mute level)", text: "§7The chat message is blocked.", text2: "§7Light: like a mute." },
+  chat: { label: "§eMute", text: "§7The message is blocked, then", text2: "§7they're muted for a while." },
   kick: { label: "§cKick", text: "§7Kicked when they reach the limit.", text2: "§7They can rejoin." },
   ban: { label: "§8§lBan", text: "§7Banned: the most serious.", text2: "§7Only for clear cheats." },
 };
@@ -227,7 +230,7 @@ function settingsPage(viewer) {
     if (at === undefined) return;
     const info = /** @type {any} */ (MODULE_INFO)[name] ?? { icon: "minecraft:paper", name, desc: [] };
     const on = moduleOn(/** @type {any} */ (name));
-    const needsBeta = name === "chatFilter" && !BETA.chat;
+    const needsBeta = (name === "chatFilter" || name === "spam") && !BETA.chat;
     const changed = typeof db_settings.get(`module.${name}`) === "boolean";
     const lore = [
       ...info.desc.map((/** @type {string} */ d) => `§7${d}`),
@@ -267,12 +270,34 @@ function settingsPage(viewer) {
     lore: ["§7Undo every in-game change and use", "§7the defaults from config.js", "", "§eClick to reset"],
     action: () => {
       for (const name of Object.keys(MODULES)) db_settings.delete(`module.${name}`);
+      db_settings.delete("slowmode");
       alertAdmins(`§e${viewer.name}§7 reset all anti-cheat checks to their defaults`);
       console.warn(`[Rubedo] ${viewer.name} reset all modules to defaults`);
       openSettings(viewer);
     },
   };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  const slow = getSlowMode();
+  const nextSlow = SLOWMODE_STEPS[(SLOWMODE_STEPS.indexOf(slow) + 1) % SLOWMODE_STEPS.length] ?? 0;
+  slots[46] = {
+    name: `§6§lSlow Mode: ${slow ? `§f${slow}s` : "§aOFF"}`,
+    icon: icon("minecraft:clock"),
+    enchanted: slow > 0,
+    lore: [
+      "§7How long players must wait", "§7between chat messages.", "§7OFF = no timer (spam is still caught).",
+      "",
+      `§7Steps: ${SLOWMODE_STEPS.map((s) => (s === slow ? `§a${s || "off"}` : `§8${s || "off"}`)).join("§7, ")}`,
+      ...(BETA.chat ? [] : ["", "§eNeeds the beta build (Beta APIs)"]),
+      "",
+      `§eClick: ${nextSlow ? `${nextSlow}s` : "OFF"}`,
+      "§7(or -slowmode <seconds>)",
+    ],
+    action: () => {
+      setSlowMode(nextSlow);
+      alertAdmins(`§e${viewer.name}§7 set slow mode to ${nextSlow ? `§f${nextSlow}s` : "§aOFF"}`);
+      openSettings(viewer);
+    },
+  };
   if (GUI_SETTINGS_PANES !== "onoff") {
     // Colour key, bottom right
     /** @type {(keyof typeof GUI_ACTION_COLORS)[]} */ (["none", "chat", "kick", "ban"]).forEach((lvl, i) => {
