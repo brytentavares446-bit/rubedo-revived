@@ -387,8 +387,9 @@ Admins and staff are never checked, so **your own** custom items are safe in
 
 Creative players aren't checked either, so items are only removed once someone in
 survival or adventure has them. To keep a custom item before you deop yourself,
-put it in a normal chest (chests in the world aren't scanned), or save it with
-`-itemdb savehand` and get a copy back later with `-itemdb get <id>`.
+put it in a normal chest: chests placed in the world aren't scanned. (`-itemdb`
+can't save it: Minecraft won't restore enchants above the max level, so a
+Knockback 1000 stick would come back as a plain stick.)
 
 ## Limitations
 
