@@ -3,7 +3,7 @@ import { MODULES, VERSION, PREFIX, CHAT_PREFIX } from "./config.js";
 import { db_bans, db_mutes, db_settings, TABLES } from "./core/db.js";
 import { db_items, saveItem, deserializeItem } from "./core/itemdb.js";
 import { toMs, formatMs, TIME_UNITS } from "./core/time.js";
-import { isStaff, flagLog, getViolations, clearViolations, moduleOn, alertAdmins } from "./core/utils.js";
+import { isStaff, kick, flagLog, getViolations, clearViolations, moduleOn, alertAdmins } from "./core/utils.js";
 import { CHAT_MODES, setChatMode, toggleChatMode } from "./moderation/chatmode.js";
 import { BETA, betaSummary, getTPS } from "./core/beta.js";
 import { ban, unban } from "./moderation/ban.js";
@@ -72,8 +72,9 @@ function punishable(origin, targets) {
 
 /**
  * @typedef {[string, T]} Param  [name, type]; for Enum the name is the enum id
+ * @typedef {[string[], string]} Example  [args, what it does]; multi-word args are quoted as needed
  * @typedef {{name: string, description: string, aliases?: string[], public?: boolean, opOnly?: boolean,
- *   mandatory?: Param[], optional?: Param[],
+ *   mandatory?: Param[], optional?: Param[], examples?: Example[],
  *   run: (origin: import("@minecraft/server").CustomCommandOrigin, ...args: any[]) => any}} Cmd
  */
 
@@ -87,6 +88,13 @@ export const COMMANDS = [
     description: "Provides help/list of commands",
     optional: [["page", T.String]],
     run: (origin, arg) => ok(helpText(origin, arg)),
+  },
+  {
+    name: "examples",
+    aliases: ["ex"],
+    description: "Examples of how to ban, kick and mute",
+    optional: [["command", T.String]],
+    run: (origin, name) => ok(examplesText(origin, name)),
   },
   {
     name: "version",
@@ -235,6 +243,11 @@ export const COMMANDS = [
     description: "Ban players, optionally for a length of time",
     mandatory: [["player", T.PlayerSelector]],
     optional: [["length", T.Integer], ["rubedo:timeunit", T.Enum], ["reason", T.String]],
+    examples: [
+      [["Steve"], "ban Steve forever"],
+      [["Steve", "7", "days", "Using fly hacks"], "ban Steve for 7 days with a reason"],
+      [["Smell of curry", "30", "minutes", "Spamming"], "names with spaces go in quotes"],
+    ],
     run: (origin, sel, length, unit, reason) => {
       if (!players(sel).length) return err("No matching players online. Use unban for offline players.");
       const { allowed: targets, note } = punishable(origin, players(sel));
@@ -249,6 +262,7 @@ export const COMMANDS = [
     name: "unban",
     description: "Unban a player by name",
     mandatory: [["name", T.String]],
+    examples: [[["Steve"], "unban Steve (works while they're offline)"]],
     run: (origin, name) => {
       system.run(() => reply(origin, unban(name) ? `§aUnbanned ${name}` : `§cNo ban found for ${name}`));
       return undefined;
@@ -264,10 +278,42 @@ export const COMMANDS = [
     },
   },
   {
+    name: "kick",
+    description: "Kick players from the server",
+    mandatory: [["player", T.PlayerSelector]],
+    optional: [["reason", T.String]],
+    examples: [
+      [["Steve"], "kick Steve"],
+      [["Steve", "Please stop griefing"], "kick Steve with a reason"],
+    ],
+    run: (origin, sel, reason) => {
+      if (!players(sel).length) return err("No matching players online");
+      const { allowed: targets, note } = punishable(origin, players(sel));
+      if (!targets.length) return err(note.trim());
+      const by = byName(origin);
+      const why = reason ?? "No Reason";
+      system.run(() =>
+        targets.forEach((t) => {
+          const name = t.name;
+          console.warn(`[Rubedo] ${by} kicked ${name}: ${why}`);
+          kick(t, [`§cYou have been kicked by §f${by}`, `§7Reason: §f${why}`], () =>
+            reply(origin, `§cCouldn't kick ${name} (the world host can't be kicked)`),
+          );
+        }),
+      );
+      return ok(`§cKicked §a${names(targets)}§c. Reason: "${why}"${note}`);
+    },
+  },
+  {
     name: "mute",
     description: "Mute a player for a length of time",
     mandatory: [["player", T.PlayerSelector]],
     optional: [["length", T.Integer], ["rubedo:timeunit", T.Enum], ["reason", T.String]],
+    examples: [
+      [["Steve", "10", "minutes", "Spamming chat"], "mute Steve for 10 minutes"],
+      [["Steve", "1", "hours"], "mute for 1 hour, no reason"],
+      [["Steve"], "mute Steve until unmuted"],
+    ],
     run: (origin, sel, length, unit, reason) => {
       if (!MUTE_SUPPORTED) return err("Mute needs the beta API (chatSend). Enable Beta APIs and use the beta build.");
       if (!players(sel).length) return err("No matching players online");
@@ -288,6 +334,7 @@ export const COMMANDS = [
     name: "unmute",
     description: "Unmute a player by name",
     mandatory: [["name", T.String]],
+    examples: [[["Steve"], "unmute Steve"]],
     run: (origin, name) => {
       system.run(() => reply(origin, unmute(name) ? `§aUnmuted ${name}` : `§cNo mute found for ${name}`));
       return undefined;
@@ -522,6 +569,61 @@ export function usage(cmd, prefix = CHAT_PREFIX) {
   return `${prefix}${cmd.name} ${params.join(" ")}`.trim();
 }
 
+/** Quote an argument with spaces so it stays one argument. */
+const quote = (a) => (/\s/.test(a) ? `"${a}"` : a);
+
+/**
+ * One example line, e.g. `-ban Steve 7 days Using fly hacks`.
+ * In chat the last text argument takes the rest of the line; slash commands
+ * need it in quotes.
+ * @param {Cmd} cmd @param {Example} ex @param {string} prefix
+ */
+export function exampleLine(cmd, [args, what], prefix) {
+  const slash = prefix.startsWith("/");
+  const params = [...(cmd.mandatory ?? []), ...(cmd.optional ?? [])];
+  const shown = args.map((a, i) => {
+    const last = i === args.length - 1 && params[i]?.[1] === T.String;
+    return last && !slash ? a : quote(a);
+  });
+  return `§f${prefix}${cmd.name} ${shown.join(" ")} §8- ${what}`;
+}
+
+/** Example lines for one command ("" when it has none). */
+export function examplesFor(cmd, prefix = CHAT_PREFIX) {
+  return (cmd.examples ?? []).map((ex) => exampleLine(cmd, ex, prefix)).join("\n");
+}
+
+/** The most complete example of a command, for error messages ("" if none). */
+export function bestExample(cmd, prefix = CHAT_PREFIX) {
+  const ex = [...(cmd.examples ?? [])].sort((a, b) => b[0].length - a[0].length)[0];
+  return ex ? exampleLine(cmd, ex, prefix) : "";
+}
+
+const EXAMPLE_COMMANDS = ["ban", "kick", "mute", "unban", "unmute"];
+
+/** -examples: how to ban, kick and mute (or one command's examples). */
+function examplesText(origin, arg) {
+  const prefix = BETA.chat ? CHAT_PREFIX : "/rubedo:";
+  const usable = COMMANDS.filter((c) => c.examples && canUse(c, origin));
+  if (arg) {
+    const name = arg.replace(/^[-/]/, "").replace(/^rubedo:/, "").toLowerCase();
+    const cmd = usable.find((c) => c.name === name || c.aliases?.includes(name));
+    if (!cmd) return `§cNo examples for ${arg}. Try: ${usable.map((c) => c.name).join(", ")}`;
+    return [`§2--- ${prefix}${cmd.name} examples ---`, `§7Usage: §f${usage(cmd, prefix)}`, examplesFor(cmd, prefix)].join("\n");
+  }
+  const lines = [`§2--- How to ban, kick and mute ---`];
+  for (const name of EXAMPLE_COMMANDS) {
+    const cmd = usable.find((c) => c.name === name);
+    if (!cmd) continue;
+    lines.push(`§e${cmd.name}:`, examplesFor(cmd, prefix));
+    if (name === "mute" && !MUTE_SUPPORTED) lines.push("§7(mute needs the beta build)");
+  }
+  if (lines.length === 1) return "§cYou don't have permission to use these commands";
+  lines.push(`§7Time units: §f${ENUMS["rubedo:timeunit"].join(", ")}§7. No time = forever.`);
+  if (!BETA.chat) lines.push(`§7Player names with spaces: §f"Smell of curry"§7, text with spaces in quotes too.`);
+  return lines.join("\n");
+}
+
 /** Original -help: paged list, or details for one command. */
 function helpText(origin, arg) {
   const prefix = BETA.chat ? CHAT_PREFIX : "/rubedo:";
@@ -534,12 +636,14 @@ function helpText(origin, arg) {
     if (!cmd) return `§cThe command ${arg} does not exist`;
     const lines = [`§e${cmd.name}§7${cmd.aliases?.length ? ` (aliases: ${cmd.aliases.join(", ")})` : ""}`, `§f${cmd.description}`, `§7Usage: §f${usage(cmd, prefix)}`];
     if (BETA.chat) lines.push(`§7Slash: §f${usage(cmd, "/rubedo:")}`);
+    if (cmd.examples) lines.push("§7Examples:", examplesFor(cmd, prefix));
     return lines.join("\n");
   }
   const page = Math.min(maxPages, Math.max(1, parseInt(arg ?? "1") || 1));
   const lines = [`§2--- Showing help page ${page} of ${maxPages} (${prefix}help <page>) ---`];
   for (const c of usable.slice((page - 1) * PER_PAGE, page * PER_PAGE)) lines.push(`§e${prefix}${c.name}§7 - ${c.description}`);
   if (BETA.chat) lines.push(`§7Tip: ${CHAT_PREFIX}help <command> for usage. Slash versions: /rubedo:<command>`);
+  if (usable.some((c) => c.name === "ban")) lines.push(`§7How to ban, kick and mute: §f${prefix}examples`);
   return lines.join("\n");
 }
 

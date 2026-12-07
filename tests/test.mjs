@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===28 && Object.keys(reg.enums).length===8 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===30 && Object.keys(reg.enums).length===8 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -99,6 +99,23 @@ if(!BETA_MODE){ bob.location={x:1.5,y:64,z:1.5}; const hb=world.beforeEvents.ent
 expect(hb.cancel, "stable 2.10: PvP damage cancelled in no-pvp region"); }
 staff.location={x:0.5,y:64,z:0.5}; bob.location={x:0.5,y:64,z:0.5};
 
+// ── examples + kick (both builds)
+{
+  const P=BETA_MODE?"-":"/rubedo:";
+  const ex=cmd("examples",staff).message;
+  expect(ex.includes(`${P}ban Steve 7 days `) && ex.includes(`${P}kick Steve `) && ex.includes(`${P}mute Steve 10 minutes `), "examples show ban, kick and mute with the right prefix");
+  expect(ex.includes(BETA_MODE?'-ban "Smell of curry" 30 minutes Spamming':'/rubedo:ban "Smell of curry" 30 minutes Spamming'), "examples quote names with spaces");
+  if(!BETA_MODE) expect(ex.includes('/rubedo:kick Steve "Please stop griefing"') && ex.includes("needs the beta build"), "stable: slash examples quote the reason, mute marked beta");
+  else expect(ex.includes("-kick Steve Please stop griefing"), "beta: chat examples don't need quotes for the reason");
+  expect(cmd("examples",staff,"kick").message.includes("Usage:"), "examples <command> shows usage + examples");
+  const kv=makePlayer("Kicky"); join(kv); run(1); commands.length=0;
+  const kr=cmd("kick",staff,[kv],"Griefing"); run(2);
+  expect(kr.status===0 && commands.some(c=>c.startsWith('kick "Kicky"') && c.includes("Griefing")), "staff can kick a player with a reason");
+  const ks=makePlayer("KickStaff"); ks.addTag(STAFF_TAG); join(ks); run(1); commands.length=0;
+  cmd("kick",staff,[ks]); run(2);
+  expect(!commands.some(c=>c.startsWith('kick "KickStaff"')), "staff can't kick other staff");
+}
+
 // ── gamemode
 e=world.beforeEvents.playerGameModeChange.fire({player:bob,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
 expect(e.cancel, "non-staff switch to creative cancelled");
@@ -180,6 +197,13 @@ if (BETA_MODE) {
   expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
   chat(staff,"-help ban"); run(1);
   expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
+  expect(last(staff).includes("Examples:") && last(staff).includes("-ban Steve 7 days Using fly hacks"), "-help ban shows examples");
+  chat(staff,"-ban NobodyHere"); run(1);
+  expect(last(staff).includes("Example: §f-ban Steve 7 days Using fly hacks") && last(staff).includes("-examples ban"), "wrong -ban shows an example");
+  chat(staff,"-ex"); run(1);
+  expect(last(staff).includes("How to ban, kick and mute"), "-ex alias works");
+  chat(bob,"-examples"); run(1);
+  expect(last(bob).includes("Unknown command"), "players can't see the staff examples");
   chat(staff,"-v"); run(1); expect(last(staff).includes(`v${VERSION}`), "-v alias works");
   chat(bob,"-op @s"); run(2); expect(!bob.hasTag(STAFF_TAG) && last(bob).includes("Unknown command"), "chat -op hidden from normal players");
   chat(staff,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for staff");

@@ -12,7 +12,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.8.0-beta.mcaddon` | `RubedoRevived-v2.8.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.9.0-beta.mcaddon` | `RubedoRevived-v2.9.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -102,7 +102,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.8.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.9.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -230,6 +230,22 @@ tools/update-item-ids.py bs/metadata/vanilladata_modules/mojang-items.json v1.26
 ./build.sh
 ```
 
+## Ban, kick and mute examples
+
+Type `-examples` (beta) or `/rubedo:examples` (normal build) in game. Typing a
+command wrong also shows an example under the usage line.
+
+| Beta build (chat) | Normal build (slash) |
+|---|---|
+| `-ban Steve 7 days Using fly hacks` | `/rubedo:ban Steve 7 days "Using fly hacks"` |
+| `-ban "Smell of curry" 30 minutes Spamming` | `/rubedo:ban "Smell of curry" 30 minutes Spamming` |
+| `-ban Steve` (forever) | `/rubedo:ban Steve` |
+| `-kick Steve Please stop griefing` | `/rubedo:kick Steve "Please stop griefing"` |
+| `-mute Steve 10 minutes Spamming chat` | (mute needs the beta build) |
+| `-unban Steve` / `-unmute Steve` | `/rubedo:unban Steve` |
+
+Time units: seconds, minutes, hours, days, weeks, years. No time means forever.
+
 ## Chat channels (beta build)
 
 Staff can switch where their chat messages go:
@@ -264,6 +280,7 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`�
 | Command | Description |
 |---|---|
 | `-help [page\|command]` (`-?`, `-h`) | Paged command list, or usage for one command |
+| `-examples [command]` (`-ex`) | Examples of how to ban, kick and mute (new) |
 | `-version` (`-v`) | Version + which beta features are active |
 | `-ping` | Server TPS |
 | `-test` | Check Rubedo is running |
@@ -275,6 +292,7 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`�
 | `-ban <player> [length] [unit] [reason]` | Ban (no length = forever) |
 | `-unban <name>` | Unban by name (works offline) |
 | `-bans` | List active bans |
+| `-kick <player> [reason]` | Kick a player (new) |
 | `-mute <player> [length] [unit] [reason]` | Mute (beta) |
 | `-unmute <name>` / `-mutes` | Unmute / list mutes |
 | `-freeze <player> [reason]` / `-unfreeze <player>` | Lock movement |

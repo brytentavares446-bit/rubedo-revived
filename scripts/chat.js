@@ -5,7 +5,7 @@ import { moduleOn, isTrusted, flag } from "./core/utils.js";
 import { toMs } from "./core/time.js";
 import { getMute } from "./moderation/mute.js";
 import { getChatMode, sendToChannel } from "./moderation/chatmode.js";
-import { COMMANDS, ENUMS, execute, usage, canUse } from "./commands.js";
+import { COMMANDS, ENUMS, execute, usage, canUse, bestExample } from "./commands.js";
 import { PROFANITY } from "./lang/profanity.js";
 
 /*
@@ -118,7 +118,10 @@ function handleCommand(sender, message) {
   if (!cmd || !canUse(cmd, origin)) return send(`§cUnknown command: ${tokens[0]}. Please check that the command exists and that you have permission to use it. Type ${CHAT_PREFIX}help`);
 
   const parsed = parseArgs(cmd, tokens.slice(used), sender);
-  if ("error" in parsed) return send(`§c${parsed.error}\n§7Usage: §f${usage(cmd)}`);
+  if ("error" in parsed) {
+    const ex = bestExample(cmd);
+    return send(`§c${parsed.error}\n§7Usage: §f${usage(cmd)}${ex ? `\n§7Example: ${ex}` : ""}${cmd.examples ? `\n§7More: §f${CHAT_PREFIX}examples ${cmd.name}` : ""}`);
+  }
 
   const result = execute(cmd, origin, parsed.args);
   if (result?.message) send(result.message);
