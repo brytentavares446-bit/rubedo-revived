@@ -29,7 +29,7 @@ export function setSlowMode(seconds) {
   return s;
 }
 
-/** @type {Map<string, {times: number[], last: string, repeats: number, lastSent: number}>} */
+/** @type {Map<string, {times: number[], last: string, lastAt: number, repeats: number, lastSent: number}>} */
 const state = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => state.delete(playerId));
 
@@ -44,7 +44,7 @@ const normalize = (m) => m.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 export function checkSpam(player, message, now = Date.now()) {
   if (isTrusted(player)) return undefined;
   let s = state.get(player.id);
-  if (!s) state.set(player.id, (s = { times: [], last: "", repeats: 0, lastSent: 0 }));
+  if (!s) state.set(player.id, (s = { times: [], last: "", lastAt: 0, repeats: 0, lastSent: 0 }));
 
   // Slow mode: a fixed wait, no punishment
   const slow = getSlowMode();
@@ -63,8 +63,9 @@ export function checkSpam(player, message, now = Date.now()) {
     }
     // The same message again and again
     const norm = normalize(message);
-    s.repeats = norm && norm === s.last ? s.repeats + 1 : 1;
+    s.repeats = norm && norm === s.last && now - s.lastAt < SPAM.repeatSeconds * 1000 ? s.repeats + 1 : 1;
     s.last = norm;
+    s.lastAt = now;
     if (s.repeats >= SPAM.maxRepeats) {
       flag(player, "spam", "repeated message");
       return "§cDon't send the same message over and over.";

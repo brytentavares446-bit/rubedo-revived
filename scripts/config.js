@@ -127,10 +127,11 @@ export const MODULES = {
  *     (0 = no timer, type as fast as you like). Change it in game with
  *     -slowmode <seconds> or the clock in the GUI's settings page.
  *   maxMessages / windowSeconds: more messages than this in that many
- *     seconds is spam.
- *   maxRepeats: sending the same message this many times in a row is spam.
+ *     seconds is spam (default: a 4th message within 1 second).
+ *   maxRepeats / repeatSeconds: the same message this many times in a row,
+ *     each within repeatSeconds of the last, is spam ("hi" = "HI!!").
  */
-export const SPAM = { slowModeSeconds: 0, maxMessages: 5, windowSeconds: 4, maxRepeats: 3 };
+export const SPAM = { slowModeSeconds: 0, maxMessages: 3, windowSeconds: 1, maxRepeats: 4, repeatSeconds: 10 };
 
 export const VL_DECAY = { intervalTicks: 200, amount: 1 };
 

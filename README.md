@@ -12,11 +12,12 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 * **v2.13.0:** Anti-Cheat Settings: a **glowing icon** means a check is ON, and the
   pane under it is **coloured by punishment**: white none, yellow mute, red kick,
-  black ban, with a colour key. New **anti-spam** (too fast, or the same message
-  again and again: blocked, then muted for 5 minutes), the **chat filter** now mutes
+  black ban, with a colour key. New **anti-spam** (a 4th message within 1 second, or
+  the same message 4 times in a row: blocked, then muted for 5 minutes), the **chat filter** now mutes
   after 3 blocked messages, and **slow mode** (`-slowmode <seconds>`, or the clock
   in the settings page; off by default, so there's no timer unless you want one).
-  Chat features need the beta build.
+  Chat features need the beta build. New **Banned Players** page in the GUI: who's
+  banned, why, by whom and for how long; click one to unban.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -99,7 +100,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
 | `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
-| `spam` | Too many messages too fast, or the same message again and again (beta) | block message, mute 5 min after 3 |
+| `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message, mute 5 min after 3 |
 
 Thresholds and actions (`none` / `kick` / `ban`) are in `scripts/config.js`.
 Toggle modules live with `/rubedo:module <name> <true|false>`.
@@ -312,12 +313,15 @@ Time units: seconds, minutes, hours, days, weeks, years. No time means forever.
 
 ## Lockdown, Quick Ban and banned items
 
-The GUI's main menu has three more buttons:
+The GUI's main menu has four more buttons:
 
 * **Quick Ban:** pick a player, a reason (Hacking, Griefing, Spamming, Toxic
   behaviour, Exploiting) and how long (1 hour, 1 day, 7 days, 30 days, forever).
   The inventory page of a player also has **Ban** and **Kick** buttons. Staff can't
   ban or kick other staff; admins can.
+* **Banned Players:** everyone who's banned, with the reason, who banned them,
+  when, and the time left (a glowing head means forever). Click one, then **YES**
+  to unban. Same as `-bans` / `-unban <name>`.
 * **Banned Items:** every banned item. Click one to unban it, **Ban an item** to
   pick one from your inventory, or **Reset to defaults**. Red items were banned in
   game, grey ones come from `BANNED_ITEMS` in `config.js`. Changes are saved in the
@@ -372,7 +376,7 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`â
 | `-ban <player> [length] [unit] [reason]` | Ban (no length = forever) |
 | `-unban <name>` | Unban by name (works offline) |
 | `-bans` | List active bans |
-| `-kick <player> [reason]` | Kick a player (new) |
+| `-kick <player> [reason]` | Kick a player. They can rejoin right away (no timer: for that, use a timed ban like `-ban Steve 10 minutes`) |
 | `-lockdown [on\|off\|status]` (`-panic`) | Kick everyone except admins/operators, block joins (admins only) |
 | `-banitem [item]` | Ban an item (no item = the one you're holding) |
 | `-unbanitem <item>` | Unban an item, also default ones (`minecraft:*_spawn_egg` works) |

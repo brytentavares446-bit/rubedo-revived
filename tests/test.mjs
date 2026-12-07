@@ -230,18 +230,24 @@ if (BETA_MODE) {
   const say=(p,message)=>{setReadOnly(true); try{ return world.beforeEvents.chatSend.fire({sender:p,message,cancel:false}) } finally{ setReadOnly(false) }};
   const { getMute } = await import("../scripts/moderation/mute.js");
   const sp=makePlayer("Spammer"); join(sp); run(1);
-  const res=[]; for(let i=0;i<5;i++) res.push(say(sp,`hello number ${i}`).cancel);
+  const res=[]; for(let i=0;i<3;i++) res.push(say(sp,`hello number ${i}`).cancel);
   expect(res.every(c=>!c), "normal chatting isn't blocked (no timer by default)");
   let c=say(sp,"one more"); run(1);
-  expect(c.cancel && sp.msgs.at(-1).includes("too fast"), "6 messages in 4 seconds: blocked as spam");
+  expect(c.cancel && sp.msgs.at(-1).includes("too fast"), "a 4th message within 1 second: blocked as spam");
   say(sp,"again"); say(sp,"and again"); run(2);
   expect(getMute(sp) && sp.msgs.some(m=>m.includes("You have been muted for 5m")), "after 3 spam warnings: muted for 5 minutes");
   expect(staff.msgs.some(m=>m.includes("Spammer§c was muted")), "staff are told about the auto mute");
   c=say(sp,"hi"); run(1);
   expect(c.cancel && sp.msgs.at(-1).includes("muted"), "muted players can't chat");
   const rp=makePlayer("Repeater"); join(rp); run(1);
-  say(rp,"buy my stuff"); const r2=say(rp,"BUY MY STUFF!!"); const r3=say(rp,"buy my stuff"); run(1);
-  expect(!r2.cancel && r3.cancel && rp.msgs.at(-1).includes("same message"), "the same message 3 times in a row is blocked");
+  const { checkSpam } = await import("../scripts/moderation/spam.js");
+  const t0=Date.now()+60_000; const msgsAt=["buy my stuff","BUY MY STUFF!!","buy my stuff","Buy my stuff"].map((m,i)=>checkSpam(rp,m,t0+i*2000));
+  expect(!msgsAt[0] && !msgsAt[1] && !msgsAt[2] && msgsAt[3]?.includes("same message"), "the same message 4 times in a row (2s apart) is blocked; 3 is fine");
+  const rq=makePlayer("Patient"); join(rq); run(1);
+  const slowRepeats=[0,15,30,45].map((sec)=>checkSpam(rq,"good morning",t0+sec*1000));
+  expect(slowRepeats.every(r=>!r), "repeating a message with 10+ seconds between is fine");
+  const fastOk=[0,400,800].map((ms)=>checkSpam(rq,`msg ${ms}`,t0+100_000+ms));
+  expect(fastOk.every(r=>!r), "3 quick messages in a second are fine");
   const sl=makePlayer("Slowpoke"); join(sl); run(1);
   cmd("slowmode",staff,5); run(1);
   expect(staff.msgs.slice(-4).some(m=>m.includes("Slow mode on: §f5s")), "-slowmode 5 turns slow mode on");
@@ -325,11 +331,15 @@ if (BETA_MODE) {
   chat(staff,"-mutes"); run(1); expect(last(staff).includes("Bob"), "-mutes lists mute");
   chat(staff,"-unmute bob"); run(2); c=chat(bob,"hi again");
   expect(!c.cancel, "-unmute lets them talk again");
-  // chat filter
+  // chat filter (anti-spam off here: these messages are sent in the same instant)
+  chat(staff,"-module spam false"); run(2);
   c=chat(bob,"you are an arsehole lol"); expect(!c.cancel, "chat filter off by default");
   chat(staff,"-module chatFilter true"); run(2);
   c=chat(bob,"you are an arse lol"); run(1); expect(c.cancel && last(bob).includes("filter"), "chat filter blocks profanity when on");
   c=chat(bob,"I live in Scunthorpe, class assignment"); expect(!c.cancel, "filter matches whole words (no Scunthorpe problem)");
+  chat(bob,"arse"); chat(bob,"arse!"); run(2);
+  { const { getMute } = await import("../scripts/moderation/mute.js"); expect(getMute(bob) && bob.msgs.some(m=>m.includes("muted for 5m (chat filter)")), "chat filter mutes after 3 blocked messages"); }
+  chat(staff,"-unmute bob"); chat(staff,"-module spam true"); run(2);
   c=chat(staff,"arse"); expect(!c.cancel, "staff bypass chat filter");
   chat(staff,"-module chatFilter false"); run(2);
   // database / itemdb
@@ -612,6 +622,18 @@ if (!BETA_MODE) {
     fm=await fromMenu(gm,40,50); run(1);
     expect(!isItemBanned("minecraft:tnt") && isItemBanned("minecraft:creeper_spawn_egg"), "reset button restores the default list");
     gm.inv[2]=undefined;
+  }
+  // banned players page
+  {
+    const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+    let fm=await fromMenu(gm,31);
+    expect(label(fm[0].buttons[31]).includes("Banned Players"), "main menu has Banned Players");
+    const list=fm[1]; const gSlot=list.buttons.findIndex(b=>label(b).includes("§cGriefer§r"));
+    expect(gSlot>=0 && label(list.buttons[gSlot]).includes("Reason: §fHacking") && label(list.buttons[gSlot]).includes("Time left"), "banned players are listed with reason and time left");
+    fm=await fromMenu(gm,31,gSlot,24);
+    expect(label(fm[2].buttons[20]).includes("YES, unban Griefer") && cmd("bans",staff).message.includes("Griefer"), "unban asks first; cancel keeps the ban");
+    fm=await fromMenu(gm,31,gSlot,20); run(1);
+    expect(!cmd("bans",staff).message.includes("Griefer") && staff.msgs.some(m=>m.includes("unbanned §eGriefer")), "click a banned player, then YES: unbanned (staff are told)");
   }
   // ender chest viewer
   {

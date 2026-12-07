@@ -2,7 +2,7 @@ import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } 
 import { FormCancelationReason } from "@minecraft/server-ui";
 import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
 import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
-import { ban } from "../moderation/ban.js";
+import { ban, unban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
 import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
 import { formatMs } from "../core/time.js";
@@ -10,7 +10,7 @@ import { illegalReason } from "../modules/cbe.js";
 import { getSlowMode, setSlowMode, SLOWMODE_STEPS } from "../moderation/spam.js";
 import { banItem, unbanItem, allBans, liftedBans, resetItemBans, isItemBanned } from "../core/itembans.js";
 import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } from "../moderation/chatmode.js";
-import { db_settings } from "../core/db.js";
+import { db_settings, db_bans } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
@@ -147,6 +147,13 @@ function menuPage(viewer) {
     icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"),
     lore: ["§7Pick a player, a reason and", "§7how long. Done in 3 clicks.", "", "§eClick to open"],
     action: () => openPlayers(viewer, 0, "ban"),
+  };
+  const banned = activeBans();
+  slots[31] = {
+    name: "§4§lBanned Players",
+    icon: icon("minecraft:iron_bars", "minecraft:barrier"),
+    lore: [`§7${banned.length} player${banned.length === 1 ? "" : "s"} banned`, "§7See who's banned, why and for", "§7how long. Click one to unban.", "", "§eClick to open"],
+    action: () => openBannedPlayers(viewer),
   };
   const bans = allBans();
   slots[40] = {
@@ -990,6 +997,82 @@ function openBanTime(viewer, playerId, reason) {
   if (page) return show(viewer, page);
   viewer.sendMessage(`${PREFIX} §cThat player left`);
   openPlayers(viewer, 0, "ban");
+}
+
+// ── Banned players ───────────────────────────────────────────────────
+
+/** Bans that haven't run out, newest first. */
+function activeBans() {
+  return db_bans
+    .values()
+    .filter((b) => b && (!b.expire || b.expire > Date.now()))
+    .sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
+}
+
+const BANS_PER_PAGE = 36;
+
+/** Everyone who's banned: click one to unban. @param {Player} viewer @returns {Page} */
+function bannedPlayersPage(viewer, pageNo = 0) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 36; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const bans = activeBans();
+  const pages = Math.max(1, Math.ceil(bans.length / BANS_PER_PAGE));
+  const page = Math.min(pageNo, pages - 1);
+  bans.slice(page * BANS_PER_PAGE, (page + 1) * BANS_PER_PAGE).forEach((b, i) => {
+    slots[i] = {
+      name: `§c${b.player}`,
+      icon: icon("minecraft:player_head", "minecraft:skull"),
+      enchanted: !b.expire,
+      lore: [
+        `§7Reason: §f${b.reason}`,
+        `§7By: §f${b.by}`,
+        `§7Banned: §f${b.date ? `${formatMs(Math.max(1000, Date.now() - b.date))} ago` : "?"}`,
+        b.expire ? `§7Time left: §e${formatMs(b.expire - Date.now())}` : "§7Time left: §4Forever",
+        "",
+        "§aClick to unban",
+      ],
+      action: () => show(viewer, unbanConfirmPage(viewer, b.player, page)),
+    };
+  });
+  if (!bans.length) slots[22] = { name: "§aNobody is banned", icon: icon("minecraft:lime_dye", "minecraft:emerald"), lore: ["§7Ban players with Quick Ban", "§7or -ban <player>"] };
+  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openBannedPlayers(viewer, page - 1) };
+  if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openBannedPlayers(viewer, page + 1) };
+  slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openBannedPlayers(viewer, page) };
+  slots[49] = {
+    name: `§4§lBanned Players §r§7(${bans.length})`,
+    icon: icon("minecraft:book"),
+    lore: [`§7Page ${page + 1}/${pages}`, "§7Glowing head = banned forever", "", "§7Or type: §f-bans§7, §f-unban <name>"],
+  };
+  slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `§8Banned Players${pages > 1 ? ` (${page + 1}/${pages})` : ""}`, slots };
+}
+
+/** "Unban X?" @param {Player} viewer @param {string} name @param {number} page @returns {Page} */
+function unbanConfirmPage(viewer, name, page) {
+  const slots = framed(viewer, undefined, () => openBannedPlayers(viewer, page));
+  slots[4] = { name: `§c${name}`, icon: icon("minecraft:player_head", "minecraft:skull"), lore: ["§7Banned"] };
+  slots[20] = {
+    name: `§a§lYES, unban ${name}`,
+    icon: icon("minecraft:lime_concrete", "minecraft:emerald"),
+    lore: ["§7They can join again right away."],
+    action: () => {
+      if (unban(name)) {
+        viewer.sendMessage(`${PREFIX} §aUnbanned ${name}`);
+        alertStaff(`§e${viewer.name} §aunbanned §e${name}`);
+        console.warn(`[Rubedo] ${viewer.name} unbanned ${name} (GUI)`);
+      } else viewer.sendMessage(`${PREFIX} §e${name} isn't banned anymore`);
+      openBannedPlayers(viewer, page);
+    },
+  };
+  slots[24] = { name: "§c§lCancel", icon: icon("minecraft:red_concrete", "minecraft:redstone_block"), lore: ["§7Keep them banned"], action: () => openBannedPlayers(viewer, page) };
+  return { title: `§8Unban ${name}?`, slots };
+}
+
+/** @param {Player} viewer */
+function openBannedPlayers(viewer, page = 0) {
+  show(viewer, bannedPlayersPage(viewer, page));
 }
 
 // ── Banned items ─────────────────────────────────────────────────────
