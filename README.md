@@ -1,7 +1,7 @@
 # Rubedo Revived
 
 **Rubedo**, the anti-cheat by **Smell of curry** (MIT, 2022), brought back for modern
-Minecraft Bedrock. The last release (v1.1.3-beta) targeted Minecraft 1.19.21 and the
+Minecraft Bedrock, made to protect **Worlds, Realms and Servers**. The last release (v1.1.3-beta) targeted Minecraft 1.19.21 and the
 long-removed `mojang-minecraft` beta API, so it no longer loads on current versions.
 
 Rubedo Revived keeps Rubedo's modules, the chest GUI (player heads → inventories), `-` chat commands, mutes, ban
