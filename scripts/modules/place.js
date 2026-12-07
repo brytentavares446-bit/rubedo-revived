@@ -13,7 +13,7 @@ import { BETA } from "../core/beta.js";
  * --------------------------------------------------------------------------
  */
 if (BETA.place) {
-  world.beforeEvents.playerPlaceBlock.subscribe((ev) => {
+  /** @type {any} */ (world.beforeEvents).playerPlaceBlock.subscribe((ev) => {
     if (ev.cancel || !moduleOn("place") || isTrusted(ev.player)) return;
     const id = ev.permutationToPlace.type.id;
     if (BANNED_BLOCKS.includes(id)) {

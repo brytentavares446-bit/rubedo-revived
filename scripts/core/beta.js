@@ -29,7 +29,7 @@ export function betaSummary() {
 
 // Original Smelly API behaviour: don't let the watchdog kill our scripts.
 if (BETA.watchdog && CANCEL_WATCHDOG) {
-  system.beforeEvents.watchdogTerminate.subscribe((data) => {
+  sb.watchdogTerminate.subscribe((/** @type {any} */ data) => {
     data.cancel = true;
     console.warn(`[Rubedo] Watchdog tried to terminate scripts (${data.terminateReason}), cancelled`);
   });

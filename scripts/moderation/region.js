@@ -96,7 +96,7 @@ function pvpBlocked(hurtEntity, attacker) {
 }
 
 if (BETA.hurt) {
-  // Beta: cancel the damage before it's dealt (like the original's damage sensor)
+  // 1.26.60+ (both builds): cancel the damage before it's dealt (like the original's damage sensor)
   world.beforeEvents.entityHurt.subscribe((ev) => {
     const attacker = ev.damageSource.damagingEntity;
     if (!pvpBlocked(ev.hurtEntity, attacker)) return;
@@ -104,7 +104,7 @@ if (BETA.hurt) {
     system.run(() => /** @type {Player} */ (attacker).sendMessage("§cPvP is disabled in this region"));
   });
 } else {
-  // Stable: damage can't be cancelled, so heal it back
+  // Games older than 1.26.60 (no cancellable entityHurt): heal it back
   world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource, damage }) => {
     const attacker = damageSource.damagingEntity;
     if (!pvpBlocked(hurtEntity, attacker)) return;

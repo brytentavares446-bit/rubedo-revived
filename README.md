@@ -12,16 +12,17 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.7.0-beta.mcaddon` | `RubedoRevived-v2.7.0-stable.mcaddon` |
-| Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, any Minecraft **1.21.110+** |
+| File | `RubedoRevived-v2.8.0-beta.mcaddon` | `RubedoRevived-v2.8.0-stable.mcaddon` |
+| Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
 | Profanity chat filter (optional) | ✅ | ❌ |
-| Reach / killaura hits | **cancelled** before they land | flagged after |
+| Reach / killaura hits | **cancelled** before they land | **cancelled** (damage blocked) |
 | Banned / out-of-reach block placing | **cancelled** | removed after |
-| Region PvP | damage **cancelled** | healed back |
-| Banned item pickup | **blocked** | removed from inventory |
+| Region PvP | damage **cancelled** | damage **cancelled** |
+| Banned item pickup | **blocked** | **blocked** |
 | Watchdog protection (original Smelly API) | ✅ | ❌ |
+| Chest GUI, `-op` system, regions, bans | ✅ | ✅ (`/rubedo:op`, `/function rubedo/op`) |
 | Breaks on game updates | **Yes**: bump the version (see below) | No |
 
 Both builds use the same code. Each beta feature checks that its API exists first,
@@ -101,7 +102,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.7.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.8.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -306,8 +307,10 @@ journalctl -u bedrock -f | grep Rubedo
 * **Old ban data isn't migrated.** Rubedo v1 stored bans in scoreboards keyed by
   an internal ID that can't be mapped to players today. Re-ban anyone who needs it.
   Its leftover `deny` blocks at Y -64 under old regions are harmless.
-* **Stable build:** no chat commands or mutes, and region PvP damage is healed back
-  rather than cancelled (knockback still applies).
+* **Stable build:** no chat commands, mutes, chat channels or chat filter: Minecraft
+  only lets add-ons read chat with the Beta APIs. Use the `/rubedo:` slash commands.
+  Reach/killaura hits are stopped by cancelling the damage, so the knockback
+  still happens.
 * **Watchdog cancelling** (beta, on by default like the original) keeps heavy servers'
   scripts alive, but a real infinite loop would then freeze the server instead of
   being stopped. Set `CANCEL_WATCHDOG = false` in `config.js` while you're editing code.

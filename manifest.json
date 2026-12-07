@@ -1,12 +1,12 @@
 {
   "format_version": 2,
   "header": {
-    "name": "§cRubedo §7Revived §fv2.7.0 §e(beta)",
+    "name": "§cRubedo §7Revived §fv2.8.0 §e(beta)",
     "description": "Rubedo anti-cheat by Smell of curry, revived. BETA build: needs \"Beta APIs\" enabled and Minecraft 1.26.60-1.26.66. Chat commands (-help), mutes, cancellable hacks.",
     "uuid": "7e6dc9f0-032e-4d8f-bc32-291bc80e269c",
     "version": [
       2,
-      7,
+      8,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "4db74f9a-a939-4419-b9b5-e54745e0d047",
       "version": [
         2,
-        7,
+        8,
         0
       ]
     },
@@ -31,7 +31,7 @@
       "uuid": "34e0eaf0-5580-47a6-a1d9-773c82e8166d",
       "version": [
         2,
-        7,
+        8,
         0
       ],
       "entry": "scripts/main.js"
@@ -50,7 +50,7 @@
       "uuid": "280de056-9722-4509-b1ff-129a978733b5",
       "version": [
         2,
-        7,
+        8,
         0
       ]
     }

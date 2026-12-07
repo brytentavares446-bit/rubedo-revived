@@ -6,8 +6,9 @@ import { BETA } from "./beta.js";
 /**
  * One hook for melee attacks, used by the reach and combat checks.
  * With the beta API, checks run in playerItemAttackEntity *before* the hit
- * lands and can cancel it. Without it, they run after the hit and can only
- * flag. If the beta event ever misses a hit, the after-event runs the checks
+ * lands and can cancel it. On the stable build they run in the cancellable
+ * entityHurt before-event instead. Older games run them after the hit and
+ * can only flag. If the beta event ever misses a hit, the after-event runs the checks
  * so nothing slips through.
  *
  * @typedef {{ cancel: () => void, canCancel: boolean, aim?: import("@minecraft/server").Vector3 }} AttackCtx
@@ -36,13 +37,29 @@ function run(player, target, ctx) {
 }
 
 if (BETA.attack) {
-  world.beforeEvents.playerItemAttackEntity.subscribe((ev) => {
+  /** @type {any} */ (world.beforeEvents).playerItemAttackEntity.subscribe((ev) => {
     if (checkedTick !== system.currentTick) {
       checked.clear();
       checkedTick = system.currentTick;
     }
     checked.add(`${ev.player.id}|${ev.target.id}`);
     run(ev.player, ev.target, { cancel: () => (ev.cancel = true), canCancel: true, aim: ev.aimDirection });
+  });
+}
+
+// Stable (2.10+): no attack before-event, but entityHurt can be cancelled
+// before the damage lands. Melee hits by players run the checks here, so
+// reach and killaura hits are blocked on the normal build too.
+else if (BETA.hurt) {
+  world.beforeEvents.entityHurt.subscribe((ev) => {
+    const attacker = ev.damageSource.damagingEntity;
+    if (attacker?.typeId !== "minecraft:player" || ev.damageSource.cause !== "entityAttack") return;
+    if (checkedTick !== system.currentTick) {
+      checked.clear();
+      checkedTick = system.currentTick;
+    }
+    checked.add(`${attacker.id}|${ev.hurtEntity.id}`);
+    run(/** @type {Player} */ (attacker), ev.hurtEntity, { cancel: () => (ev.cancel = true), canCancel: true });
   });
 }
 

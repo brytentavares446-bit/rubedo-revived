@@ -44,7 +44,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 });
 
 if (BETA.place) {
-  world.beforeEvents.playerPlaceBlock.subscribe((ev) => {
+  /** @type {any} */ (world.beforeEvents).playerPlaceBlock.subscribe((ev) => {
     if (ev.cancel || skip(ev.player)) return;
     const d = blockDistance(ev.player, ev.block.location);
     if (d > COMBAT.maxBlockReach) {

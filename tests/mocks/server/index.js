@@ -26,8 +26,8 @@ export const world={
   getPlayers:(o)=>o?.name?players.filter(p=>p.name===o.name):[...players], getAllPlayers:()=>[...players], getDimension:()=>dimension,
   getDynamicProperty:(k)=>props.get(k), setDynamicProperty(k,v){guard("setDynamicProperty"); v===undefined?props.delete(k):props.set(k,v)}, getDynamicPropertyIds:()=>[...props.keys()],
   afterEvents:{playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
-  beforeEvents:Object.assign({playerBreakBlock:ev(),playerInteractWithBlock:ev(),explosion:ev(),playerGameModeChange:ev()},
-    process.env.MOCK_BETA?{chatSend:ev(),entityHurt:ev(),playerPlaceBlock:ev(),playerItemAttackEntity:ev(),entityItemPickup:ev()}:{})};
+  beforeEvents:Object.assign({playerBreakBlock:ev(),playerInteractWithBlock:ev(),explosion:ev(),playerGameModeChange:ev(),entityHurt:ev(),entityItemPickup:ev()},
+    process.env.MOCK_BETA?{chatSend:ev(),playerPlaceBlock:ev(),playerItemAttackEntity:ev()}:{})};
 export const EquipmentSlot={Head:"Head",Chest:"Chest",Legs:"Legs",Feet:"Feet",Offhand:"Offhand"};
 export const GameMode={Adventure:"Adventure",Creative:"Creative",Spectator:"Spectator",Survival:"Survival"};
 export const InputPermissionCategory={Camera:1,Movement:2};

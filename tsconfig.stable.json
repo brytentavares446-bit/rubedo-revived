@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@minecraft/server": ["node_modules/@mc-stable/server"],
+      "@minecraft/server-ui": ["node_modules/@mc-stable/server-ui"]
+    }
+  }
+}

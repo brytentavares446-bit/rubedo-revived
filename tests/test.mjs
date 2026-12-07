@@ -1,6 +1,6 @@
 import { system, world, makePlayer, leave, commands, kickFails, setBlock, setReadOnly } from "@minecraft/server";
 import { shown, responses } from "@minecraft/server-ui";
-import { STAFF_TAG } from "../scripts/config.js";
+import { STAFF_TAG, VERSION } from "../scripts/config.js";
 import { ItemStack } from "@minecraft/server";
 const W=console.warn; const logs=[]; console.warn=(m)=>logs.push(String(m));
 const reg={cmds:{},enums:{}}; const BETA_MODE=!!process.env.MOCK_BETA; W(BETA_MODE?"=== BETA MODE ===":"=== STABLE MODE ===");
@@ -95,8 +95,8 @@ expect(ib("minecraft:chest"), "regionperm openContainers=false blocks chests");
 const blocksX=[{location:{x:1,y:64,z:1}},{location:{x:40,y:64,z:40}}]; let kept;
 world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocksX,setImpactedBlocks(b){kept=b}});
 expect(kept?.length===1 && kept[0].location.x===40, "explosions don't break region blocks");
-if(!BETA_MODE){ bob.health.currentValue=14; world.afterEvents.entityHurt.fire({hurtEntity:bob,damageSource:{damagingEntity:eve2},damage:6});
-expect(bob.health.currentValue===20, "stable: PvP damage healed back in no-pvp region"); }
+if(!BETA_MODE){ bob.location={x:1.5,y:64,z:1.5}; const hb=world.beforeEvents.entityHurt.fire({hurtEntity:bob,damageSource:{damagingEntity:eve2,cause:"entityAttack"},damage:6,cancel:false});
+expect(hb.cancel, "stable 2.10: PvP damage cancelled in no-pvp region"); }
 staff.location={x:0.5,y:64,z:0.5}; bob.location={x:0.5,y:64,z:0.5};
 
 // ── gamemode
@@ -180,7 +180,7 @@ if (BETA_MODE) {
   expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
   chat(staff,"-help ban"); run(1);
   expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
-  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.7.0"), "-v alias works");
+  chat(staff,"-v"); run(1); expect(last(staff).includes(`v${VERSION}`), "-v alias works");
   chat(bob,"-op @s"); run(2); expect(!bob.hasTag(STAFF_TAG) && last(bob).includes("Unknown command"), "chat -op hidden from normal players");
   chat(staff,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for staff");
   const plainOp=makePlayer("PlainOp",{playerPermissionLevel:2}); join(plainOp);
@@ -267,6 +267,29 @@ if (BETA_MODE) {
   expect(pk.cancel && removedItem, "beta: picking up banned item cancelled + item removed");
   pk=world.beforeEvents.entityItemPickup.fire({entity:bob,item:itemEnt("minecraft:cobblestone"),cancel:false});
   expect(!pk.cancel, "beta: normal pickup allowed");
+}
+
+if (!BETA_MODE) {
+  expect(logs.some(l=>l.includes("beta features: hurt, pickup | unavailable: chat, place, attack, watchdog")), "stable 2.10: hurt + pickup detected");
+  const atk=makePlayer("StableAura"); const tgt=makePlayer("StableTarget"); join(atk); join(tgt); atk.location={x:300.5,y:64,z:300.5};
+  const hit=()=>world.beforeEvents.entityHurt.fire({hurtEntity:tgt,damageSource:{damagingEntity:atk,cause:"entityAttack"},damage:4,cancel:false});
+  tgt.location={x:300.5,y:64,z:308}; let h=hit();
+  expect(h.cancel && logs.some(l=>l.includes("StableAura failed reach") && l.includes("(blocked)")), "stable: 7-block hit cancelled before damage");
+  const n=logs.filter(l=>l.includes("StableAura failed reach")).length;
+  world.afterEvents.entityHitEntity.fire({damagingEntity:atk,hitEntity:tgt});
+  expect(logs.filter(l=>l.includes("StableAura failed reach")).length===n, "stable: no double-flag from after-event");
+  tgt.location={x:300.5,y:64,z:302.5}; h=hit();
+  expect(!h.cancel, "stable: normal hit allowed");
+  atk.view={x:0,y:0,z:-1}; h=hit();
+  expect(h.cancel, "stable: hit on target behind you cancelled");
+  tgt.location={x:300.5,y:64,z:308}; h=world.beforeEvents.entityHurt.fire({hurtEntity:tgt,damageSource:{damagingEntity:atk,cause:"projectile"},damage:4,cancel:false});
+  expect(!h.cancel, "stable: arrows aren't reach-checked");
+  let removedItem=false; const itemEnt=(id)=>({typeId:"minecraft:item",getComponent:()=>({itemStack:{typeId:id,amount:1,maxAmount:64,getLore:()=>[],getComponent:()=>undefined}}),remove(){removedItem=true}});
+  bob.location={x:500.5,y:64,z:500.5};
+  let pk=world.beforeEvents.entityItemPickup.fire({entity:bob,item:itemEnt("minecraft:command_block"),cancel:false}); run(1);
+  expect(pk.cancel && removedItem, "stable: picking up banned item cancelled + item removed");
+  pk=world.beforeEvents.entityItemPickup.fire({entity:bob,item:itemEnt("minecraft:cobblestone"),cancel:false});
+  expect(!pk.cancel, "stable: normal pickup allowed");
 }
 
 // ── chest GUI (Chest-UI form)

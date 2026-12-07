@@ -1,18 +1,18 @@
 {
   "format_version": 2,
   "header": {
-    "name": "§cRubedo §7Revived §fv2.7.0",
-    "description": "Rubedo anti-cheat by Smell of curry, revived. Stable build: no experiments needed (no chat commands or mutes; use /rubedo: commands).",
+    "name": "\u00a7cRubedo \u00a77Revived \u00a7fv2.8.0",
+    "description": "Rubedo anti-cheat by Smell of curry, revived. Normal build: no experiments needed. Use /rubedo: commands (chat - commands need the beta build).",
     "uuid": "1d502d2a-ddab-471e-8a67-29d8349d656d",
     "version": [
       2,
-      7,
+      8,
       0
     ],
     "min_engine_version": [
       1,
-      21,
-      110
+      26,
+      60
     ]
   },
   "modules": [
@@ -21,7 +21,7 @@
       "uuid": "0b85d310-1d74-48a1-97b0-04d30377ddec",
       "version": [
         2,
-        7,
+        8,
         0
       ]
     },
@@ -31,7 +31,7 @@
       "uuid": "8999a45d-b198-44b0-b365-22d25bbe2a7c",
       "version": [
         2,
-        7,
+        8,
         0
       ],
       "entry": "scripts/main.js"
@@ -40,17 +40,17 @@
   "dependencies": [
     {
       "module_name": "@minecraft/server",
-      "version": "2.1.0"
+      "version": "2.10.0"
     },
     {
       "module_name": "@minecraft/server-ui",
-      "version": "2.0.0"
+      "version": "2.3.0"
     },
     {
       "uuid": "280de056-9722-4509-b1ff-129a978733b5",
       "version": [
         2,
-        7,
+        8,
         0
       ]
     }

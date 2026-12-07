@@ -130,7 +130,7 @@ const PROFANITY_RE = new RegExp(
 );
 
 if (BETA.chat) {
-  world.beforeEvents.chatSend.subscribe((data) => {
+  /** @type {any} */ (world.beforeEvents).chatSend.subscribe((data) => {
     const { sender, message } = data;
 
     // 1. Commands

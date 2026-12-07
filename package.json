@@ -1,12 +1,12 @@
 {
   "name": "rubedo-revived",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "type": "module",
   "description": "Rubedo anti-cheat for Minecraft Bedrock, revived",
   "license": "MIT",
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && tsc -p tsconfig.stable.json",
     "test": "MOCK_BETA= node --import ./tests/register.mjs tests/test.mjs && MOCK_BETA=1 node --import ./tests/register.mjs tests/test.mjs",
     "check": "npm run typecheck && npm test",
     "build": "./build.sh"
@@ -14,7 +14,9 @@
   "devDependencies": {
     "@minecraft/common": "^1.2.0",
     "@minecraft/server": "2.12.0-beta.1.26.66-stable",
-    "@minecraft/server-ui": "2.7.0-beta.1.26.66-stable",
-    "typescript": "^5.9.0"
+    "@minecraft/server-ui": "2.4.0-beta.1.26.66-stable",
+    "typescript": "^5.9.0",
+    "@mc-stable/server": "npm:@minecraft/server@2.10.0",
+    "@mc-stable/server-ui": "npm:@minecraft/server-ui@2.3.0"
   }
 }
