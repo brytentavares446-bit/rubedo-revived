@@ -383,6 +383,9 @@ if (!BETA_MODE) {
   // ── taking / giving items
   const { canMoveItems } = await import("../scripts/gui/chestgui.js");
   expect(canMoveItems(gm,bob) && !canMoveItems(gm,staff) && canMoveItems(op,staff) && !canMoveItems(gm,gm), "staff can move normal players' items; only admins can move staff items");
+  { const a1=makePlayer("AdminA"); a1.addTag("Op"); const a2=makePlayer("AdminB"); a2.addTag("Op"); join(a1); join(a2); run(1);
+    expect(!canMoveItems(a1,a2) && !canMoveItems(a2,a1) && !canMoveItems(gm,a1) && canMoveItems(a1,bob), "admins' items can't be moved, not even by other admins");
+    leave(a1); leave(a2); }
   const open=async(...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); useGui(); await tick(sel.length+4); return shown.slice(k+1); };
   const pick=new ItemStack("minecraft:diamond_pickaxe"); pick.nameTag="Bob's pick"; bob.inv[3]=pick;
   let forms=await open(bobSlot);
@@ -573,6 +576,14 @@ if (!BETA_MODE) {
     const ecId=ec.id; leave(ec); openEnder(gm,ecId); await tick(2);
     expect(gm.msgs.slice(-3).some(m=>m.includes("Ender chests can only be opened while they're online")), "ender chests only open while the player is online");
     staff.ender[0]=undefined;
+    // hacked items are destroyed, not given to staff
+    const hk=makePlayer("Hider"); join(hk); run(1); hk.gm="Creative";
+    const k32=new ItemStack("minecraft:diamond_sword"); k32.nameTag="32k"; k32.ench=[{type:{id:"sharpness",maxLevel:5},level:255}]; hk.ender[1]=k32;
+    const hh=findHead((await fromMenu(gm,20))[1],"Hider");
+    fm=await fromMenu(gm,20,hh,52,1);
+    expect(!hk.ender[1] && !gm.inv.includes(k32) && gm.msgs.some(m=>m.includes("Destroyed a hacked/banned item")), "clicking a hacked item destroys it instead of giving it to staff");
+    hk.gm="Survival"; hk.ender[3]=new ItemStack("minecraft:command_block"); run(21);
+    expect(!hk.ender[3], "the anti-cheat scans ender chests too");
   }
 
   // non-staff

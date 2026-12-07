@@ -6,6 +6,7 @@ import { ban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
 import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
 import { formatMs } from "../core/time.js";
+import { illegalReason } from "../modules/cbe.js";
 import { banItem, unbanItem, allBans, liftedBans, resetItemBans, isItemBanned } from "../core/itembans.js";
 import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } from "../moderation/chatmode.js";
 import { db_settings } from "../core/db.js";
@@ -291,6 +292,8 @@ function itemSlot(item) {
 export function canMoveItems(viewer, target) {
   if (viewer.id === target.id) return false;
   if (GUI_MOVE_ITEMS === "off") return false;
+  // Admins' items are never touched, not even by other admins
+  if (isAdmin(target)) return false;
   if (GUI_MOVE_ITEMS === "admin") return isAdmin(viewer);
   // staff mode: other staff/admins/operators are protected unless you're an admin
   return isStaff(viewer) && (!isTrusted(target) || isAdmin(viewer));
@@ -341,6 +344,12 @@ function writeSlot(p, ref, item) {
 function moveItem(/** @type {Player} */ from, /** @type {SlotRef} */ ref, /** @type {Player} */ to, /** @type {string} */ expected) {
   const item = readSlot(from, ref);
   if (!item || sig(item) !== expected) return "§cThat slot changed since you opened the GUI. Refreshed.";
+  // Hacked or banned items are destroyed, never handed to staff
+  const bad = illegalReason(item);
+  if (bad) {
+    writeSlot(from, ref, undefined);
+    return `§6Destroyed a hacked/banned item (${bad}) instead of taking it`;
+  }
   const dest = to.getComponent("minecraft:inventory")?.container;
   if (!dest) return "§cCan't reach that inventory";
   const left = dest.addItem(item);
@@ -367,6 +376,7 @@ function takeItem(viewer, playerId, ref, expected) {
   const from = ender ? `${target.name}'s ender chest` : target.name;
   viewer.sendMessage(`${PREFIX} ${res.startsWith("§a") ? `§aTook ${res.slice(2)} from ${from}` : res}`);
   if (res.startsWith("§a")) console.warn(`[Rubedo] ${viewer.name} took ${res.slice(2).replace(/§./g, "")} from ${from}`);
+  if (res.startsWith("§6")) console.warn(`[Rubedo] ${viewer.name} destroyed ${res.replace(/§./g, "")} from ${from}`);
   back();
 }
 
@@ -601,7 +611,7 @@ function inventoryPage(viewer, playerId) {
   slots[52] = {
     name: `§eView §f${target.name} §eEnder Chest`,
     icon: icon("minecraft:ender_chest", "minecraft:chest"),
-    lore: [`§7${enderCount}/27 slots used`, canMove ? "§7Take and put items back" : "§7View only", "§aKeeps enchants, names and NBT", "§7(only while they're online)", "", "§eClick to open"],
+    lore: [`§7${enderCount}/27 slots used`, canMove ? "§7Take and put items back" : "§7View only", "§7Items move exactly as they are", "§7(hacked items are destroyed)", "§7Only while they're online", "", "§eClick to open"],
     action: () => openEnder(viewer, playerId),
   };
   if (viewer.id !== target.id && canPunish(asOrigin(viewer), target)) {
@@ -613,7 +623,7 @@ function inventoryPage(viewer, playerId) {
   if (canMove) {
     slots[47] = { name: `§bGive items to ${target.name}`, lore: ["§7Pick one of your items, then the", "§7slot in their inventory it goes in"], icon: icon("minecraft:chest"), action: () => openGive(viewer, playerId) };
   } else {
-    slots[47] = { name: "§7View only", lore: [viewer.id === target.id ? "§7This is you" : GUI_MOVE_ITEMS === "off" ? "§7Item moving is off (GUI_MOVE_ITEMS)" : "§7Only admins can move this player's items"], icon: GLASS() };
+    slots[47] = { name: "§7View only", lore: [viewer.id === target.id ? "§7This is you" : GUI_MOVE_ITEMS === "off" ? "§7Item moving is off (GUI_MOVE_ITEMS)" : isAdmin(target) ? "§7Admins' items can't be moved" : "§7Only admins can move this player's items"], icon: GLASS() };
   }
   slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openInventory(viewer, playerId) };
   slots[49] = playerHead(target, ["", `§7Viewing ${target.name}'s inventory`]);

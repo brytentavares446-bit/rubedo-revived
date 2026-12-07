@@ -16,8 +16,8 @@ import { BETA } from "../core/beta.js";
  * --------------------------------------------------------------------------
  */
 
-/** @param {import("@minecraft/server").ItemStack} item */
-function illegalReason(item) {
+/** Why this item isn't allowed, or undefined if it's fine. @param {import("@minecraft/server").ItemStack} item */
+export function illegalReason(item) {
   if (isItemBanned(item.typeId)) return `banned item ${item.typeId}`;
   if (item.amount > item.maxAmount || item.amount < 1) return `stack of ${item.amount} ${item.typeId}`;
   if ((item.nameTag?.length ?? 0) > MAX_NAMETAG_LENGTH) return `nametag length ${item.nameTag?.length}`;
@@ -57,6 +57,19 @@ export function scanPlayer(player) {
     if (reason) {
       equip?.setEquipment(slot, undefined);
       flag(player, "cbe", `${reason} (${slot})`);
+    }
+  }
+  // Ender chest too, so hacked items can't be hidden there
+  let ender;
+  try {
+    ender = player.getComponent("minecraft:ender_inventory")?.container;
+  } catch {}
+  for (let i = 0; ender && i < ender.size; i++) {
+    const item = ender.getItem(i);
+    const reason = item && illegalReason(item);
+    if (reason) {
+      ender.setItem(i, undefined);
+      flag(player, "cbe", `${reason} (ender chest)`);
     }
   }
 }

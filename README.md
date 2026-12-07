@@ -10,9 +10,11 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
-* **v2.11.0:** **Ender chest viewer**, like the old Rubedo: open a player's ender
+* **v2.11.1:** **Ender chest viewer**, like the old Rubedo: open a player's ender
   chest from their inventory page, take items and put items back. Unlike the
-  original it keeps enchants, names and NBT. Only while the player is online.
+  original, legit items keep their enchants and names; hacked items are
+  destroyed, and ender chests are now scanned by the anti-cheat. Admins' items
+  are view only, even for other admins. Only while the player is online.
 * **v2.10.0:** **Lockdown** (panic mode), **Quick Ban**, a GUI **Kick** button and
   **banned items you can edit in game** (`-banitem`, `-unbanitem`, or the GUI).
   See [Lockdown, Quick Ban and banned items](#lockdown-quick-ban-and-banned-items).
@@ -26,7 +28,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.11.0-beta.mcaddon` | `RubedoRevived-v2.11.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.11.1-beta.mcaddon` | `RubedoRevived-v2.11.1-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -116,7 +118,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.11.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.11.1 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -193,9 +195,11 @@ to see that player's inventory.
    offhand.
 7. **Ender chest:** the ender chest button (bottom row) opens their 27 ender
    chest slots. Click an item to take it, or an empty slot and then one of your
-   items to put it there. The real item moves, with enchants, names and NBT (the
-   original Rubedo couldn't do that). It only works while the player is online,
-   because the game only loads ender chests for online players.
+   items to put it there. Items move exactly as they are, so a player's enchanted
+   gear isn't ruined (the original Rubedo lost enchants and names); hacked items
+   are destroyed instead. The anti-cheat also scans ender chests now. It only
+   works while the player is online, because the game only loads ender chests
+   for online players.
 
 Inventory view layout. Empty slots are coloured glass **panes**, so each section
 is easy to see. Row 5 also has a coloured glass **block** for each section:
@@ -210,9 +214,12 @@ explains it all in-game.
 | 6 | Back · help · give items · refresh · player · close | |
 
 Who can move items is set by `GUI_MOVE_ITEMS` in `config.js`: `"staff"`
-(default; moving the items of other staff, admins or operators needs an admin),
-`"admin"`, or `"off"` (view only). Every move is logged to the console. If the
-slot changed since the chest was drawn, nothing moves and it refreshes.
+(default; moving the items of other staff or operators needs an admin),
+`"admin"`, or `"off"` (view only). **Admins' items are always view only**, even for
+other admins. Every move is logged to the console. If the slot changed since the
+chest was drawn, nothing moves and it refreshes. Clicking a **hacked or banned
+item** (32k enchants, illegal stacks, banned items) **destroys** it instead of
+giving it to you.
 `GUI_LEGEND = false` makes empty slots plain light gray; the colours are in
 `GUI_LEGEND_COLORS`.
 

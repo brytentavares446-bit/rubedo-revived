@@ -1,6 +1,6 @@
 {
   "name": "rubedo-revived",
-  "version": "2.11.0",
+  "version": "2.11.1",
   "private": true,
   "type": "module",
   "description": "Rubedo anti-cheat for Minecraft Bedrock, revived",
