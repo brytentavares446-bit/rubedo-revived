@@ -485,7 +485,14 @@ if (!BETA_MODE) {
   const names=Object.keys((await import("../scripts/config.js")).MODULES);
   const flySlot=[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("fly")];
   expect(label(st[0].buttons[flySlot]).includes("Fly") && label(st[0].buttons[flySlot+9]).includes("ON"), "settings page lists each check with an ON/OFF switch");
-  expect(st[0].buttons.filter(b=>/§l(ON|OFF) /.test(label(b))).length===names.length, `every module has a switch (${names.length})`);
+  expect(st[0].buttons.filter(b=>/- .*§[ac]\[(ON|OFF)\]/.test(label(b))).length===names.length, `every module has a switch (${names.length})`);
+  const slotOf=(n)=>[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf(n)];
+  const sbtn=(n,off=0)=>st[0].buttons[slotOf(n)+off];
+  expect(sbtn("fly").icon && String(sbtn("fly").icon)!==String(st[0].buttons[slotOf("chatFilter")].icon) && label(sbtn("fly")).includes("[ON]") && label(st[0].buttons[slotOf("chatFilter")]).includes("[OFF]"), "check icons say [ON]/[OFF]");
+  expect(label(sbtn("fly",9)).includes("Kick") && label(sbtn("crasher",9)).includes("Ban") && label(sbtn("place",9)).includes("No punishment") && label(sbtn("chatFilter",9)).includes("Chat"), "panes show the punishment: kick, ban, none, chat");
+  const paneIcon=(n)=>String(sbtn(n,9).icon);
+  expect(paneIcon("fly")===paneIcon("reach") && paneIcon("fly")!==paneIcon("crasher") && paneIcon("fly")!==paneIcon("place") && paneIcon("chatFilter")!==paneIcon("fly") && paneIcon("place")!==paneIcon("crasher"), "each punishment has its own pane colour (white/yellow/red/black)");
+  expect([50,51,52,53].every(i=>label(st[0].buttons[i]).includes("= this colour")), "colour key in the bottom row");
   st=await settings(flySlot+9);
   const { moduleOn: isOn } = await import("../scripts/core/utils.js");
   expect(!isOn("fly") && st[1] && label(st[1].buttons[flySlot+9]).includes("OFF") && op.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells admins)");

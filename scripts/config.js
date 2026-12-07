@@ -6,7 +6,7 @@
 | Every module can be turned on/off in-game with /rubedo:module.
 */
 
-export const VERSION = "2.12.0";
+export const VERSION = "2.13.0";
 
 /**
  * Two levels, both plain tags so you can manage them with /tag too:
@@ -54,6 +54,20 @@ export const GUI_LEGEND_COLORS = {
   offhand: "minecraft:yellow_stained_glass_pane",
   inventory: "minecraft:magenta_stained_glass_pane",
   hotbar: "minecraft:white_stained_glass_pane",
+};
+
+/**
+ * Settings page: the glass pane under each check.
+ *   "action" (default): the pane's colour shows what happens to cheaters
+ *            (GUI_ACTION_COLORS below). A check is ON when its icon glows.
+ *   "onoff":  the old look: green pane = ON, red pane = OFF.
+ */
+export const GUI_SETTINGS_PANES = /** @type {"action" | "onoff"} */ ("action");
+export const GUI_ACTION_COLORS = {
+  none: "minecraft:white_stained_glass_pane", // no punishment: the cheat is just blocked/removed
+  chat: "minecraft:yellow_stained_glass_pane", // chat: the message is blocked (mute level)
+  kick: "minecraft:red_stained_glass_pane", // kicked (can rejoin)
+  ban: "minecraft:black_stained_glass_pane", // banned
 };
 
 /** Shown on the ban screen. Change this to your own Discord/website. */

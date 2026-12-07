@@ -10,6 +10,9 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
+* **v2.13.0:** Anti-Cheat Settings: a **glowing icon** means a check is ON, and the
+  pane under it is **coloured by punishment**: white none, yellow chat, red kick,
+  black ban, with a colour key.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -35,7 +38,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.12.0-beta.mcaddon` | `RubedoRevived-v2.12.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.13.0-beta.mcaddon` | `RubedoRevived-v2.13.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -125,7 +128,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.12.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.13.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -233,9 +236,25 @@ giving it to you.
 
 **Anti-Cheat Settings** shows each check (fly, speed, reach, combat, nuker,
 illegal items, crasher, gamemode, name spoof, placing, chat filter) with an
-icon and a green/red switch under it. Hover for what it catches and what
-happens to cheaters (e.g. "kick at 30 violations"); click the icon or the switch
-to turn it on or off. **Reset to defaults** undoes all in-game changes. It's the
+icon and a glass pane under it:
+
+* **Glowing (enchanted) icon** = the check is **ON**. No glow = **OFF**. The name
+  also says `[ON]` or `[OFF]`.
+* **The pane's colour** = what happens to cheaters:
+
+  | Pane | Punishment | Checks (default) |
+  |---|---|---|
+  | ⬜ white | none: the cheat is just blocked or removed | placing |
+  | 🟨 yellow | chat: the message is blocked (mute level) | chat filter |
+  | 🟥 red | kick (they can rejoin) | fly, speed, reach, combat, nuker, illegal items, name spoof |
+  | ⬛ black | ban | crasher, gamemode |
+
+  The colours follow each check's `action` in `config.js`, and the bottom row
+  has a colour key. Set `GUI_SETTINGS_PANES = "onoff"` for the old green/red
+  switches; the colours are in `GUI_ACTION_COLORS`.
+
+Hover for what it catches and what happens to cheaters (e.g. "kick at 30
+violations"); click the icon or the pane to turn it on or off. **Reset to defaults** undoes all in-game changes. It's the
 same setting as `-module <name> <true|false>`; admins are told about every
 change and it's logged to the console.
 

@@ -1,6 +1,6 @@
 import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS } from "../config.js";
+import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
 import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
 import { ban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
@@ -200,6 +200,23 @@ function actionText(name) {
   return `§7Action: §c${what}§7 at ${m.vl} violations`;
 }
 
+/**
+ * How bad the punishment is, for the pane colour.
+ * @param {string} name @returns {keyof typeof GUI_ACTION_COLORS}
+ */
+function actionLevel(name) {
+  if (name === "chatFilter") return "chat";
+  if (name === "nameSpoof") return "kick"; // kicked on join
+  const a = /** @type {any} */ (MODULES)[name]?.action;
+  return a === "ban" ? "ban" : a === "kick" ? "kick" : "none";
+}
+const LEVELS = {
+  none: { label: "§fNo punishment", text: "§7The cheat is blocked or removed,", text2: "§7the player isn't punished." },
+  chat: { label: "§eChat (mute level)", text: "§7The chat message is blocked.", text2: "§7Light: like a mute." },
+  kick: { label: "§cKick", text: "§7Kicked when they reach the limit.", text2: "§7They can rejoin." },
+  ban: { label: "§8§lBan", text: "§7Banned: the most serious.", text2: "§7Only for clear cheats." },
+};
+
 /** @param {Player} viewer @returns {Page} */
 function settingsPage(viewer) {
   /** @type {(Slot | undefined)[]} */
@@ -222,15 +239,27 @@ function settingsPage(viewer) {
       on ? "§eClick to turn §cOFF" : "§eClick to turn §aON",
     ];
     const toggle = () => toggleModule(viewer, name);
-    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name}`, icon: icon(info.icon), lore, enchanted: on, action: toggle };
-    slots[at + 9] = {
-      name: on ? `§a§lON §r§7- ${info.name}` : `§c§lOFF §r§7- ${info.name}`,
-      icon: icon(on ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane"),
-      lore: [on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
-      action: toggle,
-    };
+    const status = on ? "§a§l● ON §r§7(glowing)" : "§c§l○ OFF §r§7(not glowing)";
+    // ON = the icon glows (enchanted). OFF = no glow.
+    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name} ${on ? "§r§a[ON]" : "§r§c[OFF]"}`, icon: icon(info.icon), lore: [status, ...lore], enchanted: on, action: toggle };
+    if (GUI_SETTINGS_PANES === "onoff") {
+      slots[at + 9] = {
+        name: on ? `§a§lON §r§7- ${info.name}` : `§c§lOFF §r§7- ${info.name}`,
+        icon: icon(on ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane"),
+        lore: [on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
+        action: toggle,
+      };
+    } else {
+      const lvl = actionLevel(name);
+      slots[at + 9] = {
+        name: `${LEVELS[lvl].label} §r§7- ${info.name} ${on ? "§a[ON]" : "§c[OFF]"}`,
+        icon: icon(GUI_ACTION_COLORS[lvl], "minecraft:glass_pane"),
+        lore: [LEVELS[lvl].text, LEVELS[lvl].text2, actionText(name), "", status, on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
+        action: toggle,
+      };
+    }
   });
-  slots[4] = { name: "§a§lAnti-Cheat Settings", icon: icon("minecraft:comparator", "minecraft:redstone"), lore: ["§7Click a check or its switch", "§7to turn it on or off.", "§7Same as -module <name> <true|false>"] };
+  slots[4] = { name: "§a§lAnti-Cheat Settings", icon: icon("minecraft:comparator", "minecraft:redstone"), lore: ["§7Glowing icon = check is §aON", "§7No glow = check is §cOFF", "", "§7Pane colour = punishment:", "§fwhite §7none, §eyellow §7chat,", "§cred §7kick, §8black §7ban", "", "§7Click a check or its pane", "§7to turn it on or off.", "§7Same as -module <name> <true|false>"] };
   slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
   slots[47] = {
     name: "§6Reset to defaults",
@@ -244,6 +273,12 @@ function settingsPage(viewer) {
     },
   };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  if (GUI_SETTINGS_PANES !== "onoff") {
+    // Colour key, bottom right
+    /** @type {(keyof typeof GUI_ACTION_COLORS)[]} */ (["none", "chat", "kick", "ban"]).forEach((lvl, i) => {
+      slots[50 + i] = { name: `${LEVELS[lvl].label} §r§7= this colour`, icon: icon(GUI_ACTION_COLORS[lvl], "minecraft:glass_pane"), lore: [LEVELS[lvl].text, LEVELS[lvl].text2, "", "§7Glowing icon = check is §aON", "§7No glow = check is §cOFF"] };
+    });
+  }
   return { title: `${TITLE} §8- Settings`, slots };
 }
 
