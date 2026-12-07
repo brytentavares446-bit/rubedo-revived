@@ -305,12 +305,22 @@ function describe(item) {
   return `${item.amount}x ${item.nameTag ?? item.typeId.replace(/^.*:/, "")}`;
 }
 
-/** @typedef {{ kind: "inv", index: number } | { kind: "equip", slot: EquipmentSlot }} SlotRef */
+/** @typedef {{ kind: "inv", index: number } | { kind: "ender", index: number } | { kind: "equip", slot: EquipmentSlot }} SlotRef */
+
+/** The player's ender chest (only reachable while they're online). @param {Player} p */
+function enderOf(p) {
+  try {
+    return p.getComponent("minecraft:ender_inventory")?.container;
+  } catch {
+    return undefined;
+  }
+}
 
 /** @param {Player} p @param {SlotRef} ref */
 function readSlot(p, ref) {
   try {
     if (ref.kind === "inv") return p.getComponent("minecraft:inventory")?.container?.getItem(ref.index);
+    if (ref.kind === "ender") return enderOf(p)?.getItem(ref.index);
     return p.getComponent("minecraft:equippable")?.getEquipment(ref.slot);
   } catch {
     return undefined;
@@ -319,6 +329,7 @@ function readSlot(p, ref) {
 /** @param {Player} p @param {SlotRef} ref @param {ItemStack | undefined} item */
 function writeSlot(p, ref, item) {
   if (ref.kind === "inv") p.getComponent("minecraft:inventory")?.container?.setItem(ref.index, item);
+  else if (ref.kind === "ender") enderOf(p)?.setItem(ref.index, item);
   else p.getComponent("minecraft:equippable")?.setEquipment(ref.slot, item);
 }
 
@@ -342,15 +353,21 @@ function moveItem(/** @type {Player} */ from, /** @type {SlotRef} */ ref, /** @t
 /** Staff takes an item from the target. @param {Player} viewer @param {string} playerId @param {SlotRef} ref @param {string} expected */
 function takeItem(viewer, playerId, ref, expected) {
   const target = world.getPlayers().find((p) => p.id === playerId);
-  if (!target) return openPlayers(viewer);
+  if (!target) {
+    viewer.sendMessage(`${PREFIX} §cThat player went offline`);
+    return openPlayers(viewer);
+  }
+  const ender = ref.kind === "ender";
+  const back = () => (ender ? openEnder(viewer, playerId) : openInventory(viewer, playerId));
   if (!canMoveItems(viewer, target)) {
     viewer.sendMessage(`${PREFIX} §cYou can't take items from ${target.name}`);
-    return openInventory(viewer, playerId);
+    return back();
   }
   const res = moveItem(target, ref, viewer, expected);
-  viewer.sendMessage(`${PREFIX} ${res.startsWith("§a") ? `§aTook ${res.slice(2)} from ${target.name}` : res}`);
-  if (res.startsWith("§a")) console.warn(`[Rubedo] ${viewer.name} took ${res.slice(2).replace(/§./g, "")} from ${target.name}`);
-  openInventory(viewer, playerId);
+  const from = ender ? `${target.name}'s ender chest` : target.name;
+  viewer.sendMessage(`${PREFIX} ${res.startsWith("§a") ? `§aTook ${res.slice(2)} from ${from}` : res}`);
+  if (res.startsWith("§a")) console.warn(`[Rubedo] ${viewer.name} took ${res.slice(2).replace(/§./g, "")} from ${from}`);
+  back();
 }
 
 /** Same kind of item that can stack (same type, name, enchants...). @param {ItemStack} a @param {ItemStack} b */
@@ -370,17 +387,21 @@ function stackable(a, b) {
  * @param {number} myIndex the viewer's slot @param {string} mySig what the viewer saw there
  * @param {number} slot the target's slot @param {string} slotSig what the viewer saw in the target slot ("" = empty)
  */
-function placeItem(viewer, playerId, myIndex, mySig, slot, slotSig) {
+function placeItem(viewer, playerId, myIndex, mySig, slot, slotSig, into = "inv") {
   const target = world.getPlayers().find((p) => p.id === playerId);
-  if (!target) return openPlayers(viewer);
-  const back = () => openInventory(viewer, playerId);
+  if (!target) {
+    viewer.sendMessage(`${PREFIX} §cThat player went offline`);
+    return openPlayers(viewer);
+  }
+  const ender = into === "ender";
+  const back = () => (ender ? openEnder(viewer, playerId) : openInventory(viewer, playerId));
   if (!canMoveItems(viewer, target)) {
     viewer.sendMessage(`${PREFIX} §cYou can't give items to ${target.name}`);
     return back();
   }
-  if (!Number.isInteger(slot) || slot < 0 || slot > 35) return back(); // never armor/offhand
+  if (!Number.isInteger(slot) || slot < 0 || slot > (ender ? 26 : 35)) return back(); // never armor/offhand
   const mine = viewer.getComponent("minecraft:inventory")?.container;
-  const theirs = target.getComponent("minecraft:inventory")?.container;
+  const theirs = ender ? enderOf(target) : target.getComponent("minecraft:inventory")?.container;
   if (!mine || !theirs || slot >= theirs.size) return back();
   const item = mine.getItem(myIndex);
   const there = theirs.getItem(slot);
@@ -388,7 +409,7 @@ function placeItem(viewer, playerId, myIndex, mySig, slot, slotSig) {
     viewer.sendMessage(`${PREFIX} §cSomething changed since you opened the GUI. Refreshed.`);
     return back();
   }
-  const where = slot < 9 ? `hotbar slot ${slot + 1}` : `inventory slot ${slot - 8}`;
+  const where = ender ? `ender chest slot ${slot + 1}` : slot < 9 ? `hotbar slot ${slot + 1}` : `inventory slot ${slot - 8}`;
   let moved;
   if (!there) {
     theirs.setItem(slot, item);
@@ -571,6 +592,18 @@ function inventoryPage(viewer, playerId) {
   equipSlot(EquipmentSlot.Offhand, 42, "offhand", "offhand item");
 
   for (const s of [50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
+  const enderCount = (() => {
+    const c = enderOf(target);
+    let n = 0;
+    for (let i = 0; c && i < c.size; i++) if (c.getItem(i)) n++;
+    return n;
+  })();
+  slots[52] = {
+    name: `§eView §f${target.name} §eEnder Chest`,
+    icon: icon("minecraft:ender_chest", "minecraft:chest"),
+    lore: [`§7${enderCount}/27 slots used`, canMove ? "§7Take and put items back" : "§7View only", "§aKeeps enchants, names and NBT", "§7(only while they're online)", "", "§eClick to open"],
+    action: () => openEnder(viewer, playerId),
+  };
   if (viewer.id !== target.id && canPunish(asOrigin(viewer), target)) {
     slots[50] = { name: `§c§lBan ${target.name}`, icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"), lore: ["§7Pick a reason and how long"], action: () => openBanReason(viewer, playerId) };
     slots[51] = { name: `§6§lKick ${target.name}`, icon: icon("minecraft:leather_boots", "minecraft:iron_boots"), lore: ["§7Pick a reason, they can rejoin"], action: () => openKickReason(viewer, playerId) };
@@ -657,6 +690,85 @@ function pickSlotPage(viewer, playerId, myIndex, mySig) {
   slots[49] = playerHead(target, ["", `§7Choosing a slot in ${target.name}'s inventory`]);
   slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
   return { title: `§8Pick a slot: ${target.name}`, slots };
+}
+
+// ── Ender chest ──────────────────────────────────────────────────────
+
+/** An empty ender chest slot. @returns {Slot} */
+const emptyEnder = (/** @type {string[]} */ lore = []) => ({ name: "§5(empty ender chest slot)", icon: icon("minecraft:purple_stained_glass_pane", "minecraft:glass_pane"), lore });
+
+/**
+ * A player's ender chest, rows 1-3 like a real ender chest. Only while
+ * they're online: the game only loads it for online players.
+ * @param {Player} viewer @param {string} playerId @returns {Page | undefined}
+ */
+function enderPage(viewer, playerId) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  const chest = target && enderOf(target);
+  if (!target || !chest) return undefined;
+  const canMove = canMoveItems(viewer, target);
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < 27; i++) {
+    const item = chest.getItem(i);
+    if (item) {
+      const s = itemSlot(item);
+      const expected = sig(item);
+      slots[i] = { ...s, lore: [...(s.lore ?? []), ...(canMove ? ["", "§eClick to take into your inventory"] : [])], action: canMove ? () => takeItem(viewer, playerId, { kind: "ender", index: i }, expected) : undefined };
+    } else {
+      slots[i] = canMove ? { ...emptyEnder(["§eClick to put one of your items here"]), action: () => openEnderGive(viewer, playerId, i) } : emptyEnder();
+    }
+  }
+  for (let i = 27; i < 45; i++) slots[i] = SPACER();
+  slots[40] = {
+    name: `§5§l${target.name}'s Ender Chest`,
+    icon: icon("minecraft:ender_chest", "minecraft:chest"),
+    lore: ["§7The 27 slots above are exactly", "§7what they see in any ender chest.", "", ...(canMove ? ["§eClick an item to take it,", "§eor an empty slot to put one in."] : ["§7View only"])],
+  };
+  for (const s of [46, 47, 50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
+  slots[45] = { name: `§e« Back to ${target.name}'s inventory`, icon: icon("minecraft:arrow"), action: () => openInventory(viewer, playerId) };
+  slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openEnder(viewer, playerId) };
+  slots[49] = playerHead(target, ["", `§7Viewing ${target.name}'s ender chest`]);
+  slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `§5Ender Chest §8- ${target.name}`, slots };
+}
+
+/** Your inventory: pick the item to put in their ender chest slot. @param {Player} viewer @param {string} playerId @param {number} slot */
+function enderGivePage(viewer, playerId, slot) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  if (!target || !enderOf(target)) return undefined;
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  fillInventory(slots, viewer, (index, item) => {
+    const s = itemSlot(item);
+    if (item.typeId === GUI_ITEM) return { ...s, lore: ["§7(the GUI item can't be given)"] };
+    const mySig = sig(item);
+    return { ...s, lore: [...(s.lore ?? []), "", `§eClick to put it in ${target.name}'s`, `§eender chest slot ${slot + 1}`], action: () => placeItem(viewer, playerId, index, mySig, slot, "", "ender") };
+  });
+  for (let s = 36; s < 45; s++) slots[s] = SPACER();
+  slots[43] = MARKERS.inventory();
+  slots[44] = MARKERS.hotbar();
+  slots[40] = { name: `§bYour inventory §7→ §5${target.name}'s ender chest §7slot ${slot + 1}`, lore: ["§7Click one of your items"], icon: icon("minecraft:ender_chest", "minecraft:chest") };
+  for (const s of [46, 47, 48, 50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
+  slots[45] = { name: "§e« Back to the ender chest", icon: icon("minecraft:arrow"), action: () => openEnder(viewer, playerId) };
+  slots[49] = playerHead(target, ["", `§7Putting an item in ${target.name}'s ender chest`]);
+  slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: "§8Your items", slots };
+}
+
+/** @param {Player} viewer @param {string} playerId */
+export function openEnder(viewer, playerId) {
+  const page = enderPage(viewer, playerId);
+  if (page) return show(viewer, page);
+  viewer.sendMessage(`${PREFIX} §cThat player is offline. Ender chests can only be opened while they're online.`);
+  openPlayers(viewer);
+}
+/** @param {Player} viewer @param {string} playerId @param {number} slot */
+function openEnderGive(viewer, playerId, slot) {
+  const page = enderGivePage(viewer, playerId, slot);
+  if (page) return show(viewer, page);
+  viewer.sendMessage(`${PREFIX} §cThat player went offline`);
+  openPlayers(viewer);
 }
 
 // ── Showing pages ────────────────────────────────────────────────────

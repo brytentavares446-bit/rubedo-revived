@@ -42,10 +42,10 @@ export class ItemStack{constructor(typeId,amount=1){this.nameTag=undefined;this.
   clone(){const c=new ItemStack(this.typeId,this.amount);c.nameTag=this.nameTag;c.lore=[...this.lore];return c}}
 export const CustomCommandStatus={Success:0,Failure:1}; export const CustomCommandSource={Entity:"Entity",Server:"Server"};
 export class Player{}
-export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined); const pprops=new Map(); const perms={2:true};
+export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined); const ender=new Array(27).fill(undefined); const pprops=new Map(); const perms={2:true};
   const p=Object.assign(Object.create(Player.prototype),{id:"id-"+name,name,typeId:"minecraft:player",isValid:true,location:{x:0.5,y:64,z:0.5},dimension,
    isOnGround:true,isFlying:false,isGliding:false,isInWater:false,isSwimming:false,isClimbing:false,isSneaking:false,
-   tags:new Set(),gm:"Survival",playerPermissionLevel:0,msgs:[],effects:{},inv,health:{currentValue:20,effectiveMax:20,setCurrentValue(v){this.currentValue=v}},
+   tags:new Set(),gm:"Survival",playerPermissionLevel:0,msgs:[],effects:{},inv,ender,health:{currentValue:20,effectiveMax:20,setCurrentValue(v){this.currentValue=v}},
    hasTag(t){return this.tags.has(t)},addTag(t){this.tags.add(t)},removeTag(t){this.tags.delete(t)},
    getGameMode(){return this.gm},setGameMode(g){guard("setGameMode");this.gm=g},getEffect(id){return this.effects[id]},
    sendMessage(m){this.msgs.push(m)},teleport(l){guard("teleport");this.location={...l};this.tp=(this.tp||0)+1},applyDamage(){},
@@ -53,6 +53,7 @@ export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined)
    getDynamicProperty:(k)=>pprops.get(k),setDynamicProperty(k,v){v===undefined?pprops.delete(k):pprops.set(k,v)},
    inputPermissions:{setPermissionCategory(c,v){perms[c]=v},isPermissionCategoryEnabled:(c)=>perms[c]},
    selectedSlotIndex:0, getComponent(c){ if(c==="minecraft:inventory")return{container:{size:36,getItem:i=>inv[i],setItem:(i,v)=>{inv[i]=v},addItem:(it)=>{const k=inv.findIndex(x=>!x);if(k<0)return it;inv[k]=it;return undefined}}};
+     if(c==="minecraft:ender_inventory")return{container:{size:27,getItem:i=>ender[i],setItem:(i,v)=>{ender[i]=v},addItem:(it)=>{const k=ender.findIndex(x=>!x);if(k<0)return it;ender[k]=it;return undefined}}};
      if(c==="minecraft:equippable")return{getEquipment:(sl)=>this.equip?.[sl],setEquipment:(sl,v)=>{this.equip={...(this.equip??{}),[sl]:v}}};
      if(c==="minecraft:health")return this.health; return undefined}},opts);
   players.push(p); return p}

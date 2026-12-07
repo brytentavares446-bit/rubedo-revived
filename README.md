@@ -10,6 +10,9 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
+* **v2.11.0:** **Ender chest viewer**, like the old Rubedo: open a player's ender
+  chest from their inventory page, take items and put items back. Unlike the
+  original it keeps enchants, names and NBT. Only while the player is online.
 * **v2.10.0:** **Lockdown** (panic mode), **Quick Ban**, a GUI **Kick** button and
   **banned items you can edit in game** (`-banitem`, `-unbanitem`, or the GUI).
   See [Lockdown, Quick Ban and banned items](#lockdown-quick-ban-and-banned-items).
@@ -23,7 +26,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.10.0-beta.mcaddon` | `RubedoRevived-v2.10.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.11.0-beta.mcaddon` | `RubedoRevived-v2.11.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -113,7 +116,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.10.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.11.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -188,6 +191,11 @@ to see that player's inventory.
 
    Only the main inventory and hotbar can be filled this way, not armor or
    offhand.
+7. **Ender chest:** the ender chest button (bottom row) opens their 27 ender
+   chest slots. Click an item to take it, or an empty slot and then one of your
+   items to put it there. The real item moves, with enchants, names and NBT (the
+   original Rubedo couldn't do that). It only works while the player is online,
+   because the game only loads ender chests for online players.
 
 Inventory view layout. Empty slots are coloured glass **panes**, so each section
 is easy to see. Row 5 also has a coloured glass **block** for each section:

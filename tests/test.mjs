@@ -541,6 +541,39 @@ if (!BETA_MODE) {
     expect(!isItemBanned("minecraft:tnt") && isItemBanned("minecraft:creeper_spawn_egg"), "reset button restores the default list");
     gm.inv[2]=undefined;
   }
+  // ender chest viewer
+  {
+    const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+    const findHead=(form,name)=>form.buttons.findIndex(b=>label(b).includes(`§e${name}§r`));
+    const ec=makePlayer("Enderman"); join(ec); run(1);
+    const relic=new ItemStack("minecraft:diamond_sword"); relic.nameTag="Ender Relic"; ec.ender[2]=relic;
+    for(let i=1;i<36;i++) gm.inv[i]=undefined;
+    const head=findHead((await fromMenu(gm,20))[1],"Enderman");
+    let fm=await fromMenu(gm,20,head);
+    expect(label(fm[2].buttons[52]).includes("Enderman §eEnder Chest") && label(fm[2].buttons[52]).includes("1/27"), "inventory page has a View Ender Chest button");
+    fm=await fromMenu(gm,20,head,52);
+    const ep=fm[3];
+    expect(ep && label(ep.buttons[2]).includes("Ender Relic") && label(ep.buttons[0]).includes("empty ender chest slot"), "ender chest page shows their 27 ender slots");
+    fm=await fromMenu(gm,20,head,52,2);
+    expect(!ec.ender[2] && gm.inv.includes(relic), "click an ender item: it moves to you (the same item, NBT kept)");
+    fm=await fromMenu(gm,20,head,52,5);
+    const give=fm[4]; const relicSlot=give.buttons.findIndex(b=>label(b).includes("Ender Relic"));
+    expect(relicSlot>=0 && label(give.buttons[relicSlot]).includes("ender chest slot 6"), "click an empty ender slot, then pick your item");
+    fm=await fromMenu(gm,20,head,52,5,relicSlot);
+    expect(ec.ender[5]===relic && !gm.inv.includes(relic), "the item goes into exactly that ender chest slot");
+    // staff's ender chest is view only for staff
+    staff.ender[0]=new ItemStack("minecraft:diamond");
+    const sh=findHead((await fromMenu(gm,20))[1],"Mod");
+    fm=await fromMenu(gm,20,sh,52);
+    expect(label(fm[3].buttons[0]).includes("Diamond") && !label(fm[3].buttons[0]).includes("Click to take"), "staff can only view another staff member's ender chest");
+    fm=await fromMenu(gm,20,sh,52,0);
+    expect(staff.ender[0], "...and clicking takes nothing");
+    // offline
+    const { openEnder } = await import("../scripts/gui/chestgui.js");
+    const ecId=ec.id; leave(ec); openEnder(gm,ecId); await tick(2);
+    expect(gm.msgs.slice(-3).some(m=>m.includes("Ender chests can only be opened while they're online")), "ender chests only open while the player is online");
+    staff.ender[0]=undefined;
+  }
 
   // non-staff
   n=shown.length;
