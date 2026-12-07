@@ -171,6 +171,8 @@ to see that player's inventory.
 2. Hold it and right-click (on mobile, tap). The **main menu** opens:
    * **Inventory Viewer**: the player heads (below)
    * **Anti-Cheat Settings**: every check with an ON/OFF switch (see below)
+   * **Chat**: switch your chat channel (see [Chat channels](#chat-channels-beta-build))
+   * **Quick Ban**, **Banned Items** and **Lockdown** (see [below](#lockdown-quick-ban-and-banned-items))
 3. **Inventory Viewer** shows **a head for every online player**, with their
    gamemode, position and flags.
 4. Click a head to see **that player's inventory in the chest**: main inventory,
@@ -365,8 +367,8 @@ journalctl -u bedrock -f | grep Rubedo
   being stopped. Set `CANCEL_WATCHDOG = false` in `config.js` while you're editing code.
 * Script-based anti-cheats can't reliably catch timer, subtle reach, aim assist,
   X-ray or ESP. Pair this with server-authoritative movement.
-* **The chest GUI** is tested against a mock of the API, not in a real game.
-  `-inv <player>` is a plain-form fallback.
+* **The chest GUI** needs the resource pack. Without it, `-inv <player>` is a
+  plain-form fallback.
 * Thresholds are tuned to avoid false positives. Watch `/rubedo:flags` for a few
   days and adjust `config.js` for your players.
 
@@ -410,7 +412,7 @@ scripts/
   moderation/        bans, mutes, freezes, regions, spectate, inventory viewer
   lang/profanity.js  original Rubedo word list
 tools/enable-beta-apis.py   turn Beta APIs on/off in level.dat
-tests/                      mock Script API + ~80 scenarios (npm test)
+tests/                      mock Script API + ~180 scenarios, run for both builds (npm test)
 build.sh / install.sh
 ```
 
