@@ -368,6 +368,28 @@ Every flag is logged as `[Rubedo] ...` in the server output:
 journalctl -u bedrock -f | grep Rubedo
 ```
 
+## ⚠️ Warning: illegal items get destroyed
+
+Rubedo **permanently deletes** illegal items. There is no undo. An item is illegal if
+it has enchants above the normal max (like a **Knockback 1000 stick** or a 32k
+sword), a stack bigger than allowed, a huge name or lore, or is on the banned
+items list.
+
+Admins and staff are never checked, so **your own** custom items are safe in
+**your** inventory and ender chest. They get destroyed when:
+
+* you **give one to a normal player** (dropping it, a chest, or the GUI): the
+  anti-cheat removes it from their inventory or ender chest;
+* you **lose staff/admin** (`-deop`, or the `Op`/`Staff` tag removed): from then
+  on your own inventory and ender chest are checked too;
+* you **click one in someone's inventory or ender chest in the GUI**: it's
+  destroyed instead of given to you.
+
+Creative players aren't checked either, so items are only removed once someone in
+survival or adventure has them. To keep a custom item before you deop yourself,
+put it in a normal chest (chests in the world aren't scanned), or save it with
+`-itemdb savehand` and get a copy back later with `-itemdb get <id>`.
+
 ## Limitations
 
 * **Old ban data isn't migrated.** Rubedo v1 stored bans in scoreboards keyed by
