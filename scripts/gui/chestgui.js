@@ -1,7 +1,9 @@
 import { world, system, ItemStack, EquipmentSlot, Player } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS } from "../config.js";
-import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf } from "../core/utils.js";
+import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS } from "../config.js";
+import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertStaff } from "../core/utils.js";
+import { db_settings } from "../core/db.js";
+import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -73,11 +75,121 @@ function playersPage(viewer, pageNo = 0) {
   });
 
   slots[4] = { name: `§b§lOnline Players §r§7(${all.length})`, icon: icon("minecraft:diamond"), lore: [`§7Page ${page + 1}/${pages}`] };
-  if (page > 0) slots[45] = { name: "§e« Previous page", icon: icon("minecraft:arrow"), action: () => openPlayers(viewer, page - 1) };
-  if (page < pages - 1) slots[53] = { name: "§eNext page »", icon: icon("minecraft:arrow"), action: () => openPlayers(viewer, page + 1) };
+  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page - 1) };
+  if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page + 1) };
   slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openPlayers(viewer, page) };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `${TITLE} §8- Players`, slots };
+}
+
+// ── Main menu ────────────────────────────────────────────────────────
+
+/** @param {Player} viewer @returns {Page} */
+function menuPage(viewer) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const on = Object.keys(MODULES).filter((m) => moduleOn(/** @type {any} */ (m))).length;
+  slots[4] = { name: `§4§lRubedo §r§7v${VERSION}`, icon: icon("minecraft:diamond"), lore: [`§7Hi ${viewer.name}!`, isAdmin(viewer) ? "§cAdmin" : "§bStaff"] };
+  slots[20] = {
+    name: "§b§lInventory Viewer",
+    icon: icon("minecraft:player_head", "minecraft:chest"),
+    lore: [`§7${world.getPlayers().length} players online`, "§7See their inventory, armor and", "§7offhand; take and give items", "", "§eClick to open"],
+    action: () => openPlayers(viewer),
+  };
+  slots[24] = {
+    name: "§a§lAnti-Cheat Settings",
+    icon: icon("minecraft:comparator", "minecraft:redstone"),
+    lore: [`§7${on}/${Object.keys(MODULES).length} checks on`, "§7Turn each check on or off", "", "§eClick to open"],
+    action: () => openSettings(viewer),
+  };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
   return { title: TITLE, slots };
+}
+
+// ── Anti-cheat settings ──────────────────────────────────────────────
+
+/** What each module is, for the settings page */
+const MODULE_INFO = {
+  cbe: { icon: "minecraft:command_block", name: "Illegal Items (CBE)", desc: ["Removes hacked items: banned blocks,", "over-stacked, over-enchanted, crash names"] },
+  crasher: { icon: "minecraft:tnt", name: "Crasher", desc: ["Catches teleports to huge coordinates", "used to crash servers"] },
+  fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"] },
+  speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
+  gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
+  nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Kicks players with fake or", "invalid names"] },
+  nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking blocks too fast"] },
+  place: { icon: "minecraft:scaffolding", name: "Placing", desc: ["Banned blocks and blocks placed", "out of reach"] },
+  reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
+  combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },
+  chatFilter: { icon: "minecraft:writable_book", name: "Chat Filter", desc: ["Blocks messages with bad words", "(off by default: the list is broad)"] },
+};
+/** module icon rows (1 and 3) with their toggles right below (rows 2 and 4) */
+const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
+
+/** @param {string} name */
+function actionText(name) {
+  const m = /** @type {any} */ (MODULES)[name] ?? {};
+  if (!m.action || m.action === "none") return m.vl === undefined ? "§7Action: block / remove" : "§7Action: flag only (alerts staff)";
+  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${m.banMinutes} min` : "ban") : m.action;
+  return `§7Action: §c${what}§7 at ${m.vl} violations`;
+}
+
+/** @param {Player} viewer @returns {Page} */
+function settingsPage(viewer) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  Object.keys(MODULES).forEach((name, i) => {
+    const at = SETTING_SLOTS[i];
+    if (at === undefined) return;
+    const info = /** @type {any} */ (MODULE_INFO)[name] ?? { icon: "minecraft:paper", name, desc: [] };
+    const on = moduleOn(/** @type {any} */ (name));
+    const needsBeta = name === "chatFilter" && !BETA.chat;
+    const changed = typeof db_settings.get(`module.${name}`) === "boolean";
+    const lore = [
+      ...info.desc.map((/** @type {string} */ d) => `§7${d}`),
+      "",
+      actionText(name),
+      ...(needsBeta ? ["§eNeeds the beta build (Beta APIs)"] : []),
+      ...(changed ? ["§8(changed in-game)"] : []),
+      "",
+      on ? "§eClick to turn §cOFF" : "§eClick to turn §aON",
+    ];
+    const toggle = () => toggleModule(viewer, name);
+    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name}`, icon: icon(info.icon), lore, enchanted: on, action: toggle };
+    slots[at + 9] = {
+      name: on ? `§a§lON §r§7- ${info.name}` : `§c§lOFF §r§7- ${info.name}`,
+      icon: icon(on ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane"),
+      lore: [on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
+      action: toggle,
+    };
+  });
+  slots[4] = { name: "§a§lAnti-Cheat Settings", icon: icon("minecraft:comparator", "minecraft:redstone"), lore: ["§7Click a check or its switch", "§7to turn it on or off.", "§7Same as -module <name> <true|false>"] };
+  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  slots[47] = {
+    name: "§6Reset to defaults",
+    icon: icon("minecraft:compass"),
+    lore: ["§7Undo every in-game change and use", "§7the defaults from config.js", "", "§eClick to reset"],
+    action: () => {
+      for (const name of Object.keys(MODULES)) db_settings.delete(`module.${name}`);
+      alertStaff(`§e${viewer.name}§7 reset all anti-cheat checks to their defaults`);
+      console.warn(`[Rubedo] ${viewer.name} reset all modules to defaults`);
+      openSettings(viewer);
+    },
+  };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `${TITLE} §8- Settings`, slots };
+}
+
+/** @param {Player} viewer @param {string} name */
+function toggleModule(viewer, name) {
+  if (!isStaff(viewer)) return;
+  const on = !moduleOn(/** @type {any} */ (name));
+  db_settings.set(`module.${name}`, on);
+  alertStaff(`§e${viewer.name}§7 turned ${MODULE_INFO[/** @type {keyof typeof MODULE_INFO} */ (name)]?.name ?? name} ${on ? "§aON" : "§cOFF"}`);
+  console.warn(`[Rubedo] ${viewer.name} turned module ${name} ${on ? "on" : "off"}`);
+  openSettings(viewer);
 }
 
 /** @param {ItemStack} item @returns {Slot} */
@@ -560,7 +672,15 @@ export function openGui(player) {
     return;
   }
   if (OPEN.has(player.id)) return;
-  openPlayers(player);
+  openMenu(player);
+}
+/** @param {Player} player */
+export function openMenu(player) {
+  show(player, menuPage(player));
+}
+/** @param {Player} player */
+export function openSettings(player) {
+  show(player, settingsPage(player));
 }
 
 // ── The GUI item ─────────────────────────────────────────────────────

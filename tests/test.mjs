@@ -180,7 +180,7 @@ if (BETA_MODE) {
   expect(last(staff).includes("page 1 of 3"), "-help pages for staff: "+last(staff).split("\n")[0]);
   chat(staff,"-help ban"); run(1);
   expect(last(staff).includes("Usage: §f-ban <player: player>"), "-help <command> shows usage");
-  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.5.0"), "-v alias works");
+  chat(staff,"-v"); run(1); expect(last(staff).includes("v2.6.0"), "-v alias works");
   chat(bob,"-op @s"); run(2); expect(!bob.hasTag(STAFF_TAG) && last(bob).includes("Unknown command"), "chat -op hidden from normal players");
   chat(staff,"-op Bob"); run(2); expect(!bob.hasTag(STAFF_TAG), "chat -op refused for staff");
   const plainOp=makePlayer("PlainOp",{playerPermissionLevel:2}); join(plainOp);
@@ -263,10 +263,13 @@ if (BETA_MODE) {
   const r=cmd("gui",gm); run(1);
   expect(r.status===0 && gm.inv[0]?.typeId==="rubedo:gui", "-gui gives the GUI item");
   const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  // right-click the GUI item, then pick "Inventory Viewer" in the main menu (slot 20)
+  const useGui=()=>{ responses.unshift({selection:20}); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); };
   let n=shown.length;
-  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(2);
-  const f=shown[n];
+  useGui(); await tick(2);
+  const menu=shown[n]; const f=shown[n+1];
   const title=(f?.title?.rawtext??[]).map(t=>t.text).join("");
+  expect(menu && label(menu.buttons[20]).includes("Inventory Viewer") && label(menu.buttons[24]).includes("Anti-Cheat Settings"), "the GUI item opens a main menu: Inventory Viewer + Anti-Cheat Settings");
   expect(f && title.includes("§c§h§e§s§t§5§4") && f.buttons.length===54, "right-clicking the item opens a 54-slot chest form");
   const heads=f.buttons.filter(b=>label(b).includes("Click to view inventory"));
   expect(heads.length===world.getPlayers().length, `one player head per player (${heads.length})`);
@@ -275,14 +278,14 @@ if (BETA_MODE) {
   const sword=new ItemStack("minecraft:diamond_sword"); sword.nameTag="Bob's sword"; bob.inv[3]=sword;
   const bobSlot=f.buttons.findIndex(b=>label(b).includes("§eBob§r"));
   n=shown.length; responses.push({selection:bobSlot});
-  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(3);
-  const inv=shown[n+1];
+  useGui(); await tick(3);
+  const inv=shown[n+2];
   expect(inv && label(inv.buttons[30]).includes("Bob's sword") && label(inv.buttons[49]).includes("Bob"), "clicking a head shows that player's inventory in the chest");
   expect(bob.inv[3]===sword && sword.lore.length===0, "viewing is read-only: the real item is untouched");
   // back arrow
   n=shown.length; responses.push({selection:bobSlot},{selection:45});
-  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(4);
-  expect(shown[n+2] && shown[n+2].buttons.filter(b=>label(b).includes("Click to view inventory")).length===heads.length, "back arrow returns to the player list");
+  useGui(); await tick(4);
+  expect(shown[n+3] && shown[n+3].buttons.filter(b=>label(b).includes("Click to view inventory")).length===heads.length, "back arrow returns to the player list");
   // busy (chat open) -> retried
   n=shown.length; responses.push({canceled:true,cancelationReason:"UserBusy"});
   cmd("gui",gm,"open"); await tick(15);
@@ -290,7 +293,7 @@ if (BETA_MODE) {
   // ── taking / giving items
   const { canMoveItems } = await import("../scripts/gui/chestgui.js");
   expect(canMoveItems(gm,bob) && !canMoveItems(gm,staff) && canMoveItems(op,staff) && !canMoveItems(gm,gm), "staff can move normal players' items; only admins can move staff items");
-  const open=async(...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(sel.length+3); return shown.slice(k); };
+  const open=async(...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); useGui(); await tick(sel.length+4); return shown.slice(k+1); };
   const pick=new ItemStack("minecraft:diamond_pickaxe"); pick.nameTag="Bob's pick"; bob.inv[3]=pick;
   let forms=await open(bobSlot);
   const ip=forms[1];
@@ -338,7 +341,7 @@ if (BETA_MODE) {
   // something changed before the click
   const myIron=new ItemStack("minecraft:iron_ingot",4); gm.inv[gm.inv.findIndex(x=>!x)]=myIron; const ironSlot=gm.inv.indexOf(myIron); bob.inv[6]=undefined;
   responses.push({selection:bobSlot},{selection:47},{selection:btn(ironSlot)},()=>{bob.inv[6]=new ItemStack("minecraft:stone"); return {selection:btn(6)};});
-  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(7);
+  useGui(); await tick(7);
   expect(bob.inv[6].typeId==="minecraft:stone" && gm.inv.includes(myIron) && gm.msgs.some(m=>m.includes("Something changed")), "nothing is placed if the slot filled up meanwhile");
   bob.inv[4]=bob.inv[5]=bob.inv[6]=undefined; for (const it of [myGold,myIron]) gm.inv[gm.inv.indexOf(it)]=undefined;
   // icons use the right IDs for this game version (Mojang 1.26.60 raw IDs)
@@ -349,7 +352,7 @@ if (BETA_MODE) {
   // the slot changed between opening and clicking
   bob.inv[5]=new ItemStack("minecraft:emerald",10);
   responses.push({selection:bobSlot},()=>{bob.inv[5].amount=3; return {selection:32};});
-  world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(5);
+  useGui(); await tick(5);
   expect(bob.inv[5]?.amount===3 && !gm.inv.some(i=>i?.typeId==="minecraft:emerald") && gm.msgs.some(m=>m.includes("slot changed")), "nothing moves if the slot changed after the GUI was drawn");
   // armor
   const helm=new ItemStack("minecraft:diamond_helmet"); bob.equip={Head:helm};
@@ -361,6 +364,22 @@ if (BETA_MODE) {
   forms=await open(modSlot,29);
   expect(staff.inv[2]?.amount===5 && label(forms[1].buttons[47]).includes("View only"), "staff can't take another staff member's items");
   bob.inv[5]=undefined;
+  // ── anti-cheat settings
+  const settings=async(...sel)=>{ const k=shown.length; responses.push({selection:24},...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(sel.length+4); return shown.slice(k+1); };
+  let st=await settings();
+  const names=Object.keys((await import("../scripts/config.js")).MODULES);
+  const flySlot=[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("fly")];
+  expect(label(st[0].buttons[flySlot]).includes("Fly") && label(st[0].buttons[flySlot+9]).includes("ON"), "settings page lists each check with an ON/OFF switch");
+  expect(st[0].buttons.filter(b=>/§l(ON|OFF) /.test(label(b))).length===names.length, `every module has a switch (${names.length})`);
+  st=await settings(flySlot+9);
+  const { moduleOn: isOn } = await import("../scripts/core/utils.js");
+  expect(!isOn("fly") && st[1] && label(st[1].buttons[flySlot+9]).includes("OFF") && gm.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells staff)");
+  st=await settings(flySlot);
+  expect(isOn("fly"), "clicking the check's icon turns it back on");
+  await settings(names.indexOf("chatFilter")>=0 ? [10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("chatFilter")] : 0);
+  expect(isOn("chatFilter"), "chat filter can be turned on from the GUI");
+  await settings(47);
+  expect(!isOn("chatFilter") && isOn("fly"), "reset to defaults undoes in-game changes");
   // non-staff
   n=shown.length;
   world.afterEvents.itemUse.fire({source:bob,itemStack:new ItemStack("rubedo:gui")}); await tick(2);

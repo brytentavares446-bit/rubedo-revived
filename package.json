@@ -1,6 +1,6 @@
 {
   "name": "rubedo-revived",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "description": "Rubedo anti-cheat for Minecraft Bedrock, revived",
@@ -14,7 +14,7 @@
   "devDependencies": {
     "@minecraft/common": "^1.2.0",
     "@minecraft/server": "2.12.0-beta.1.26.66-stable",
-    "@minecraft/server-ui": "2.5.0-beta.1.26.66-stable",
+    "@minecraft/server-ui": "2.6.0-beta.1.26.66-stable",
     "typescript": "^5.9.0"
   }
 }

@@ -12,7 +12,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.5.0-beta.mcaddon` | `RubedoRevived-v2.5.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.6.0-beta.mcaddon` | `RubedoRevived-v2.6.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, any Minecraft **1.21.110+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -101,7 +101,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.5.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.6.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -156,14 +156,17 @@ to see that player's inventory.
 1. Staff run `-gui` (or `/rubedo:gui`) to get the **Rubedo GUI** item, a
    glowing diamond that says "Right Click Me". It's also in the creative
    menu, but non-staff lose it automatically.
-2. Hold it and right-click (on mobile, tap). A double chest opens with **a head
-   for every online player**, showing their gamemode, position and flags.
-3. Click a head to see **that player's inventory in the chest**: main inventory,
+2. Hold it and right-click (on mobile, tap). The **main menu** opens:
+   * **Inventory Viewer**: the player heads (below)
+   * **Anti-Cheat Settings**: every check with an ON/OFF switch (see below)
+3. **Inventory Viewer** shows **a head for every online player**, with their
+   gamemode, position and flags.
+4. Click a head to see **that player's inventory in the chest**: main inventory,
    hotbar, armor and offhand, with enchants, durability and stack sizes. Use the
    arrow to go back, the clock to refresh and the barrier (or Esc) to close.
-4. **Click an item to take it** into your own inventory (the same stack, with
+5. **Click an item to take it** into your own inventory (the same stack, with
    its enchants, name and durability). Armor and offhand can be taken too.
-5. **Put items back in any slot you choose**, two ways:
+6. **Put items back in any slot you choose**, two ways:
    * click an **empty slot** in their inventory, then one of **your** items: it
      goes into that slot;
    * or click the **chest button**, then one of your items, then the **slot**
@@ -190,6 +193,14 @@ Who can move items is set by `GUI_MOVE_ITEMS` in `config.js`: `"staff"`
 slot changed since the chest was drawn, nothing moves and it refreshes.
 `GUI_LEGEND = false` makes empty slots plain light gray; the colours are in
 `GUI_LEGEND_COLORS`.
+
+**Anti-Cheat Settings** shows each check (fly, speed, reach, combat, nuker,
+illegal items, crasher, gamemode, name spoof, placing, chat filter) with an
+icon and a green/red switch under it. Hover for what it catches and what
+happens to cheaters (e.g. "kick at 30 violations"); click the icon or the switch
+to turn it on or off. **Reset to defaults** undoes all in-game changes. It's the
+same setting as `-module <name> <true|false>`; staff are told about every change
+and it's logged to the console.
 
 `-gui open` opens it without the item (it appears once you close chat).
 
