@@ -13,7 +13,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 * **v2.10.0:** **Lockdown** (panic mode), **Quick Ban**, a GUI **Kick** button and
   **banned items you can edit in game** (`-banitem`, `-unbanitem`, or the GUI).
   See [Lockdown, Quick Ban and banned items](#lockdown-quick-ban-and-banned-items).
-* **v2.10.0:** ban, kick and mute examples (`-examples` / `/rubedo:examples`, also in
+* **v2.9.0:** ban, kick and mute examples (`-examples` / `/rubedo:examples`, also in
   `-help <command>` and when a command is typed wrong), and a new `-kick` command.
   See [Ban, kick and mute examples](#ban-kick-and-mute-examples).
 * **v2.8.0:** the normal (stable) build now blocks reach/killaura hits, region PvP
