@@ -15,6 +15,8 @@ import { showInventory, inventoryLines } from "./moderation/inv.js";
 import { op, deop, listStaff, canOp, canPunish } from "./moderation/staff.js";
 import { giveGuiItem, openGui } from "./gui/chestgui.js";
 import { reportDuplicate } from "./core/instance.js";
+import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
+import { banItem, unbanItem, allBans, liftedBans, normalizeId } from "./core/itembans.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -39,6 +41,7 @@ export const ENUMS = {
   "rubedo:itemaction": ["savehand", "get", "list", "delete"],
   "rubedo:guiaction": ["get", "open"],
   "rubedo:chatmode": CHAT_MODES,
+  "rubedo:lockdown": ["on", "off", "status"],
 };
 
 const ok = (message) => ({ status: CustomCommandStatus.Success, message });
@@ -237,6 +240,29 @@ export const COMMANDS = [
     },
   },
 
+  {
+    name: "lockdown",
+    aliases: ["panic"],
+    opOnly: true,
+    description: "Panic mode: kick everyone except admins/operators (admins only)",
+    optional: [["rubedo:lockdown", T.Enum]],
+    examples: [
+      [["on"], "kick everyone except admins and operators, nobody else can join"],
+      [["off"], "let players join again"],
+    ],
+    run: (origin, action) => {
+      const st = lockdownState();
+      if (!action || action === "status") {
+        return ok(st.on ? `§c§lLockdown is ON §r§7(by ${st.by}, ${formatMs(Math.max(1000, Date.now() - (st.since ?? Date.now())))} ago)` : "§aLockdown is off");
+      }
+      const on = action === "on";
+      if (on === isLockdown()) return ok(on ? "§eLockdown is already on" : "§eLockdown is already off");
+      const by = byName(origin);
+      system.run(() => setLockdown(on, by));
+      return ok(on ? "§c§lLockdown on: §r§ckicking everyone except admins and operators" : "§aLockdown off");
+    },
+  },
+
   // ── Moderation ─────────────────────────────────────────────────────
   {
     name: "ban",
@@ -302,6 +328,69 @@ export const COMMANDS = [
         }),
       );
       return ok(`§cKicked §a${names(targets)}§c. Reason: "${why}"${note}`);
+    },
+  },
+  {
+    name: "banitem",
+    description: "Ban an item (no item = the one you're holding)",
+    optional: [["item", T.String]],
+    examples: [
+      [["tnt"], "nobody but staff can have TNT"],
+      [["minecraft:elytra"], "full item IDs work too"],
+      [[], "ban the item in your hand"],
+    ],
+    run: (origin, item) => {
+      let id = item;
+      if (!id) {
+        const p = senderOf(origin);
+        const held = p?.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex);
+        if (!held) return err("Hold the item you want to ban, or name it: banitem tnt");
+        id = held.typeId;
+      }
+      const typeId = normalizeId(id);
+      const by = byName(origin);
+      system.run(() => {
+        if (!banItem(typeId)) return reply(origin, `§e${typeId} is already banned`);
+        reply(origin, `§cBanned item §f${typeId}§c: players who have it lose it`);
+        alertAdmins(`§e${by}§7 banned the item §f${typeId}`);
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "unbanitem",
+    description: "Unban an item",
+    mandatory: [["item", T.String]],
+    examples: [
+      [["tnt"], "TNT is allowed again"],
+      [["minecraft:*_spawn_egg"], "allow all spawn eggs (* = anything)"],
+    ],
+    run: (origin, item) => {
+      const typeId = normalizeId(item);
+      const by = byName(origin);
+      system.run(() => {
+        if (!unbanItem(typeId)) return reply(origin, `§e${typeId} isn't banned`);
+        reply(origin, `§aUnbanned item §f${typeId}`);
+        alertAdmins(`§e${by}§7 unbanned the item §f${typeId}`);
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "banneditems",
+    description: "List banned items",
+    run: () => {
+      const bans = allBans();
+      const custom = bans.filter((b) => b.custom).map((b) => b.id.replace("minecraft:", ""));
+      const defaults = bans.filter((b) => !b.custom).map((b) => b.id.replace("minecraft:", ""));
+      const lifted = liftedBans().map((id) => id.replace("minecraft:", ""));
+      return ok(
+        [
+          `§eBanned in game (${custom.length}): §f${custom.join(", ") || "none"}`,
+          `§7Default bans (${defaults.length}): §8${defaults.join(", ")}`,
+          ...(lifted.length ? [`§aUnbanned defaults: §f${lifted.join(", ")}`] : []),
+        ].join("\n"),
+      );
     },
   },
   {
@@ -585,7 +674,7 @@ export function exampleLine(cmd, [args, what], prefix) {
     const last = i === args.length - 1 && params[i]?.[1] === T.String;
     return last && !slash ? a : quote(a);
   });
-  return `§f${prefix}${cmd.name} ${shown.join(" ")} §8- ${what}`;
+  return `§f${[prefix + cmd.name, ...shown].join(" ")} §8- ${what}`;
 }
 
 /** Example lines for one command ("" when it has none). */
@@ -599,7 +688,7 @@ export function bestExample(cmd, prefix = CHAT_PREFIX) {
   return ex ? exampleLine(cmd, ex, prefix) : "";
 }
 
-const EXAMPLE_COMMANDS = ["ban", "kick", "mute", "unban", "unmute"];
+const EXAMPLE_COMMANDS = ["ban", "kick", "mute", "unban", "unmute", "banitem", "unbanitem"];
 
 /** -examples: how to ban, kick and mute (or one command's examples). */
 function examplesText(origin, arg) {

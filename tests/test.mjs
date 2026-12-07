@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===30 && Object.keys(reg.enums).length===8 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===34 && Object.keys(reg.enums).length===9 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -142,6 +142,36 @@ bob.inv[1]=mk("minecraft:creeper_spawn_egg"); bob.inv[2]=mk("minecraft:axolotl_b
 bob.inv[4]=mk("minecraft:dirt",{nameTag:"A".repeat(200)});
 world.afterEvents.playerInventoryItemChange.fire({player:bob});
 expect(!bob.inv[1] && bob.inv[2] && !bob.inv[3] && !bob.inv[4], "cbe: spawn egg, 32k sword, crash name removed; axolotl bucket kept");
+// banned items, editable in game
+{
+  const scan=()=>world.afterEvents.playerInventoryItemChange.fire({player:bob});
+  expect(cmd("banitem",bob,"tnt").status===1, "players can't ban items");
+  cmd("banitem",staff,"tnt"); run(1);
+  bob.inv[5]=mk("minecraft:tnt"); scan();
+  expect(!bob.inv[5] && staff.msgs.at(-1).includes("Banned item §fminecraft:tnt"), "-banitem tnt: TNT is removed from players");
+  cmd("banitem",staff,"tnt"); run(1);
+  expect(staff.msgs.at(-1).includes("already banned"), "banning twice says it's already banned");
+  cmd("unbanitem",staff,"minecraft:tnt"); run(1);
+  bob.inv[5]=mk("minecraft:tnt"); scan();
+  expect(bob.inv[5], "-unbanitem tnt: TNT allowed again");
+  cmd("unbanitem",staff,"barrier"); run(1);
+  bob.inv[6]=mk("minecraft:barrier"); scan();
+  expect(bob.inv[6], "default bans can be lifted (barrier)");
+  cmd("unbanitem",staff,"minecraft:*_spawn_egg"); run(1);
+  bob.inv[7]=mk("minecraft:pig_spawn_egg"); scan();
+  expect(bob.inv[7], "wildcard unban: spawn eggs allowed");
+  cmd("banitem",staff,"pig_spawn_egg"); run(1); bob.inv[8]=mk("minecraft:cow_spawn_egg"); scan();
+  expect(!bob.inv[7] && bob.inv[8], "one item can be banned again inside a lifted wildcard");
+  const list=cmd("banneditems",staff).message;
+  expect(list.includes("pig_spawn_egg") && list.includes("Unbanned defaults: §fbarrier, *_spawn_egg"), "-banneditems lists in-game bans and lifted defaults");
+  staff.inv[0]=mk("minecraft:elytra",{maxAmount:1}); staff.selectedSlotIndex=0; cmd("banitem",staff); run(1);
+  bob.inv[9]=mk("minecraft:elytra",{maxAmount:1}); scan();
+  expect(!bob.inv[9] && staff.inv[0], "-banitem with no item bans the held item (staff keep theirs)");
+  const { resetItemBans } = await import("../scripts/core/itembans.js"); resetItemBans();
+  bob.inv[6]=mk("minecraft:barrier"); bob.inv[8]=mk("minecraft:cow_spawn_egg"); bob.inv[9]=mk("minecraft:elytra",{maxAmount:1}); scan();
+  expect(!bob.inv[6] && !bob.inv[8] && bob.inv[9], "reset: back to the config.js list");
+  staff.inv[0]=undefined; for(const i of [5,6,7,8,9]) bob.inv[i]=undefined;
+}
 let removed=false; world.afterEvents.entitySpawn.fire({entity:{typeId:"minecraft:command_block_minecart",remove(){removed=true}}});
 expect(removed, "command block minecart removed on spawn");
 
@@ -441,6 +471,77 @@ if (!BETA_MODE) {
   expect(isOn("chatFilter"), "chat filter can be turned on from the GUI");
   await settings(47);
   expect(!isOn("chatFilter") && isOn("fly"), "reset to defaults undoes in-game changes");
+  // ── quick ban, kick and lockdown
+  {
+    const { isLockdown } = await import("../scripts/moderation/lockdown.js");
+    const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+    const findHead=(form,name)=>form.buttons.findIndex(b=>label(b).includes(`§e${name}§r`));
+    let fm=await fromMenu(gm);
+    expect(label(fm[0].buttons[38]).includes("Quick Ban") && label(fm[0].buttons[42]).includes("Lockdown"), "main menu has Quick Ban and Lockdown");
+    expect(label(fm[0].buttons[42]).includes("Admins only"), "staff see lockdown is admins only");
+    const qb=makePlayer("Griefer"); join(qb); run(1);
+    fm=await fromMenu(gm,38);
+    const banList=fm[1]; const qbSlot=findHead(banList,"Griefer");
+    expect(qbSlot>=0 && label(banList.buttons[qbSlot]).includes("Click to ban"), "quick ban lists players to ban");
+    expect(!label(banList.buttons[findHead(banList,"Mod")]).includes("Click to ban"), "staff can't quick-ban other staff");
+    commands.length=0;
+    fm=await fromMenu(gm,38,qbSlot,20,22); run(3);
+    expect(label(fm[2].buttons[20]).includes("Hacking") && label(fm[3].buttons[22]).includes("7 days"), "quick ban: pick a reason, then how long");
+    expect(cmd("bans",staff).message.includes("Griefer§7 - Hacking") && commands.some(c=>c.startsWith('kick "Griefer"')), "quick ban bans + kicks the player (3 clicks)");
+    expect(staff.msgs.some(m=>m.includes("Gm §cbanned §eGriefer")), "staff are told about the quick ban");
+    // kick from the inventory page
+    const kk=makePlayer("Kickme"); join(kk); run(1);
+    let pl=(await fromMenu(gm,20))[1]; const kkSlot=findHead(pl,"Kickme");
+    fm=await fromMenu(gm,20,kkSlot);
+    expect(label(fm[2].buttons[50]).includes("Ban Kickme") && label(fm[2].buttons[51]).includes("Kick Kickme"), "inventory page has Ban and Kick buttons");
+    commands.length=0; fm=await fromMenu(gm,20,kkSlot,51,21); run(3);
+    expect(commands.some(c=>c.startsWith('kick "Kickme"') && c.includes("Griefing")), "GUI kick with a reason");
+    expect(!cmd("bans",staff).message.includes("Kickme"), "kick doesn't ban");
+    // lockdown
+    const adm=makePlayer("Admin1"); adm.addTag("Op"); adm.inv[0]=new ItemStack("rubedo:gui"); join(adm); run(1);
+    await fromMenu(gm,42);
+    expect(!isLockdown(), "staff can't turn on lockdown");
+    expect(cmd("lockdown",gm,"on").status===1 && !isLockdown(), "staff can't use -lockdown");
+    commands.length=0;
+    fm=await fromMenu(adm,42,24);
+    expect(label(fm[1].buttons[20]).includes("YES, LOCK DOWN") && !isLockdown(), "lockdown asks first; cancel does nothing");
+    fm=await fromMenu(adm,42,20); run(3);
+    expect(isLockdown(), "admin turns lockdown on from the GUI");
+    const kicked=commands.filter(c=>c.startsWith("kick ")).map(c=>c.match(/^kick "([^"]+)"/)[1]);
+    expect(kicked.includes("Bob") && kicked.includes("Kickme") && kicked.includes("Gm") && !kicked.includes("Admin1") && !kicked.includes("Owner"), "lockdown kicks everyone except admins and operators");
+    expect(adm.msgs.some(m=>m.includes("LOCKDOWN")) && !bob.msgs.some(m=>m.includes("LOCKDOWN")), "admins are told about the lockdown");
+    commands.length=0; const late=makePlayer("LateJoiner"); join(late); run(3);
+    expect(commands.some(c=>c.startsWith('kick "LateJoiner"') && c.includes("lockdown")), "players joining during lockdown are kicked");
+    expect(cmd("lockdown",adm).message.includes("ON"), "-lockdown shows status");
+    fm=await fromMenu(adm,42); run(3);
+    expect(!isLockdown(), "clicking lockdown again turns it off");
+    commands.length=0; const later=makePlayer("AfterLockdown"); join(later); run(3);
+    expect(!commands.some(c=>c.startsWith('kick "AfterLockdown"')), "players can join again after lockdown");
+    const c1=cmd("lockdown",null,"on"); run(2); const wasOn=isLockdown(); const c2=cmd("lockdown",null,"off"); run(2);
+    expect(c1.status===0 && wasOn && c2.status===0, "console can use -lockdown");
+    expect(!isLockdown(), "lockdown off again");
+  }
+  // banned items page
+  {
+    const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+    const { isItemBanned } = await import("../scripts/core/itembans.js");
+    let fm=await fromMenu(gm,40);
+    expect(label(fm[0].buttons[40]).includes("Banned Items") && fm[1].buttons.some(b=>label(b).includes("All *_spawn_egg")), "menu → Banned Items lists the banned items");
+    const eggSlot=fm[1].buttons.findIndex(b=>label(b).includes("*_spawn_egg"));
+    fm=await fromMenu(gm,40,eggSlot); run(1);
+    expect(!isItemBanned("minecraft:creeper_spawn_egg"), "clicking a banned item unbans it");
+    gm.inv[2]=new ItemStack("minecraft:tnt");
+    fm=await fromMenu(gm,40,48);
+    const pick=fm[2]; const tntSlot=pick.buttons.findIndex(b=>label(b).includes("Tnt"));
+    expect(tntSlot>=0 && label(pick.buttons[tntSlot]).includes("Click to ban"), "Ban an item shows your inventory");
+    fm=await fromMenu(gm,40,48,tntSlot); run(1);
+    expect(isItemBanned("minecraft:tnt") && gm.inv[2], "clicking your item bans it (you keep yours)");
+    expect(op.msgs.some(m=>m.includes("banned the item §fminecraft:tnt")) || world.getPlayers().filter(p=>p.hasTag("Op")).every(p=>p.msgs.some(m=>m.includes("banned the item"))), "admins are told about item bans");
+    fm=await fromMenu(gm,40,50); run(1);
+    expect(!isItemBanned("minecraft:tnt") && isItemBanned("minecraft:creeper_spawn_egg"), "reset button restores the default list");
+    gm.inv[2]=undefined;
+  }
+
   // non-staff
   n=shown.length;
   world.afterEvents.itemUse.fire({source:bob,itemStack:new ItemStack("rubedo:gui")}); await tick(2);

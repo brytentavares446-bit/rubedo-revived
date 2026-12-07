@@ -10,7 +10,10 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
-* **v2.9.0:** ban, kick and mute examples (`-examples` / `/rubedo:examples`, also in
+* **v2.10.0:** **Lockdown** (panic mode), **Quick Ban**, a GUI **Kick** button and
+  **banned items you can edit in game** (`-banitem`, `-unbanitem`, or the GUI).
+  See [Lockdown, Quick Ban and banned items](#lockdown-quick-ban-and-banned-items).
+* **v2.10.0:** ban, kick and mute examples (`-examples` / `/rubedo:examples`, also in
   `-help <command>` and when a command is typed wrong), and a new `-kick` command.
   See [Ban, kick and mute examples](#ban-kick-and-mute-examples).
 * **v2.8.0:** the normal (stable) build now blocks reach/killaura hits, region PvP
@@ -20,7 +23,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.9.0-beta.mcaddon` | `RubedoRevived-v2.9.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.10.0-beta.mcaddon` | `RubedoRevived-v2.10.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -110,7 +113,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.9.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.10.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -254,6 +257,22 @@ command wrong also shows an example under the usage line.
 
 Time units: seconds, minutes, hours, days, weeks, years. No time means forever.
 
+## Lockdown, Quick Ban and banned items
+
+The GUI's main menu has three more buttons:
+
+* **Quick Ban:** pick a player, a reason (Hacking, Griefing, Spamming, Toxic
+  behaviour, Exploiting) and how long (1 hour, 1 day, 7 days, 30 days, forever).
+  The inventory page of a player also has **Ban** and **Kick** buttons. Staff can't
+  ban or kick other staff; admins can.
+* **Banned Items:** every banned item. Click one to unban it, **Ban an item** to
+  pick one from your inventory, or **Reset to defaults**. Red items were banned in
+  game, grey ones come from `BANNED_ITEMS` in `config.js`. Changes are saved in the
+  world. Staff and creative players are never checked.
+* **Lockdown (panic mode), admins only:** asks first, then kicks everyone except
+  admins (`Op` tag) and game operators. Anyone else who joins is kicked until an
+  admin turns it off (click again, or `-lockdown off`). It stays on after a restart.
+
 ## Chat channels (beta build)
 
 Staff can switch where their chat messages go:
@@ -301,6 +320,10 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`�
 | `-unban <name>` | Unban by name (works offline) |
 | `-bans` | List active bans |
 | `-kick <player> [reason]` | Kick a player (new) |
+| `-lockdown [on\|off\|status]` (`-panic`) | Kick everyone except admins/operators, block joins (admins only) |
+| `-banitem [item]` | Ban an item (no item = the one you're holding) |
+| `-unbanitem <item>` | Unban an item, also default ones (`minecraft:*_spawn_egg` works) |
+| `-banneditems` | List banned items |
 | `-mute <player> [length] [unit] [reason]` | Mute (beta) |
 | `-unmute <name>` / `-mutes` | Unmute / list mutes |
 | `-freeze <player> [reason]` / `-unfreeze <player>` | Lock movement |

@@ -1,6 +1,7 @@
 import { world, system, Player, EquipmentSlot } from "@minecraft/server";
-import { BANNED_ITEMS, CBE_ENTITIES, MAX_NAMETAG_LENGTH } from "../config.js";
-import { flag, isTrusted, moduleOn, wildcard, gameModeOf } from "../core/utils.js";
+import { CBE_ENTITIES, MAX_NAMETAG_LENGTH } from "../config.js";
+import { isItemBanned } from "../core/itembans.js";
+import { flag, isTrusted, moduleOn, gameModeOf } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 
 /**
@@ -17,7 +18,7 @@ import { BETA } from "../core/beta.js";
 
 /** @param {import("@minecraft/server").ItemStack} item */
 function illegalReason(item) {
-  if (BANNED_ITEMS.some((p) => wildcard(p, item.typeId))) return `banned item ${item.typeId}`;
+  if (isItemBanned(item.typeId)) return `banned item ${item.typeId}`;
   if (item.amount > item.maxAmount || item.amount < 1) return `stack of ${item.amount} ${item.typeId}`;
   if ((item.nameTag?.length ?? 0) > MAX_NAMETAG_LENGTH) return `nametag length ${item.nameTag?.length}`;
   try {

@@ -1,7 +1,12 @@
-import { world, system, ItemStack, EquipmentSlot, Player } from "@minecraft/server";
+import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
 import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS } from "../config.js";
-import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins } from "../core/utils.js";
+import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
+import { ban } from "../moderation/ban.js";
+import { canPunish } from "../moderation/staff.js";
+import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
+import { formatMs } from "../core/time.js";
+import { banItem, unbanItem, allBans, liftedBans, resetItemBans, isItemBanned } from "../core/itembans.js";
 import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } from "../moderation/chatmode.js";
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
@@ -62,7 +67,8 @@ function playerHead(target, extra) {
 }
 
 /** Players page: one head per online player. @param {Player} viewer @returns {Page} */
-function playersPage(viewer, pageNo = 0) {
+function playersPage(viewer, pageNo = 0, mode = "view") {
+  const banMode = mode === "ban";
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   for (const s of BORDER) slots[s] = { name: "§r", icon: GLASS() };
@@ -72,16 +78,26 @@ function playersPage(viewer, pageNo = 0) {
   const page = Math.min(pageNo, pages - 1);
   all.slice(page * INNER.length, (page + 1) * INNER.length).forEach((p, i) => {
     const id = p.id;
-    slots[INNER[i]] = { ...playerHead(p, ["", "§eClick to view inventory"]), action: () => openInventory(viewer, id) };
+    if (!banMode) {
+      slots[INNER[i]] = { ...playerHead(p, ["", "§eClick to view inventory"]), action: () => openInventory(viewer, id) };
+    } else if (p.id === viewer.id) {
+      slots[INNER[i]] = playerHead(p, ["", "§7This is you"]);
+    } else if (!canPunish(asOrigin(viewer), p)) {
+      slots[INNER[i]] = playerHead(p, ["", "§7Staff/operator: only admins can ban them"]);
+    } else {
+      slots[INNER[i]] = { ...playerHead(p, ["", "§cClick to ban"]), action: () => openBanReason(viewer, id) };
+    }
   });
 
-  slots[4] = { name: `§b§lOnline Players §r§7(${all.length})`, icon: icon("minecraft:diamond"), lore: [`§7Page ${page + 1}/${pages}`] };
+  slots[4] = banMode
+    ? { name: `§c§lQuick Ban §r§7(${all.length} online)`, icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"), lore: ["§7Click a player to ban them", `§7Page ${page + 1}/${pages}`] }
+    : { name: `§b§lOnline Players §r§7(${all.length})`, icon: icon("minecraft:diamond"), lore: [`§7Page ${page + 1}/${pages}`] };
   slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
-  if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page - 1) };
-  if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page + 1) };
-  slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openPlayers(viewer, page) };
+  if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page - 1, mode) };
+  if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page + 1, mode) };
+  slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openPlayers(viewer, page, mode) };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
-  return { title: `${TITLE} §8- Players`, slots };
+  return { title: `${TITLE} §8- ${banMode ? "Quick Ban" : "Players"}`, slots };
 }
 
 // ── Main menu ────────────────────────────────────────────────────────
@@ -123,6 +139,34 @@ function menuPage(viewer) {
       viewer.sendMessage(`${PREFIX} ${setChatMode(viewer, next)}`);
       openMenu(viewer);
     },
+  };
+  slots[38] = {
+    name: "§c§lQuick Ban",
+    icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"),
+    lore: ["§7Pick a player, a reason and", "§7how long. Done in 3 clicks.", "", "§eClick to open"],
+    action: () => openPlayers(viewer, 0, "ban"),
+  };
+  const bans = allBans();
+  slots[40] = {
+    name: "§d§lBanned Items",
+    icon: icon("minecraft:barrier", "minecraft:bedrock"),
+    lore: [`§7${bans.length} banned (${bans.filter((b) => b.custom).length} added in game)`, "§7Ban items from your inventory,", "§7click a banned item to unban it", "", "§eClick to open"],
+    action: () => openItemBans(viewer),
+  };
+  const locked = isLockdown();
+  const st = lockdownState();
+  slots[42] = {
+    name: locked ? "§4§lLOCKDOWN: ON" : "§6§lLockdown (Panic Mode)",
+    icon: icon(locked ? "minecraft:redstone_block" : "minecraft:tnt", "minecraft:barrier"),
+    enchanted: locked,
+    lore: [
+      ...(locked
+        ? [`§7Turned on by §f${st.by}`, "§7Only admins and operators", "§7can join right now."]
+        : ["§7Kicks everyone except admins", "§7(Op tag) and operators, and", "§7stops anyone else joining."]),
+      "",
+      ...(isAdmin(viewer) ? [locked ? "§aClick to turn it OFF" : "§cClick to turn it ON"] : ["§7Admins only (/function rubedo/op)"]),
+    ],
+    action: isAdmin(viewer) ? () => (locked ? toggleLockdown(viewer, false) : show(viewer, lockdownConfirmPage(viewer))) : undefined,
   };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
   return { title: TITLE, slots };
@@ -527,6 +571,10 @@ function inventoryPage(viewer, playerId) {
   equipSlot(EquipmentSlot.Offhand, 42, "offhand", "offhand item");
 
   for (const s of [50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
+  if (viewer.id !== target.id && canPunish(asOrigin(viewer), target)) {
+    slots[50] = { name: `§c§lBan ${target.name}`, icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"), lore: ["§7Pick a reason and how long"], action: () => openBanReason(viewer, playerId) };
+    slots[51] = { name: `§6§lKick ${target.name}`, icon: icon("minecraft:leather_boots", "minecraft:iron_boots"), lore: ["§7Pick a reason, they can rejoin"], action: () => openKickReason(viewer, playerId) };
+  }
   slots[45] = { name: "§e« Back to players", icon: icon("minecraft:arrow"), action: () => openPlayers(viewer) };
   slots[46] = HELP(canMove);
   if (canMove) {
@@ -614,6 +662,258 @@ function pickSlotPage(viewer, playerId, myIndex, mySig) {
 // ── Showing pages ────────────────────────────────────────────────────
 
 /** Players with a GUI open (or opening), so it isn't opened twice at once */
+// ── Quick ban / kick ─────────────────────────────────────────────────
+
+/** A command origin for the viewer, for permission checks. @param {Player} p */
+function asOrigin(p) {
+  return /** @type {import("@minecraft/server").CustomCommandOrigin} */ ({ sourceType: CustomCommandSource.Entity, sourceEntity: p, initiator: p });
+}
+
+const REASONS = [
+  { slot: 20, reason: "Hacking", icon: ["minecraft:diamond_sword", "minecraft:iron_sword"], desc: "Fly, speed, reach, killaura..." },
+  { slot: 21, reason: "Griefing", icon: ["minecraft:tnt"], desc: "Breaking or stealing builds" },
+  { slot: 22, reason: "Spamming", icon: ["minecraft:paper"], desc: "Flooding chat" },
+  { slot: 23, reason: "Toxic behaviour", icon: ["minecraft:poisonous_potato", "minecraft:rotten_flesh"], desc: "Harassment, slurs" },
+  { slot: 24, reason: "Exploiting", icon: ["minecraft:chest"], desc: "Duping, bug abuse" },
+];
+const DURATIONS = [
+  { slot: 20, label: "1 hour", ms: 36e5, icon: "minecraft:clock" },
+  { slot: 21, label: "1 day", ms: 864e5, icon: "minecraft:sunflower" },
+  { slot: 22, label: "7 days", ms: 6048e5, icon: "minecraft:compass" },
+  { slot: 23, label: "30 days", ms: 2592e6, icon: "minecraft:recovery_compass" },
+  { slot: 24, label: "Forever", ms: null, icon: "minecraft:bedrock" },
+];
+
+/** Frame shared by the ban/kick/lockdown pages. @param {Player} viewer @param {Player | undefined} target */
+function framed(viewer, target, back) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  if (target) slots[4] = playerHead(target, []);
+  slots[45] = { name: "§e« Back", icon: icon("minecraft:arrow"), action: back };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return slots;
+}
+
+/** Look up the target again and re-check permission (they may have been opped meanwhile). @param {Player} viewer @param {string} playerId */
+function punishTarget(viewer, playerId) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  if (!target) {
+    viewer.sendMessage(`${PREFIX} §cThat player left`);
+    return undefined;
+  }
+  if (target.id === viewer.id || !canPunish(asOrigin(viewer), target)) {
+    viewer.sendMessage(`${PREFIX} §c${target.name} is staff/operator: only Rubedo admins can do that`);
+    return undefined;
+  }
+  return target;
+}
+
+/** Step 1: why. @param {Player} viewer @param {string} playerId @param {"ban" | "kick"} kind */
+function reasonPage(viewer, playerId, kind) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  if (!target) return undefined;
+  const slots = framed(viewer, target, () => (kind === "ban" ? openPlayers(viewer, 0, "ban") : openInventory(viewer, playerId)));
+  for (const r of REASONS) {
+    slots[r.slot] = {
+      name: `§e${r.reason}`,
+      icon: icon(...r.icon),
+      lore: [`§7${r.desc}`, "", kind === "ban" ? "§eClick, then pick how long" : `§6Click to kick ${target.name}`],
+      action: kind === "ban" ? () => openBanTime(viewer, playerId, r.reason) : () => doKick(viewer, playerId, r.reason),
+    };
+  }
+  slots[31] = { name: "§7Pick a reason", icon: icon("minecraft:book"), lore: [kind === "ban" ? "§7Step 1 of 2" : "§7They can rejoin after a kick", "§7Custom reason? Use the command:", kind === "ban" ? `§f-ban "${target.name}" 7 days <reason>` : `§f-kick "${target.name}" <reason>`] };
+  return { title: `§8${kind === "ban" ? "Ban" : "Kick"} ${target.name}`, slots };
+}
+
+/** Step 2: how long. @param {Player} viewer @param {string} playerId @param {string} reason */
+function banTimePage(viewer, playerId, reason) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  if (!target) return undefined;
+  const slots = framed(viewer, target, () => openBanReason(viewer, playerId));
+  for (const d of DURATIONS) {
+    slots[d.slot] = {
+      name: `§c${d.label}`,
+      icon: icon(d.icon, "minecraft:clock"),
+      lore: [`§7Reason: §f${reason}`, "", `§cClick to ban ${target.name}`],
+      action: () => doBan(viewer, playerId, reason, d.ms),
+    };
+  }
+  slots[31] = { name: "§7How long?", icon: icon("minecraft:book"), lore: ["§7Step 2 of 2", "§7Unban any time: §f-unban <name>"] };
+  return { title: `§8Ban ${target.name}: ${reason}`, slots };
+}
+
+/** @param {Player} viewer @param {string} playerId @param {string} reason @param {number | null} ms */
+function doBan(viewer, playerId, reason, ms) {
+  const target = punishTarget(viewer, playerId);
+  if (!target) return;
+  const name = target.name;
+  ban(target, ms, reason, viewer.name);
+  alertStaff(`§e${viewer.name} §cbanned §e${name}§c for ${formatMs(ms)}. Reason: "${reason}"`);
+  console.warn(`[Rubedo] ${viewer.name} banned ${name} (GUI) for ${formatMs(ms)}: ${reason}`);
+  openPlayers(viewer, 0, "ban");
+}
+
+/** @param {Player} viewer @param {string} playerId @param {string} reason */
+function doKick(viewer, playerId, reason) {
+  const target = punishTarget(viewer, playerId);
+  if (!target) return;
+  const name = target.name;
+  kick(target, [`§cYou have been kicked by §f${viewer.name}`, `§7Reason: §f${reason}`], () =>
+    viewer.sendMessage(`${PREFIX} §cCouldn't kick ${name} (the world host can't be kicked)`),
+  );
+  alertStaff(`§e${viewer.name} §6kicked §e${name}§6. Reason: "${reason}"`);
+  console.warn(`[Rubedo] ${viewer.name} kicked ${name} (GUI): ${reason}`);
+  system.runTimeout(() => viewer.isValid && openPlayers(viewer), 2);
+}
+
+/** @param {Player} viewer @param {string} playerId */
+function openBanReason(viewer, playerId) {
+  const page = reasonPage(viewer, playerId, "ban");
+  if (page) return show(viewer, page);
+  viewer.sendMessage(`${PREFIX} §cThat player left`);
+  openPlayers(viewer, 0, "ban");
+}
+/** @param {Player} viewer @param {string} playerId */
+function openKickReason(viewer, playerId) {
+  const page = reasonPage(viewer, playerId, "kick");
+  if (page) return show(viewer, page);
+  viewer.sendMessage(`${PREFIX} §cThat player left`);
+  openPlayers(viewer);
+}
+/** @param {Player} viewer @param {string} playerId @param {string} reason */
+function openBanTime(viewer, playerId, reason) {
+  const page = banTimePage(viewer, playerId, reason);
+  if (page) return show(viewer, page);
+  viewer.sendMessage(`${PREFIX} §cThat player left`);
+  openPlayers(viewer, 0, "ban");
+}
+
+// ── Banned items ─────────────────────────────────────────────────────
+
+const ITEMS_PER_PAGE = 36;
+
+/** "minecraft:*_spawn_egg" → "All *_spawn_egg" @param {string} id */
+function banLabel(id) {
+  const short = id.replace(/^minecraft:/, "");
+  return id.includes("*") ? `All ${short}` : short.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+/** The banned items list: click one to unban it. @param {Player} viewer @returns {Page} */
+function itemBansPage(viewer, pageNo = 0) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 36; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const bans = allBans();
+  const pages = Math.max(1, Math.ceil(bans.length / ITEMS_PER_PAGE));
+  const page = Math.min(pageNo, pages - 1);
+  bans.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).forEach((b, i) => {
+    const wild = b.id.includes("*");
+    slots[i] = {
+      name: `${b.custom ? "§c" : "§7"}${banLabel(b.id)}`,
+      icon: wild ? icon(b.id.replace("*", "pig"), "minecraft:paper") : icon(b.id, "minecraft:paper"),
+      enchanted: b.custom,
+      lore: [`§8${b.id}`, b.custom ? "§cBanned in game" : "§7Banned by default (config.js)", "", "§aClick to unban"],
+      action: () => {
+        if (unbanItem(b.id)) {
+          viewer.sendMessage(`${PREFIX} §aUnbanned §f${b.id}`);
+          alertAdmins(`§e${viewer.name}§7 unbanned the item §f${b.id}`);
+        }
+        openItemBans(viewer, page);
+      },
+    };
+  });
+  const lifted = liftedBans();
+  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openItemBans(viewer, page - 1) };
+  if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openItemBans(viewer, page + 1) };
+  slots[48] = {
+    name: "§c§lBan an item",
+    icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"),
+    lore: ["§7Pick an item from your inventory.", "§7Players who have it lose it", "§7(staff and creative are skipped).", "", "§eClick to choose"],
+    action: () => show(viewer, banPickPage(viewer)),
+  };
+  slots[49] = {
+    name: `§d§lBanned Items §r§7(${bans.length})`,
+    icon: icon("minecraft:book"),
+    lore: [`§7Page ${page + 1}/${pages}`, "§cRed§7 = banned in game", "§7Grey = banned by default", ...(lifted.length ? ["", `§aUnbanned defaults: §f${lifted.map((x) => x.replace("minecraft:", "")).join(", ")}`] : []), "", "§7Or type: §f-banitem tnt§7, §f-unbanitem tnt"],
+  };
+  slots[50] = {
+    name: "§6Reset to defaults",
+    icon: icon("minecraft:clock"),
+    lore: ["§7Undo every in-game item ban/unban", "§7and use the list from config.js", "", "§eClick to reset"],
+    action: () => {
+      resetItemBans();
+      alertAdmins(`§e${viewer.name}§7 reset banned items to the defaults`);
+      openItemBans(viewer);
+    },
+  };
+  slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `§8Banned Items${pages > 1 ? ` (${page + 1}/${pages})` : ""}`, slots };
+}
+
+/** Your inventory: click an item to ban that kind of item. @param {Player} viewer @returns {Page} */
+function banPickPage(viewer) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 36; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const inv = viewer.getComponent("minecraft:inventory")?.container;
+  // Same layout as the inventory viewer: rows 1-3 inventory, row 4 hotbar
+  for (let i = 0; i < 36 && inv; i++) {
+    const item = inv.getItem(i);
+    if (!item || item.typeId === GUI_ITEM) continue;
+    const at = i < 9 ? 27 + i : i - 9;
+    const typeId = item.typeId;
+    const s = itemSlot(item);
+    slots[at] = isItemBanned(typeId)
+      ? { ...s, lore: [`§8${typeId}`, "§cAlready banned"] }
+      : {
+          ...s,
+          lore: [`§8${typeId}`, "", "§cClick to ban this item"],
+          action: () => {
+            if (banItem(typeId)) {
+              viewer.sendMessage(`${PREFIX} §cBanned item §f${typeId}`);
+              alertAdmins(`§e${viewer.name}§7 banned the item §f${typeId}`);
+            }
+            openItemBans(viewer);
+          },
+        };
+  }
+  slots[45] = { name: "§e« Back", icon: icon("minecraft:arrow"), action: () => openItemBans(viewer) };
+  slots[49] = { name: "§c§lPick an item to ban", icon: icon("minecraft:book"), lore: ["§7These are your items.", "§7Banning doesn't take yours:", "§7staff are never checked."] };
+  slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: "§8Ban which item?", slots };
+}
+
+/** @param {Player} viewer */
+function openItemBans(viewer, page = 0) {
+  show(viewer, itemBansPage(viewer, page));
+}
+
+// ── Lockdown ─────────────────────────────────────────────────────────
+
+/** "Are you sure?" before kicking everyone. @param {Player} viewer @returns {Page} */
+function lockdownConfirmPage(viewer) {
+  const slots = framed(viewer, undefined, () => openMenu(viewer));
+  const out = world.getPlayers().filter((p) => !keepsAccess(p));
+  slots[4] = { name: "§4§lLockdown (Panic Mode)", icon: icon("minecraft:tnt"), lore: ["§7Use it when the server is being", "§7raided or attacked by hackers."] };
+  slots[20] = {
+    name: "§4§lYES, LOCK DOWN",
+    icon: icon("minecraft:red_concrete", "minecraft:redstone_block"),
+    lore: [`§cKicks ${out.length} player${out.length === 1 ? "" : "s"} now:`, ...out.slice(0, 8).map((p) => `§7- ${p.name}`), ...(out.length > 8 ? [`§7...and ${out.length - 8} more`] : []), "", "§7Admins and operators stay.", "§7Nobody else can join until", "§7you turn it off."],
+    action: () => toggleLockdown(viewer, true),
+  };
+  slots[24] = { name: "§a§lCancel", icon: icon("minecraft:lime_concrete", "minecraft:emerald"), lore: ["§7Back to the menu"], action: () => openMenu(viewer) };
+  return { title: "§4Lockdown?", slots };
+}
+
+/** @param {Player} viewer @param {boolean} on */
+function toggleLockdown(viewer, on) {
+  if (!isAdmin(viewer)) return viewer.sendMessage(`${PREFIX} §cOnly Rubedo admins can use lockdown (/function rubedo/op)`);
+  if (on !== isLockdown()) setLockdown(on, viewer.name);
+  system.runTimeout(() => viewer.isValid && openMenu(viewer), 2);
+}
+
 const OPEN = new Set();
 
 /**
@@ -654,8 +954,8 @@ function show(player, page, tries = 0) {
 }
 
 /** @param {Player} player */
-export function openPlayers(player, page = 0) {
-  show(player, playersPage(player, page));
+export function openPlayers(player, page = 0, mode = "view") {
+  show(player, playersPage(player, page, mode));
 }
 
 /** @param {Player} player @param {string} playerId */
