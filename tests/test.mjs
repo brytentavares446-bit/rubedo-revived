@@ -135,6 +135,8 @@ const miner=makePlayer("Miner"); miner.location={x:100.5,y:64,z:100.5}; let canc
 expect(cancelled===9, `nuker: ${cancelled}/10 instant breaks cancelled before breaking`);
 e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:bedrock",location:{x:100,y:0,z:100},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
 expect(e.cancel, "breaking bedrock cancelled");
+{ const { MODULES } = await import("../scripts/config.js");
+  expect(MODULES.nuker.action==="ban" && !MODULES.nuker.banMinutes, "nuker bans (forever) by default, it's too dangerous for a kick"); }
 
 // ── first-time setup (/function rubedo/start)
 {

@@ -107,7 +107,7 @@ export const MODULES = {
   speed: { enabled: true, action: "kick", vl: 40 },
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true },
-  nuker: { enabled: true, action: "kick", vl: 20 },
+  nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
   place: { enabled: true, action: "none", vl: 0 },
   reach: { enabled: true, action: "kick", vl: 20 },
   combat: { enabled: true, action: "kick", vl: 20 }, // killaura + autoclicker

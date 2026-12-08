@@ -24,6 +24,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   admins Lockdown and an **in-game Appeal Link**. The chest GUI is still there: the
   diamond (`-gui get`) or `-gui chest`. **`-report <player> <reason>`**: members can
   report players; staff get an alert and see them in `-reports` or the menu.
+  **Nuker now bans** (forever) instead of kicking: it's too dangerous for a kick.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -101,7 +102,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `speed` | Speed/bhop | setback, kick at VL 40 |
 | `gamemode` | Non-staff in creative/spectator | change cancelled. 1h ban if found anyway |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join |
-| `nuker` | Breaking faster than 70 ms or >15/s, breaking bedrock etc. | cancel break, kick at VL 20 |
+| `nuker` | Breaking faster than 70 ms or >15/s, breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
 | `place` | Placing banned blocks | remove block |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
@@ -279,8 +280,8 @@ icon and a glass pane under it:
   |---|---|---|
   | ⬜ white | none: the cheat is just blocked or removed | placing |
   | 🟨 yellow | mute: the message is blocked, then a mute | chat filter, anti-spam |
-  | 🟥 red | kick (they can rejoin) | fly, speed, reach, combat, nuker, illegal items, name spoof |
-  | ⬛ black | ban | crasher, gamemode |
+  | 🟥 red | kick (they can rejoin) | fly, speed, reach, combat, illegal items, name spoof |
+  | ⬛ black | ban | crasher, gamemode, nuker |
 
   The colours follow each check's `action` in `config.js`, and the bottom row
   has a colour key. Set `GUI_SETTINGS_PANES = "onoff"` for the old green/red
