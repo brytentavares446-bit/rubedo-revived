@@ -1,7 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData, FormCancelationReason } from "@minecraft/server-ui";
 import { PREFIX, VERSION, MODULES } from "../config.js";
-import { isStaff, isAdmin, moduleOn, alertAdmins } from "../core/utils.js";
+import { isStaff, isAdmin, moduleOn, alertAdmins, moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "../core/utils.js";
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { formatMs } from "../core/time.js";
@@ -10,7 +10,7 @@ import { banItem, unbanItem, allBans, liftedBans, resetItemBans, normalizeId } f
 import { openReports, getReport, dismissReport, clearReports } from "../moderation/report.js";
 import { isLockdown, lockdownState, setLockdown } from "../moderation/lockdown.js";
 import { getAppealLink, setAppealLink } from "../moderation/ban.js";
-import { MODULE_INFO, actionLevel, openGui, openInventory } from "./chestgui.js";
+import { MODULE_INFO, openGui, openInventory } from "./chestgui.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -98,35 +98,87 @@ export function openSettingsMenu(player) {
 
 // ── Auto Mod: turn checks on and off ─────────────────────────────────
 
-const PUNISH = { none: "§7no punishment", chat: "§emute", kick: "§ckick", ban: "§4ban" };
+/**
+ * The punishments to pick from for a check. Mute only for chat checks.
+ * The current one is added if it isn't a standard choice (e.g. "ban 60 min" from config.js).
+ * @param {string} name @returns {{label: string, action: string, banMinutes: number}[]}
+ */
+export function punishmentChoices(name) {
+  const list = [
+    { label: "No punishment", action: "none", banMinutes: 0 },
+    ...(CHAT_MODULES.includes(name) ? [{ label: "Mute", action: "mute", banMinutes: 0 }] : []),
+    { label: "Kick", action: "kick", banMinutes: 0 },
+    { label: "Ban 1 day", action: "ban", banMinutes: 1440 },
+    { label: "Ban 7 days", action: "ban", banMinutes: 10080 },
+    { label: "Ban forever", action: "ban", banMinutes: 0 },
+  ];
+  const cur = moduleConfig(name);
+  const curAction = cur.action ?? "none";
+  if (!list.some((c) => c.action === curAction && (curAction !== "ban" || c.banMinutes === (cur.banMinutes ?? 0)))) {
+    list.push({ label: curAction === "ban" ? `Ban ${formatMs((cur.banMinutes ?? 0) * 60000)}` : curAction, action: curAction, banMinutes: cur.banMinutes ?? 0 });
+  }
+  return list;
+}
+/** @param {string} name */
+function currentChoice(name) {
+  const cur = moduleConfig(name);
+  const a = cur.action ?? "none";
+  return Math.max(0, punishmentChoices(name).findIndex((c) => c.action === a && (a !== "ban" || c.banMinutes === (cur.banMinutes ?? 0))));
+}
 
-/** @param {Player} player */
+/**
+ * Auto Mod: each check has an on/off switch, and (if it can punish) a
+ * dropdown right below it for what happens to cheaters: no punishment,
+ * mute (chat checks), kick or ban. The chest GUI's settings page shows the
+ * result as the pane colour.
+ * @param {Player} player
+ */
 function openAutoMod(player) {
   const names = Object.keys(MODULES);
   const form = new ModalFormData().title("Auto Mod");
+  /** @type {{name: string, kind: "on" | "punish"}[]} */
+  const fields = [];
   for (const n of names) {
     const info = /** @type {any} */ (MODULE_INFO)[n];
-    const needsBeta = (n === "chatFilter" || n === "spam") && !BETA.chat;
-    form.toggle(`${info?.name ?? n} §8(${PUNISH[actionLevel(n)]}§8)${needsBeta ? " §e(beta build)" : ""}`, { defaultValue: moduleOn(/** @type {any} */ (n)) });
+    const needsBeta = CHAT_MODULES.includes(n) && !BETA.chat;
+    form.toggle(`§l${info?.name ?? n}${needsBeta ? " §r§e(beta build)" : ""}`, { defaultValue: moduleOn(/** @type {any} */ (n)) });
+    fields.push({ name: n, kind: "on" });
+    if (PUNISHABLE.includes(/** @type {any} */ (n))) {
+      const vl = moduleConfig(n).vl;
+      form.dropdown(`§7Punishment${vl ? ` (at ${vl} violations)` : ""}`, punishmentChoices(n).map((c) => c.label), { defaultValueIndex: currentChoice(n) });
+      fields.push({ name: n, kind: "punish" });
+    }
   }
-  form.toggle("§6Reset every check to its default", { defaultValue: false });
+  form.toggle("§6Reset every check and punishment to its default", { defaultValue: false });
   showForm(player, form, (res) => {
     const values = res.formValues ?? [];
-    if (values[names.length] === true) {
-      for (const n of names) db_settings.delete(`module.${n}`);
-      alertAdmins(`§e${player.name}§7 reset all anti-cheat checks to their defaults`);
+    if (values[fields.length] === true) {
+      for (const n of names) {
+        db_settings.delete(`module.${n}`);
+        db_settings.delete(`action.${n}`);
+      }
+      alertAdmins(`§e${player.name}§7 reset all anti-cheat checks and punishments to their defaults`);
       console.warn(`[Rubedo] ${player.name} reset all modules to defaults`);
       return openSettingsMenu(player);
     }
     const changed = [];
-    names.forEach((n, i) => {
+    fields.forEach(({ name: n, kind }, i) => {
+      const label = /** @type {any} */ (MODULE_INFO)[n]?.name ?? n;
       const want = values[i];
-      if (typeof want !== "boolean" || want === moduleOn(/** @type {any} */ (n))) return;
-      db_settings.set(`module.${n}`, want);
-      changed.push(`${/** @type {any} */ (MODULE_INFO)[n]?.name ?? n} ${want ? "§aON" : "§cOFF"}`);
+      if (kind === "on") {
+        if (typeof want !== "boolean" || want === moduleOn(/** @type {any} */ (n))) return;
+        db_settings.set(`module.${n}`, want);
+        changed.push(`${label} ${want ? "§aON" : "§cOFF"}`);
+        return;
+      }
+      if (typeof want !== "number" || want === currentChoice(n)) return;
+      const pick = punishmentChoices(n)[want];
+      if (!pick) return;
+      setModuleAction(n, pick.action, pick.banMinutes);
+      changed.push(`${label} §7→ §c${pick.label}`);
     });
     if (changed.length) {
-      alertAdmins(`§e${player.name}§7 turned ${changed.join("§7, ")}`);
+      alertAdmins(`§e${player.name}§7 changed Auto Mod: ${changed.join("§7, ")}`);
       console.warn(`[Rubedo] ${player.name} changed modules: ${changed.join(", ").replace(/§./g, "")}`);
     }
     openSettingsMenu(player);

@@ -1,8 +1,8 @@
 import { world, system, Player } from "@minecraft/server";
-import { APPEAL_LINK, MODULES } from "../config.js";
+import { APPEAL_LINK } from "../config.js";
 import { db_bans, db_settings } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
-import { kick, setPunishHandler, alertStaff } from "../core/utils.js";
+import { kick, setPunishHandler, alertStaff, moduleConfig } from "../core/utils.js";
 import { mute, MUTE_SUPPORTED } from "./mute.js";
 
 /**
@@ -94,7 +94,7 @@ system.runInterval(() => {
 
 // Automatic punishments from the violation system
 setPunishHandler((player, module) => {
-  const cfg = MODULES[module];
+  const cfg = moduleConfig(module);
   if (cfg.action === "ban") {
     ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: ${module}`);
     alertStaff(`§c${player.name} was banned for ${module}`);

@@ -64,6 +64,37 @@ export function moduleOn(name) {
   return typeof override === "boolean" ? override : !!MODULES[name]?.enabled;
 }
 
+/** Modules whose punishment can be changed in game (nameSpoof always kicks on join) */
+export const PUNISHABLE = /** @type {(keyof typeof MODULES)[]} */ (Object.keys(MODULES).filter((n) => "vl" in /** @type {any} */ (MODULES)[n]));
+/** Chat checks: the only ones that can mute */
+export const CHAT_MODULES = ["chatFilter", "spam"];
+/** Violations before punishing, for checks that had none in config.js (e.g. placing) */
+const DEFAULT_VL = 10;
+
+/**
+ * A module's settings with its punishment as chosen in game
+ * (Rubedo Settings → Auto Mod), falling back to config.js.
+ * @param {keyof typeof MODULES | string} name
+ * @returns {{action?: string, vl?: number, banMinutes?: number, muteMinutes?: number, [k: string]: any}}
+ */
+export function moduleConfig(name) {
+  const base = /** @type {any} */ (MODULES)[name] ?? {};
+  const o = db_settings.get(`action.${name}`);
+  if (!o || typeof o.action !== "string") return base;
+  return { ...base, action: o.action, banMinutes: o.banMinutes ?? 0, muteMinutes: base.muteMinutes ?? 5, vl: base.vl || DEFAULT_VL };
+}
+
+/**
+ * Set a module's punishment in game. Same as config.js = the override is removed.
+ * @param {string} name @param {string} action "none" | "mute" | "kick" | "ban" @param {number} [banMinutes] 0 = forever
+ */
+export function setModuleAction(name, action, banMinutes = 0) {
+  const base = /** @type {any} */ (MODULES)[name] ?? {};
+  const same = (base.action ?? "none") === action && (action !== "ban" || (base.banMinutes ?? 0) === banMinutes);
+  if (same) db_settings.delete(`action.${name}`);
+  else db_settings.set(`action.${name}`, action === "ban" ? { action, banMinutes } : { action });
+}
+
 /** Message Rubedo admins only (tag "Op"), e.g. settings changes. @param {string} msg */
 export function alertAdmins(msg) {
   for (const p of world.getPlayers()) if (isAdmin(p)) p.sendMessage(`${PREFIX} ${msg}`);
@@ -144,7 +175,7 @@ export function flag(player, module, detail, weight = 1) {
   const alert = now - (lastAlert.get(key) ?? -1e9) >= 20;
   if (alert) lastAlert.set(key, now);
 
-  const cfg = MODULES[module];
+  const cfg = moduleConfig(module);
   const punish = cfg && cfg.action && cfg.action !== "none" && cfg.vl && vl >= cfg.vl;
 
   system.run(() => {

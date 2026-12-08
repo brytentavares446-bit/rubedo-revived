@@ -778,12 +778,40 @@ if (!BETA_MODE) {
   expect(f.length===2 && f[1].title==="Rubedo Settings", "-gui waits until chat is closed");
   // Auto Mod toggles
   const was=moduleOn("fly");
-  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===2?!x.value:x.value)}));
-  expect(f[1]?.modal && f[1].title==="Auto Mod" && f[1].controls[2].label.includes("Fly") && moduleOn("fly")===!was, "Auto Mod: toggles turn checks on and off");
-  expect(f[1].controls.some(c=>c.label.includes("§ckick")||c.label.includes("§4ban")) && f[1].controls.at(-1).label.includes("Reset"), "each toggle shows its punishment; last one resets");
+  const { moduleConfig, flag } = await import("../scripts/core/utils.js");
+  const { actionLevel } = await import("../scripts/gui/chestgui.js");
+  const { db_settings } = await import("../scripts/core/db.js");
+  const flyAt=(c)=>c.findIndex(x=>x.type==="toggle" && x.label.includes("Fly"));
+  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)?!x.value:x.value)}));
+  const am=f[1]; const fi=am?flyAt(am.controls):-1;
+  expect(am?.modal && am.title==="Auto Mod" && fi>=0 && moduleOn("fly")===!was, "Auto Mod: toggles turn checks on and off");
+  const pd=am.controls[fi+1];
+  expect(pd?.type==="dropdown" && pd.label.includes("Punishment") && pd.items[pd.value]==="Kick" && pd.items.includes("Ban forever") && !pd.items.includes("Mute"), "under each check: a Punishment dropdown on its current setting (fly: Kick)");
+  const sp=am.controls.findIndex(x=>x.type==="toggle" && x.label.includes("Anti-Spam"));
+  expect(am.controls[sp+1].items.includes("Mute") && am.controls[sp+1].items[am.controls[sp+1].value]==="Mute", "chat checks can also Mute");
+  const ns=am.controls.findIndex(x=>x.type==="toggle" && x.label.includes("Name Spoof"));
+  expect(am.controls[ns+1]?.type==="toggle", "Name Spoof has no punishment to pick (always kicks)");
+  expect(am.controls.at(-1).label.includes("Reset"), "last switch resets");
   expect(f[2]?.title==="Rubedo Settings", "back to the menu after saving");
-  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===c.length-1)}));
-  expect(moduleOn("fly")===true, "Reset puts every check back to its default");
+  // fly → Ban 1 day
+  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)+1?x.items.indexOf("Ban 1 day"):x.value)}));
+  expect(moduleConfig("fly").action==="ban" && moduleConfig("fly").banMinutes===1440 && actionLevel("fly")==="ban", "pick Ban 1 day: fly now bans");
+  { const k=shown.length; responses.push({selection:24}); world.afterEvents.itemUse.fire({source:staff,itemStack:new ItemStack("rubedo:gui")}); await tick(6);
+    const sp2=shown[k+1]; const lab=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+    const flyPane=sp2?.buttons.find(b=>lab(b).includes("Fly") && lab(b).includes("Ban"));
+    expect(!!flyPane && lab(flyPane).includes("ban for 1d"), "the chest settings page shows it: Fly's pane says Ban (black) for 1 day"); }
+  const cheat=makePlayer("FlyGuy"); join(cheat); run(2); commands.length=0;
+  flag(cheat,"fly","test",40); run(3);
+  expect(kicked("FlyGuy") && commands.find(c=>c.startsWith('kick "FlyGuy"')).includes("banned"), "a flyer is now banned instead of kicked");
+  cmd("unban",null,"FlyGuy"); run(1); leave(cheat);
+  // back to Kick (the config.js default) removes the override
+  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)+1?x.items.indexOf("Kick"):x.value)}));
+  expect(moduleConfig("fly").action==="kick" && db_settings.get("action.fly")===undefined, "picking the default again removes the in-game change");
+  // spam → No punishment, then reset
+  await viaMenu(staff,0,(c)=>{ const s2=c.findIndex(x=>x.type==="toggle" && x.label.includes("Anti-Spam")); return {formValues:c.map((x,i)=>i===s2+1?0:x.value)}; });
+  expect(moduleConfig("spam").action==="none" && actionLevel("spam")==="none", "spam set to No punishment: white pane");
+  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===c.length-1 ? true : x.value)}));
+  expect(moduleOn("fly")===true && moduleConfig("spam").action==="mute", "Reset puts every check and punishment back to its default");
   // Banned items
   f=await viaMenu(staff,1,0,{formValues:["diamond_hoe"]});
   expect(isItemBanned("minecraft:diamond_hoe") && f[3]?.buttons.some(b=>b.text.includes("diamond_hoe")), "Banned Items: type an item to ban it");

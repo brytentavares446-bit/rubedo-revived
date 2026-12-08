@@ -25,6 +25,8 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   diamond (`-gui get`) or `-gui chest`. **`-report <player> <reason>`**: members can
   report players; staff get an alert and see them in `-reports` or the menu.
   **Nuker now bans** (forever) instead of kicking: it's too dangerous for a kick.
+  **Pick each check's punishment in game** (Rubedo Settings → Auto Mod); the chest
+  GUI's settings page shows it as the pane colour.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -196,7 +198,7 @@ button menu from the original Rubedo. Staff only.
 
 | Button | What it does |
 | --- | --- |
-| **Auto Mod** | Every check with an on/off switch, and its punishment next to it. Last switch: reset to defaults |
+| **Auto Mod** | Every check with an on/off switch, and right under it a **Punishment** dropdown: No punishment, Mute (chat checks), Kick, Ban 1 day, Ban 7 days or Ban forever. Last switch: reset everything to defaults |
 | **Banned Items** | Type an item to ban it, ban the one in your hand, or tap one to unban it |
 | **Chat** | Slow mode (beta build) |
 | **Reports** | Player reports, newest first. Open one to see who, why and when, view their inventory, or dismiss it |
@@ -284,7 +286,8 @@ icon and a glass pane under it:
   | 🟥 red | kick (they can rejoin) | fly, speed, reach, combat, illegal items, name spoof |
   | ⬛ black | ban | crasher, gamemode, nuker |
 
-  The colours follow each check's `action` in `config.js`, and the bottom row
+  The colours follow each check's punishment (set in Rubedo Settings → Auto Mod,
+  or `action` in `config.js`), and the bottom row
   has a colour key. Set `GUI_SETTINGS_PANES = "onoff"` for the old green/red
   switches; the colours are in `GUI_ACTION_COLORS`.
 

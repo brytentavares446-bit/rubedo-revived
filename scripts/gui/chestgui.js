@@ -1,7 +1,7 @@
 import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
 import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
-import { isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
+import { moduleConfig, isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
 import { ban, unban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
 import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
@@ -210,9 +210,9 @@ const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 
 /** @param {string} name */
 function actionText(name) {
-  const m = /** @type {any} */ (MODULES)[name] ?? {};
+  const m = moduleConfig(name);
   if (!m.action || m.action === "none") return m.vl === undefined ? "§7Action: block / remove" : "§7Action: flag only (alerts staff)";
-  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${m.banMinutes} min` : "ban") : m.action === "mute" ? `mute for ${m.muteMinutes ?? 5} min` : m.action;
+  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${formatMs(m.banMinutes * 60000)}` : "ban forever") : m.action === "mute" ? `mute for ${m.muteMinutes ?? 5} min` : m.action;
   return `§7Action: §c${what}§7 at ${m.vl} violations`;
 }
 
@@ -221,10 +221,9 @@ function actionText(name) {
  * @param {string} name @returns {keyof typeof GUI_ACTION_COLORS}
  */
 export function actionLevel(name) {
-  const a0 = /** @type {any} */ (MODULES)[name]?.action;
-  if (name === "chatFilter" || name === "spam" || a0 === "mute") return "chat";
   if (name === "nameSpoof") return "kick"; // kicked on join
-  const a = /** @type {any} */ (MODULES)[name]?.action;
+  const a = moduleConfig(name).action;
+  if (a === "mute") return "chat";
   return a === "ban" ? "ban" : a === "kick" ? "kick" : "none";
 }
 const LEVELS = {
@@ -271,7 +270,7 @@ function settingsPage(viewer) {
       slots[at + 9] = {
         name: `${LEVELS[lvl].label} §r§7- ${info.name} ${on ? "§a[ON]" : "§c[OFF]"}`,
         icon: icon(GUI_ACTION_COLORS[lvl], "minecraft:glass_pane"),
-        lore: [LEVELS[lvl].text, LEVELS[lvl].text2, actionText(name), "", status, on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
+        lore: [LEVELS[lvl].text, LEVELS[lvl].text2, actionText(name), "§8Change it: -gui → Auto Mod", "", status, on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
         action: toggle,
       };
     }
