@@ -630,7 +630,10 @@ if (!BETA_MODE) {
     const { isItemBanned } = await import("../scripts/core/itembans.js");
     let fm=await fromMenu(gm,40);
     expect(label(fm[0].buttons[40]).includes("Banned Items") && fm[1].buttons.some(b=>label(b).includes("All *_spawn_egg")), "menu → Banned Items lists the banned items");
-    expect(fm[0].buttons[40].icon!==fm[0].buttons[49].icon, "Banned Items (nether star) doesn't look like Close (barrier)");
+    expect(fm[0].buttons[40].icon!==fm[0].buttons[48].icon, "Banned Items (nether star) doesn't look like Close (barrier)");
+    expect(label(fm[0].buttons[48]).includes("Close") && label(fm[0].buttons[50]).includes("Rubedo Settings") && !label(fm[0].buttons[49]).includes("Close"), "main menu: Close moved left (48), Rubedo Settings on its right (50)");
+    { const ui=await fromMenu(gm,50); await tick(3);
+      expect(ui[1]?.title==="Rubedo Settings" && ui[1].buttons.some(b=>b.text.includes("Auto Mod")), "the chest's Rubedo Settings button opens the button menu"); }
     const eggSlot=fm[1].buttons.findIndex(b=>label(b).includes("*_spawn_egg"));
     fm=await fromMenu(gm,40,eggSlot); run(1);
     expect(!isItemBanned("minecraft:creeper_spawn_egg"), "clicking a banned item unbans it");

@@ -13,6 +13,7 @@ import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } 
 import { db_settings, db_bans } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
+import { openSettingsMenu } from "./menu.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
 
@@ -177,7 +178,13 @@ function menuPage(viewer) {
     ],
     action: isAdmin(viewer) ? () => (locked ? toggleLockdown(viewer, false) : show(viewer, lockdownConfirmPage(viewer))) : undefined,
   };
-  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  slots[48] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  slots[50] = {
+    name: "§e§lRubedo Settings §r§7(menu)",
+    icon: icon("minecraft:enchanted_book", "minecraft:book"),
+    lore: ["§7The button menu: Auto Mod,", "§7Banned Items, Chat, Reports,", "§7Lockdown and Appeal Link", "§7(same as -gui)", "", "§eClick to open"],
+    action: () => openSettingsMenu(viewer),
+  };
   return { title: TITLE, slots };
 }
 

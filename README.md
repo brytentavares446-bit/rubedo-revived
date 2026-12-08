@@ -223,6 +223,7 @@ to see that player's inventory.
    * **Anti-Cheat Settings**: every check with an ON/OFF switch (see below)
    * **Chat**: switch your chat channel (see [Chat channels](#chat-channels-beta-build))
    * **Quick Ban**, **Banned Items** and **Lockdown** (see [below](#lockdown-quick-ban-and-banned-items))
+   * **Rubedo Settings** (bottom row, right of Close): opens the [button menu](#rubedo-settings-and-reports)
 3. **Inventory Viewer** shows **a head for every online player**, with their
    gamemode, position and flags.
 4. Click a head to see **that player's inventory in the chest**: main inventory,
