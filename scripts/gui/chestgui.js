@@ -197,7 +197,7 @@ export const MODULE_INFO = {
   fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"] },
   speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
   gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
-  nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Kicks players with fake or", "invalid names"] },
+  nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Fake or invalid names (Toolbox", "spoof, duplicates), on join"] },
   nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking blocks too fast"] },
   place: { icon: "minecraft:scaffolding", name: "Placing", desc: ["Banned blocks and blocks placed", "out of reach"] },
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
@@ -221,7 +221,6 @@ function actionText(name) {
  * @param {string} name @returns {keyof typeof GUI_ACTION_COLORS}
  */
 export function actionLevel(name) {
-  if (name === "nameSpoof") return "kick"; // kicked on join
   const a = moduleConfig(name).action;
   if (a === "mute") return "chat";
   return a === "ban" ? "ban" : a === "kick" ? "kick" : "none";

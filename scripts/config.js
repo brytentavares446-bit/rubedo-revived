@@ -106,7 +106,7 @@ export const MODULES = {
   fly: { enabled: true, action: "kick", vl: 30, damageOnSetback: false },
   speed: { enabled: true, action: "kick", vl: 40 },
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
-  nameSpoof: { enabled: true },
+  nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
   place: { enabled: true, action: "none", vl: 0 },
   reach: { enabled: true, action: "kick", vl: 20 },

@@ -103,7 +103,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
 | `gamemode` | Non-staff in creative/spectator | change cancelled. 1h ban if found anyway |
-| `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join |
+| `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
 | `nuker` | Breaking faster than 70 ms or >15/s, breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
 | `place` | Placing banned blocks | remove block |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |

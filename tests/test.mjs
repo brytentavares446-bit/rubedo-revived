@@ -790,7 +790,7 @@ if (!BETA_MODE) {
   const sp=am.controls.findIndex(x=>x.type==="toggle" && x.label.includes("Anti-Spam"));
   expect(am.controls[sp+1].items.includes("Mute") && am.controls[sp+1].items[am.controls[sp+1].value]==="Mute", "chat checks can also Mute");
   const ns=am.controls.findIndex(x=>x.type==="toggle" && x.label.includes("Name Spoof"));
-  expect(am.controls[ns+1]?.type==="toggle", "Name Spoof has no punishment to pick (always kicks)");
+  expect(am.controls[ns+1]?.type==="dropdown" && am.controls[ns+1].items[am.controls[ns+1].value]==="Kick" && !am.controls[ns+1].items.includes("Mute"), "Name Spoof has a Punishment dropdown too (default Kick)");
   expect(am.controls.at(-1).label.includes("Reset"), "last switch resets");
   expect(f[2]?.title==="Rubedo Settings", "back to the menu after saving");
   // fly → Ban 1 day
@@ -807,6 +807,18 @@ if (!BETA_MODE) {
   // back to Kick (the config.js default) removes the override
   f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)+1?x.items.indexOf("Kick"):x.value)}));
   expect(moduleConfig("fly").action==="kick" && db_settings.get("action.fly")===undefined, "picking the default again removes the in-game change");
+  // name spoof → Ban 7 days
+  { const nsAt=(c)=>c.findIndex(x=>x.type==="toggle" && x.label.includes("Name Spoof"));
+    await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===nsAt(c)+1?x.items.indexOf("Ban 7 days"):x.value)}));
+    expect(moduleConfig("nameSpoof").action==="ban" && actionLevel("nameSpoof")==="ban", "pick Ban 7 days for Name Spoof");
+    commands.length=0; const bad=makePlayer("Evil<Name"); join(bad); run(3);
+    expect(commands.some(c=>c.startsWith('kick "Evil<Name"') && c.includes("banned")) && cmd("bans",op).message.includes("Evil<Name"), "an invalid name is now banned");
+    cmd("unban",null,"Evil<Name"); run(1); leave(bad);
+    commands.length=0; const dup=makePlayer("Mod"); join(dup); run(3);
+    expect(commands.some(c=>c.startsWith('kick "Mod"') && !c.includes("banned")) && !cmd("bans",op).message.includes("Mod"), "a duplicate name is only kicked, so the real player isn't banned");
+    leave(dup);
+    await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===nsAt(c)+1?x.items.indexOf("Kick"):x.value)}));
+    expect(moduleConfig("nameSpoof").action==="kick", "Name Spoof back to Kick"); }
   // spam → No punishment, then reset
   await viaMenu(staff,0,(c)=>{ const s2=c.findIndex(x=>x.type==="toggle" && x.label.includes("Anti-Spam")); return {formValues:c.map((x,i)=>i===s2+1?0:x.value)}; });
   expect(moduleConfig("spam").action==="none" && actionLevel("spam")==="none", "spam set to No punishment: white pane");

@@ -64,7 +64,7 @@ export function moduleOn(name) {
   return typeof override === "boolean" ? override : !!MODULES[name]?.enabled;
 }
 
-/** Modules whose punishment can be changed in game (nameSpoof always kicks on join) */
+/** Modules whose punishment can be changed in game */
 export const PUNISHABLE = /** @type {(keyof typeof MODULES)[]} */ (Object.keys(MODULES).filter((n) => "vl" in /** @type {any} */ (MODULES)[n]));
 /** Chat checks: the only ones that can mute */
 export const CHAT_MODULES = ["chatFilter", "spam"];

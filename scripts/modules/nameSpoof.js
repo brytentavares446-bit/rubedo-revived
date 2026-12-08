@@ -1,13 +1,17 @@
 import { world } from "@minecraft/server";
-import { kick, moduleOn } from "../core/utils.js";
+import { kick, moduleOn, moduleConfig, alertStaff } from "../core/utils.js";
+import { ban } from "../moderation/ban.js";
+import { toMs } from "../core/time.js";
 
 /**
  * Minecraft Bedrock Anti NameSpoof
  * @license MIT
  * @author Smell of curry (original), Rubedo Revived
  * --------------------------------------------------------------------------
- * Kicks players whose gamertag is invalid by Xbox rules, uses the Toolbox
- * spoof name, or duplicates someone already online.
+ * Catches players whose gamertag is invalid by Xbox rules, uses the Toolbox
+ * spoof name, or duplicates someone already online. The punishment is set
+ * in Rubedo Settings → Auto Mod (default: kick). A duplicate name is only
+ * ever kicked: banning it would also ban the real player with that name.
  * --------------------------------------------------------------------------
  */
 
@@ -20,11 +24,20 @@ const TOOLBOX_NAME = "§c§k§m§A§r§cToolbox Gamer§k§mA§r";
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   if (!initialSpawn || !moduleOn("nameSpoof")) return;
   const gamertag = player.name;
-  const fail = () => {
-    console.warn(`[Rubedo] Kicking invalid gamertag '${gamertag}'`);
-    kick(player, ["§cYou have been kicked!", `§aReason: §f'${gamertag}' is Invalid`, "§fThis Server requires you to have a valid gamertag!"]);
+  /** @param {string} why @param {boolean} [kickOnly] */
+  const fail = (why, kickOnly = false) => {
+    const cfg = moduleConfig("nameSpoof");
+    const action = kickOnly && cfg.action === "ban" ? "kick" : cfg.action ?? "kick";
+    console.warn(`[Rubedo] Name spoof: '${gamertag}' (${why}), action ${action}`);
+    if (action === "ban") {
+      ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: nameSpoof (${why})`);
+      alertStaff(`§c${gamertag} was banned for nameSpoof §7(${why})`);
+    } else if (action === "kick") {
+      kick(player, ["§cYou have been kicked!", `§aReason: §f'${gamertag}' is Invalid`, "§fThis Server requires you to have a valid gamertag!"]);
+      alertStaff(`§c${gamertag} was kicked for nameSpoof §7(${why})`);
+    } else alertStaff(`§e${gamertag}§7 failed §cnameSpoof§7 (${why}) §8(no punishment set)`);
   };
-  if (gamertag === TOOLBOX_NAME) return fail();
-  if (!VALID_GAMERTAG.test(gamertag)) return fail();
-  if (world.getPlayers({ name: gamertag }).length > 1) return fail();
+  if (gamertag === TOOLBOX_NAME) return fail("Toolbox spoof name");
+  if (!VALID_GAMERTAG.test(gamertag)) return fail("invalid gamertag");
+  if (world.getPlayers({ name: gamertag }).length > 1) return fail("name already online", true);
 });
