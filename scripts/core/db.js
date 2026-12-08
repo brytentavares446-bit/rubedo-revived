@@ -61,6 +61,7 @@ export const db_mutes = new Table("mutes");
 export const db_freezes = new Table("freezes");
 export const db_regions = new Table("regions");
 export const db_settings = new Table("settings");
+export const db_reports = new Table("reports");
 
 /** Tables reachable from -database (like SA.tables in Smelly API) */
-export const TABLES = { bans: db_bans, mutes: db_mutes, freezes: db_freezes, regions: db_regions, settings: db_settings, items: new Table("items") };
+export const TABLES = { bans: db_bans, mutes: db_mutes, freezes: db_freezes, regions: db_regions, settings: db_settings, reports: db_reports, items: new Table("items") };

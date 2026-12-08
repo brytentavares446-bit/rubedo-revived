@@ -69,7 +69,7 @@ export function makeAdmin(player) {
   player.addTag(ADMIN_TAG);
   remember(player, "function");
   console.warn(`[Rubedo] ${player.name} became a Rubedo admin (/function rubedo/op)`);
-  player.sendMessage(`${PREFIX} §aYou are now a Rubedo admin. Use §e-op <player>§a to add staff, §e-gui§a for the GUI.\n§7Undo with /function rubedo/deop or /tag @s remove ${ADMIN_TAG}`);
+  player.sendMessage(`${PREFIX} §aYou are now a Rubedo admin. Use §e-op <player>§a to add staff, §e-gui§a for Rubedo Settings, §e-gui get§a for the chest GUI diamond.\n§7Undo with /function rubedo/deop or /tag @s remove ${ADMIN_TAG}`);
 }
 
 /** @param {Player} p */

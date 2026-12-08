@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===35 && Object.keys(reg.enums).length===9 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===37 && Object.keys(reg.enums).length===10 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -431,8 +431,8 @@ if (!BETA_MODE) {
 {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
   const gm=makePlayer("Gm"); gm.addTag(STAFF_TAG); join(gm); run(1);
-  const r=cmd("gui",gm); run(1);
-  expect(r.status===0 && gm.inv[0]?.typeId==="rubedo:gui", "-gui gives the GUI item");
+  const r=cmd("gui",gm,"get"); run(1);
+  expect(r.status===0 && gm.inv[0]?.typeId==="rubedo:gui", "-gui get gives the GUI item");
   const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
   // right-click the GUI item, then pick "Inventory Viewer" in the main menu (slot 20)
   const useGui=()=>{ responses.unshift({selection:20}); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); };
@@ -459,8 +459,8 @@ if (!BETA_MODE) {
   expect(shown[n+3] && shown[n+3].buttons.filter(b=>label(b).includes("Click to view inventory")).length===heads.length, "back arrow returns to the player list");
   // busy (chat open) -> retried
   n=shown.length; responses.push({canceled:true,cancelationReason:"UserBusy"});
-  cmd("gui",gm,"open"); await tick(15);
-  expect(shown.length-n===2, "-gui open waits until chat is closed");
+  cmd("gui",gm,"chest"); await tick(15);
+  expect(shown.length-n===2, "-gui chest waits until chat is closed");
   // ── taking / giving items
   const { canMoveItems } = await import("../scripts/gui/chestgui.js");
   expect(canMoveItems(gm,bob) && !canMoveItems(gm,staff) && canMoveItems(op,staff) && !canMoveItems(gm,gm), "staff can move normal players' items; only admins can move staff items");
@@ -729,6 +729,92 @@ if (!BETA_MODE) {
   expect(!gm.msgs.some(m=>m.includes("Two Rubedo packs")), "no duplicate warning with one pack (own heartbeat ignored)");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:instance",message:"someoneelse|2.2.5"}); run(20*60);
   expect(gm.msgs.some(m=>m.includes("Two Rubedo packs") && m.includes("v2.2.5")), "staff are warned when a second Rubedo pack is running");
+}
+
+// ── Rubedo Settings form (-gui) + reports
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const { moduleOn } = await import("../scripts/core/utils.js");
+  const { isItemBanned } = await import("../scripts/core/itembans.js");
+  const { getAppealLink } = await import("../scripts/moderation/ban.js");
+  const { openReports } = await import("../scripts/moderation/report.js");
+  const viaMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const rep=makePlayer("Reporter"); const ben=makePlayer("Talking Ben3117"); join(rep); join(ben); run(2);
+  // reports
+  const sm=staff.msgs.length;
+  let rr=cmd("report",rep,[ben],"Flying in survival"); run(1);
+  expect(rr===undefined && rep.msgs.some(m=>m.includes("report on") && m.includes("Talking Ben3117")), "a member can -report a player");
+  expect(staff.msgs.slice(sm).some(m=>m.includes("REPORT") && m.includes("Reporter") && m.includes("Flying in survival")), "online staff get an alert");
+  expect(cmd("reports",staff).message.includes("Talking Ben3117") && cmd("reports",staff).message.includes("Flying in survival"), "-reports lists it");
+  expect(cmd("reports",rep).status===1, "members can't read reports");
+  cmd("report",rep,[rep],"me"); run(1);
+  expect(rep.msgs.at(-1).includes("can't report yourself"), "you can't report yourself");
+  cmd("report",rep,[bob],"spam"); run(1);
+  expect(rep.msgs.at(-1).includes("wait") && openReports().length===1, "members wait 60s between reports");
+  const realNow2=Date.now; Date.now=()=>realNow2()+61000;
+  cmd("report",rep,[ben],"again"); run(1);
+  expect(rep.msgs.at(-1).includes("already reported") && openReports().length===1, "the same report isn't filed twice");
+  Date.now=realNow2;
+  expect(cmd("report",null,[ben],"x").status===1, "the console can't file reports");
+  // -gui opens the settings form, not the chest
+  let f=await viaMenu(staff);
+  const main=f[0];
+  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===5, "-gui opens Rubedo Settings (a button list)");
+  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Chest GUI");
+  expect(main.buttons.every(b=>!b.icon || b.icon.startsWith("textures/")), "buttons have texture icons");
+  expect(main.buttons[1].icon==="textures/items/nether_star", "Banned Items uses the nether star here too");
+  expect(!main.buttons.some(b=>/Lockdown|Appeal/.test(b.text)), "staff don't see admin-only buttons");
+  f=await viaMenu(op);
+  expect(f[0].buttons.some(b=>b.text.includes("Lockdown")) && f[0].buttons.some(b=>b.text.includes("Appeal Link")), "admins see Lockdown and Appeal Link");
+  const um=rep.msgs.length; f=await viaMenu(rep);
+  expect(f.length===0, "members can't open the settings");
+  // busy (chat open) -> retried
+  f=await viaMenu(staff,{canceled:true,cancelationReason:"UserBusy"});
+  expect(f.length===2 && f[1].title==="Rubedo Settings", "-gui waits until chat is closed");
+  // Auto Mod toggles
+  const was=moduleOn("fly");
+  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===2?!x.value:x.value)}));
+  expect(f[1]?.modal && f[1].title==="Auto Mod" && f[1].controls[2].label.includes("Fly") && moduleOn("fly")===!was, "Auto Mod: toggles turn checks on and off");
+  expect(f[1].controls.some(c=>c.label.includes("§ckick")||c.label.includes("§4ban")) && f[1].controls.at(-1).label.includes("Reset"), "each toggle shows its punishment; last one resets");
+  expect(f[2]?.title==="Rubedo Settings", "back to the menu after saving");
+  f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===c.length-1)}));
+  expect(moduleOn("fly")===true, "Reset puts every check back to its default");
+  // Banned items
+  f=await viaMenu(staff,1,0,{formValues:["diamond_hoe"]});
+  expect(isItemBanned("minecraft:diamond_hoe") && f[3]?.buttons.some(b=>b.text.includes("diamond_hoe")), "Banned Items: type an item to ban it");
+  const bm=staff.msgs.length; f=await viaMenu(staff,1,0,{formValues:["bad item!!"]});
+  expect(staff.msgs.slice(bm).some(m=>m.includes("isn't an item ID")), "nonsense item names are refused");
+  const lst=(await viaMenu(staff,1))[1]; const hoe=lst.buttons.findIndex(b=>b.text.includes("diamond_hoe"));
+  f=await viaMenu(staff,1,hoe,0);
+  expect(!isItemBanned("minecraft:diamond_hoe") && f[2]?.title==="Unban item?", "tap a banned item, then Unban");
+  // Reports in the menu
+  f=await viaMenu(staff,3,0);
+  expect(f[1]?.title==="Reports" && f[2]?.title.includes("Talking Ben3117") && f[2].body.includes("Flying in survival") && f[2].body.includes("online"), "Reports: open one to see who, why and when");
+  expect(f[2].buttons[0].text.includes("inventory"), "online players' inventory is one tap away");
+  f=await viaMenu(staff,3,0,1);
+  expect(openReports().length===0 && f[3]?.title==="Reports", "Dismiss removes the report");
+  // Appeal link (admin)
+  const apIdx=(await viaMenu(op))[0].buttons.findIndex(b=>b.text.includes("Appeal"));
+  f=await viaMenu(op,apIdx,{formValues:["https://discord.gg/rubedo"]});
+  expect(getAppealLink()==="https://discord.gg/rubedo", "admins can change the appeal link");
+  commands.length=0; const bnd=makePlayer("Banned1"); join(bnd); cmd("ban",op,[bnd],undefined,undefined,"test"); run(2);
+  expect(commands.some(c=>c.startsWith('kick "Banned1"') && c.includes("discord.gg/rubedo")), "the ban screen shows the new appeal link");
+  cmd("unban",null,"Banned1"); run(1);
+  f=await viaMenu(op,apIdx,{formValues:[""]});
+  expect(getAppealLink().includes("your-server"), "empty = back to the config.js link");
+  // Chat (slow mode)
+  f=await viaMenu(staff,2,(c)=>({formValues:[c[0].items.indexOf("5 seconds")]}));
+  if (BETA_MODE) {
+    const { getSlowMode } = await import("../scripts/moderation/spam.js");
+    expect(f[1]?.modal && getSlowMode()===5, "Chat: pick a slow mode");
+    await viaMenu(staff,2,{formValues:[0]});
+    expect(getSlowMode()===0, "slow mode back off");
+  } else expect(f[1] && !f[1].modal && f[1].body.includes("beta build"), "Chat: explains slow mode needs the beta build");
+  // chest GUI button
+  f=await viaMenu(staff,4);
+  expect(f[1] && f[1].buttons.length===54, "Chest GUI button opens the chest GUI");
+  cmd("reports",op,"clear"); run(1);
+  leave(rep); leave(ben); leave(bnd);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

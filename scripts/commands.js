@@ -14,6 +14,8 @@ import { toggleSpectate } from "./moderation/spectate.js";
 import { showInventory, inventoryLines } from "./moderation/inv.js";
 import { op, deop, listStaff, canOp, canPunish } from "./moderation/staff.js";
 import { giveGuiItem, openGui } from "./gui/chestgui.js";
+import { openSettingsMenu } from "./gui/menu.js";
+import { fileReport, openReports, clearReports } from "./moderation/report.js";
 import { reportDuplicate } from "./core/instance.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
 import { getSlowMode, setSlowMode } from "./moderation/spam.js";
@@ -40,7 +42,8 @@ export const ENUMS = {
   "rubedo:dbaction": ["get", "set", "delete", "clear", "list"],
   "rubedo:dbtable": Object.keys(TABLES),
   "rubedo:itemaction": ["savehand", "get", "list", "delete"],
-  "rubedo:guiaction": ["get", "open"],
+  "rubedo:guiaction": ["open", "get", "chest"],
+  "rubedo:reportaction": ["list", "clear"],
   "rubedo:chatmode": CHAT_MODES,
   "rubedo:lockdown": ["on", "off", "status"],
 };
@@ -507,17 +510,70 @@ export const COMMANDS = [
   },
   {
     name: "gui",
-    description: "Get the Rubedo GUI item (right-click it), or -gui open to open the chest GUI directly",
+    aliases: ["settings", "menu"],
+    description: "Open Rubedo Settings. -gui get gives the GUI diamond, -gui chest opens the chest GUI",
     optional: [["rubedo:guiaction", T.Enum]],
-    run: (origin, action = "get") => {
+    examples: [
+      [[], "open Rubedo Settings (Auto Mod, Banned Items, Reports...)"],
+      [["get"], "get the Rubedo GUI diamond: right-click it for the chest GUI"],
+      [["chest"], "open the chest GUI (inventories, ender chests, quick ban)"],
+    ],
+    run: (origin, action = "open") => {
       const p = senderOf(origin);
       if (!p) return err("Only players can use the GUI");
-      if (action === "open") {
-        system.run(() => openGui(p)); // waits until chat is closed
-        return ok("§aClose chat to see the GUI");
+      if (action === "get") {
+        system.run(() => giveGuiItem(p));
+        return ok("§aHold the §bRubedo GUI§a diamond and right-click to open the chest GUI");
       }
-      system.run(() => giveGuiItem(p));
-      return ok("§aHold the §bRubedo GUI§a and right-click to open it");
+      if (action === "chest") {
+        system.run(() => openGui(p)); // waits until chat is closed
+        return ok("§aClose chat to see the chest GUI");
+      }
+      system.run(() => openSettingsMenu(p)); // waits until chat is closed
+      return ok("§aClose chat to see Rubedo Settings");
+    },
+  },
+  {
+    name: "report",
+    public: true,
+    description: "Report a player to staff (anyone can use this)",
+    mandatory: [["player", T.PlayerSelector], ["reason", T.String]],
+    examples: [
+      [["Steve", "Flying in survival"], "staff get an alert and can see it in -reports"],
+      [["Talking Ben3117", "Spamming chat"], "names with spaces work in chat"],
+    ],
+    run: (origin, sel, reason) => {
+      const p = senderOf(origin);
+      if (!p) return err("Only players can report. Staff: use -reports to see them");
+      const list = players(sel);
+      if (list.length !== 1) return err(list.length ? "Report one player at a time" : "That player isn't online");
+      const target = list[0];
+      system.run(() => reply(origin, `${PREFIX} ${fileReport(p, target, reason).message}`));
+      return undefined;
+    },
+  },
+  {
+    name: "reports",
+    description: "See player reports (newest first), or -reports clear to dismiss them all",
+    optional: [["rubedo:reportaction", T.Enum]],
+    examples: [
+      [[], "list open reports"],
+      [["clear"], "dismiss every report"],
+    ],
+    run: (origin, action = "list") => {
+      if (action === "clear") {
+        const by = byName(origin);
+        system.run(() => {
+          const n = clearReports();
+          reply(origin, `§aDismissed ${n} report${n === 1 ? "" : "s"}`);
+          if (n) alertAdmins(`§e${by}§7 dismissed all ${n} reports`);
+        });
+        return undefined;
+      }
+      const list = openReports();
+      if (!list.length) return ok("§aNo open reports");
+      const lines = list.slice(0, 10).map((r) => `§c${r.target}§7 by §f${r.by}§8 (${formatMs(Date.now() - r.at)} ago)§7: §f${r.reason}`);
+      return ok([`§e${list.length} open report${list.length === 1 ? "" : "s"}:`, ...lines, ...(list.length > 10 ? [`§8...and ${list.length - 10} more (Rubedo Settings → Reports)`] : [])].join("\n"));
     },
   },
   {

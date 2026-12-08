@@ -1,6 +1,6 @@
 import { world, system, Player } from "@minecraft/server";
 import { APPEAL_LINK, MODULES } from "../config.js";
-import { db_bans } from "../core/db.js";
+import { db_bans, db_settings } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
 import { kick, setPunishHandler, alertStaff } from "../core/utils.js";
 import { mute, MUTE_SUPPORTED } from "./mute.js";
@@ -52,6 +52,19 @@ function getBan(player) {
   return data;
 }
 
+/** The appeal link on the ban screen: set in-game (Rubedo Settings → Appeal Link) or APPEAL_LINK in config.js */
+export function getAppealLink() {
+  const v = db_settings.get("appeal");
+  return typeof v === "string" && v ? v : APPEAL_LINK;
+}
+/** Empty = back to the config.js link. @param {string} link */
+export function setAppealLink(link) {
+  const v = (link ?? "").trim().replace(/§./g, "").slice(0, 100);
+  if (v) db_settings.set("appeal", v);
+  else db_settings.delete("appeal");
+  return getAppealLink();
+}
+
 /** @param {Player} player */
 function enforce(player) {
   const data = getBan(player);
@@ -62,7 +75,7 @@ function enforce(player) {
       "§cYou have been banned!",
       `§aReason: §f${data.reason}`,
       `§fExpiry: §b${data.expire ? formatMs(data.expire - Date.now()) : "Forever"}`,
-      `§fAppeal at: §b${APPEAL_LINK}`,
+      `§fAppeal at: §b${getAppealLink()}`,
     ],
     () => {
       // Kick failed: this is the world host / owner. Like original Rubedo, lift the ban.

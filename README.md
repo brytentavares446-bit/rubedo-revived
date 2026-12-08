@@ -19,6 +19,11 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   Chat features need the beta build. New **Banned Players** page in the GUI: who's
   banned, why, by whom and for how long; click one to unban. **Player names fill
   themselves in** in chat commands: `-kick Talk` finds `Talking Ben3117`.
+  **Rubedo Settings**: `-gui` (or `-settings`) now opens the settings menu from the
+  original Rubedo, a list of buttons: Auto Mod, Banned Items, Chat, Reports, and for
+  admins Lockdown and an **in-game Appeal Link**. The chest GUI is still there: the
+  diamond (`-gui get`) or `-gui chest`. **`-report <player> <reason>`**: members can
+  report players; staff get an alert and see them in `-reports` or the menu.
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -183,12 +188,33 @@ Operator to people you trust. Operators also skip the anti-cheat checks (they
 could `/gamemode` or `/give` anyway). Set `OPERATORS_ARE_STAFF = true` in
 `config.js` to make every operator staff automatically.
 
+## Rubedo Settings and reports
+
+`-gui` (or `-settings`, or `/rubedo:gui`) opens **Rubedo Settings**, the
+button menu from the original Rubedo. Staff only.
+
+| Button | What it does |
+| --- | --- |
+| **Auto Mod** | Every check with an on/off switch, and its punishment next to it. Last switch: reset to defaults |
+| **Banned Items** | Type an item to ban it, ban the one in your hand, or tap one to unban it |
+| **Chat** | Slow mode (beta build) |
+| **Reports** | Player reports, newest first. Open one to see who, why and when, view their inventory, or dismiss it |
+| **Lockdown** | Admins only. Same as `-lockdown` |
+| **Appeal Link** | Admins only. The link on the ban screen (your Discord or website). Empty = the one in `config.js` |
+| **Chest GUI** | Opens the chest GUI below |
+
+**Reports:** anyone, members too, can run `-report <player> <reason>`
+(`/rubedo:report` on the normal build). Online staff get an alert straight away,
+and reports are saved, so staff who join later see them with `-reports` or in
+the menu. Members wait 60 seconds between reports and can't report the same
+player twice. `-reports clear` dismisses them all.
+
 ## Chest GUI
 
 The chest GUI from the later Rubedo: player heads in a double chest, click one
 to see that player's inventory.
 
-1. Staff run `-gui` (or `/rubedo:gui`) to get the **Rubedo GUI** item, a
+1. Staff run `-gui get` (or `/rubedo:gui get`) to get the **Rubedo GUI** item, a
    glowing diamond that says "Right Click Me". It's also in the creative
    menu, but non-staff lose it automatically.
 2. Hold it and right-click (on mobile, tap). The **main menu** opens:
@@ -269,7 +295,7 @@ violations"); click the icon or the pane to turn it on or off. **Reset to defaul
 same setting as `-module <name> <true|false>`; admins are told about every
 change and it's logged to the console.
 
-`-gui open` opens it without the item (it appears once you close chat).
+`-gui chest` opens it without the item (it appears once you close chat).
 
 The chest is a form drawn to look like a chest
 ([Chest-UI](https://github.com/Herobrine643928/Chest-UI)), not a real
@@ -400,7 +426,9 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`â
 | `-mute <player> [length] [unit] [reason]` | Mute (beta) |
 | `-unmute <name>` / `-mutes` | Unmute / list mutes |
 | `-freeze <player> [reason]` / `-unfreeze <player>` | Lock movement |
-| `-gui [open]` | Get the GUI item (`open`: open the GUI directly) |
+| `-gui [open\|get\|chest]` (`-settings`) | Open Rubedo Settings (`get`: the chest GUI diamond, `chest`: open the chest GUI) |
+| `-report <player> <reason>` | Report a player to staff. **Anyone can use it** |
+| `-reports [list\|clear]` | See player reports, or dismiss them all |
 | `-chat [normal\|staff\|admin]` | Switch your chat channel (see [Chat channels](#chat-channels-beta-build)) |
 | `-spectate` | Toggle spectator, restoring your previous gamemode |
 | `-inv <player>` | View inventory, armor and enchants |

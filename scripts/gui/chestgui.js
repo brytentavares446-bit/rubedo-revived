@@ -184,7 +184,7 @@ function menuPage(viewer) {
 // ── Anti-cheat settings ──────────────────────────────────────────────
 
 /** What each module is, for the settings page */
-const MODULE_INFO = {
+export const MODULE_INFO = {
   cbe: { icon: "minecraft:command_block", name: "Illegal Items (CBE)", desc: ["Removes hacked items: banned blocks,", "over-stacked, over-enchanted, crash names"] },
   crasher: { icon: "minecraft:tnt", name: "Crasher", desc: ["Catches teleports to huge coordinates", "used to crash servers"] },
   fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"] },
@@ -213,7 +213,7 @@ function actionText(name) {
  * How bad the punishment is, for the pane colour.
  * @param {string} name @returns {keyof typeof GUI_ACTION_COLORS}
  */
-function actionLevel(name) {
+export function actionLevel(name) {
   const a0 = /** @type {any} */ (MODULES)[name]?.action;
   if (name === "chatFilter" || name === "spam" || a0 === "mute") return "chat";
   if (name === "nameSpoof") return "kick"; // kicked on join
