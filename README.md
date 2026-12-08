@@ -27,6 +27,10 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   **Nuker now bans** (forever) instead of kicking: it's too dangerous for a kick.
   **Pick each check's punishment in game** (Rubedo Settings → Auto Mod); the chest
   GUI's settings page shows it as the pane colour.
+  **Roles:** Member, Staff, Admin, Co-Owner and Owner, plus **custom roles** (a chat
+  rank like `[VIP]` with Member, Staff or Admin access). Give them with
+  `-role <player> <role>`, the **Roles** name tag in the chest GUI, or Rubedo
+  Settings → Roles. Roles show in chat (`[Owner] <Steve> hi`, beta build).
 * **v2.12.0:** **`/function rubedo/start`**: first-time setup. Like installing an
   antivirus, it "unpacks" Rubedo with a progress bar, checks each part, then shows
   a welcome message with what Rubedo does and what to do next. Operators are
@@ -167,7 +171,7 @@ two levels, both plain tags:
 
 | Level | Tag | How you get it | Can do |
 |---|---|---|---|
-| **Admin** | `Op` | `/function rubedo/op` (makes *you* an admin) | everything, incl. `-op`/`-deop` others and punishing staff |
+| **Admin** | `Op` | `/function rubedo/op` (makes *you* an admin; the first one is the Owner, see [Roles](#roles)) | everything, incl. `-op`/`-deop` others and punishing staff |
 | **Staff** | `Staff` | an admin runs `-op <player>` | moderation commands, `-gui`, alerts. Can't op anyone |
 
 Removing:
@@ -182,6 +186,41 @@ Removing:
 `-ops` lists staff and admins. Staff can't ban/mute/freeze other staff,
 admins or operators; only admins and the console can. The console can also run
 `rubedo:op "Name"`.
+
+### Roles
+
+| Role | Tags | Can do | Can give |
+|---|---|---|---|
+| **Member** | none | play, `-report`, `-role`, `-roles` | nothing |
+| **Staff** | `Staff` | moderation, `-gui`, alerts | nothing |
+| **Admin** | `Op` | everything | Staff (and Member-access custom roles) |
+| **Co-Owner** | `Op` + `CoOwner` | everything | Admin and below |
+| **Owner** | `Op` + `Owner` | everything. Only one | Co-Owner and below, and can hand over ownership |
+
+* The **first** player to run `/function rubedo/op` becomes the **Owner**; later
+  ones become Admin. If the Owner is deopped, the next one to run it is Owner.
+* You can only change the role of players **below** you, and only give roles
+  below yours. So an Admin can't ban, deop or change another Admin, a Co-Owner
+  or the Owner. The console can do anything.
+* The Owner hands over ownership with `-role <player> Owner` and becomes Co-Owner.
+* **Custom roles** are chat ranks like `[VIP]` or `[Builder]`, with a colour and
+  an access level: **Member** (rank only), **Staff** or **Admin**. You can only
+  make roles with less access than yours. A player has one role at a time;
+  deleting a role makes its players members.
+
+```
+-role                          # your role
+-role Steve Admin              # give a role
+-roles                         # every role and who's online with it
+-rolecreate VIP member gold    # a gold [VIP] rank
+-rolecreate Helper staff aqua  # [Helper] with staff access
+-roledelete VIP
+```
+
+In the chest GUI, the **Roles** name tag (bottom row, middle) opens the roles:
+your role on the left, then Member, Staff, Admin, Co-Owner and Owner. Click a
+role, then a player, to give it. Custom roles are made and given in
+**Rubedo Settings → Roles** (`-gui`).
 
 **Important:** `/function` and `/tag` work for anyone who can run commands, so
 the real gate is the world's permissions. Set the world's default permission
@@ -202,6 +241,7 @@ button menu from the original Rubedo. Staff only.
 | **Banned Items** | Type an item to ban it, ban the one in your hand, or tap one to unban it |
 | **Chat** | Slow mode (beta build) |
 | **Reports** | Player reports, newest first. Open one to see who, why and when, view their inventory, or dismiss it |
+| **Roles** | Your role, give roles, make/edit/delete custom roles (see [Roles](#roles)) |
 | **Lockdown** | Admins only. Same as `-lockdown` |
 | **Appeal Link** | Admins only. The link on the ban screen (your Discord or website). Empty = the one in `config.js` |
 | **Chest GUI** | Opens the chest GUI below |
@@ -225,7 +265,8 @@ to see that player's inventory.
    * **Anti-Cheat Settings**: every check with an ON/OFF switch (see below)
    * **Chat**: switch your chat channel (see [Chat channels](#chat-channels-beta-build))
    * **Quick Ban**, **Banned Items** and **Lockdown** (see [below](#lockdown-quick-ban-and-banned-items))
-   * **Rubedo Settings** (bottom row, right of Close): opens the [button menu](#rubedo-settings-and-reports)
+   * **Roles** (name tag, bottom middle): give roles (see [Roles](#roles))
+   * **Rubedo Settings** (bottom row, right of Roles): opens the [button menu](#rubedo-settings-and-reports)
 3. **Inventory Viewer** shows **a head for every online player**, with their
    gamemode, position and flags.
 4. Click a head to see **that player's inventory in the chest**: main inventory,
@@ -434,6 +475,10 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`�
 | `-gui [open\|get\|chest]` (`-settings`) | Open Rubedo Settings (`get`: the chest GUI diamond, `chest`: open the chest GUI) |
 | `-report <player> <reason>` | Report a player to staff. **Anyone can use it** |
 | `-reports [list\|clear]` | See player reports, or dismiss them all |
+| `-role [player] [role]` | See your role or someone's, or give a role. **Anyone can look** |
+| `-roles` | Every role and who's online with it |
+| `-rolecreate <name> [member\|staff\|admin] [colour]` | Make a custom role (admins and above) |
+| `-roledelete <name>` | Delete a custom role |
 | `-chat [normal\|staff\|admin]` | Switch your chat channel (see [Chat channels](#chat-channels-beta-build)) |
 | `-spectate` | Toggle spectator, restoring your previous gamemode |
 | `-inv <player>` | View inventory, armor and enchants |

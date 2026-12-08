@@ -16,13 +16,13 @@ function mkContainer(size){const a=new Array(size).fill(undefined);return{size,g
 const dimension={id:"minecraft:overworld",getBlock:(l)=>mkBlock(l.x,l.y,l.z,dimension),getEntities:(o)=>entities.filter(e=>!o?.type||e.typeId===o.type),
   spawnItem(item,l){guard("spawnItem");},particles:0,spawnParticle(){this.particles++},
   spawnEntity(type,l){guard("spawnEntity");const inv=mkContainer(54);let owner;const e={id:"ent-"+(++entN),typeId:type,location:{...l},dimension,isValid:true,nameTag:"",tags:new Set(),
-    addTag(t){this.tags.add(t)},hasTag(t){return this.tags.has(t)},triggerEvent(n){this.events=[...(this.events??[]),n]},teleport(loc){this.location={...loc}},remove(){this.isValid=false;entities.splice(entities.indexOf(this),1)},
+    addTag(t){this.tags.add(t)},hasTag(t){return this.tags.has(t)},getTags(){return [...this.tags]},removeTag(t){return this.tags.delete(t)},triggerEvent(n){this.events=[...(this.events??[]),n]},teleport(loc){this.location={...loc}},remove(){this.isValid=false;entities.splice(entities.indexOf(this),1)},
     get owner(){return owner},getComponent(c){if(c==="minecraft:inventory")return{container:inv};if(c==="minecraft:tameable")return{tame(p){owner=p;return true},get isTamed(){return !!owner},get tamedToPlayer(){return owner}};return undefined}};
     entities.push(e);return e},
   runCommand(c){ if(readOnly) throw new Error("read-only"); commands.push(c); const m=c.match(/^kick "([^"]+)"/); if(m&&kickFails.has(m[1])) return {successCount:0}; return {successCount:1}}};
 export const players=[];
 const guard=(name)=>{ if(readOnly) throw new Error(`${name} not allowed in read-only mode`); };
-export const world={
+export const world={sendMessage(m){for(const p of players)p.sendMessage(m)},
   getPlayers:(o)=>o?.name?players.filter(p=>p.name===o.name):[...players], getAllPlayers:()=>[...players], getDimension:()=>dimension,
   getDynamicProperty:(k)=>props.get(k), setDynamicProperty(k,v){guard("setDynamicProperty"); v===undefined?props.delete(k):props.set(k,v)}, getDynamicPropertyIds:()=>[...props.keys()],
   afterEvents:{playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
@@ -46,7 +46,7 @@ export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined)
   const p=Object.assign(Object.create(Player.prototype),{id:"id-"+name,name,typeId:"minecraft:player",isValid:true,location:{x:0.5,y:64,z:0.5},dimension,
    isOnGround:true,isFlying:false,isGliding:false,isInWater:false,isSwimming:false,isClimbing:false,isSneaking:false,
    tags:new Set(),gm:"Survival",playerPermissionLevel:0,msgs:[],effects:{},inv,ender,health:{currentValue:20,effectiveMax:20,setCurrentValue(v){this.currentValue=v}},
-   hasTag(t){return this.tags.has(t)},addTag(t){this.tags.add(t)},removeTag(t){this.tags.delete(t)},
+   hasTag(t){return this.tags.has(t)},getTags(){return [...this.tags]},removeTag(t){return this.tags.delete(t)},addTag(t){this.tags.add(t)},removeTag(t){this.tags.delete(t)},
    getGameMode(){return this.gm},setGameMode(g){guard("setGameMode");this.gm=g},getEffect(id){return this.effects[id]},
    sendMessage(m){this.msgs.push(m)},teleport(l){guard("teleport");this.location={...l};this.tp=(this.tp||0)+1},applyDamage(){},
    getHeadLocation(){return{x:this.location.x,y:this.location.y+1.62,z:this.location.z}},view:{x:0,y:0,z:1},getViewDirection(){return this.view},

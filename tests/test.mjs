@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===37 && Object.keys(reg.enums).length===10 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===41 && Object.keys(reg.enums).length===11 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -256,7 +256,7 @@ if (BETA_MODE) {
   const a1=say(sl,"first"); const a2=say(sl,"second"); run(1);
   expect(!a1.cancel && a2.cancel && sl.msgs.at(-1).includes("wait"), "slow mode: second message within 5s is blocked");
   const s1=say(staff,"staff one"); const s2=say(staff,"staff two");
-  expect(!s1.cancel && !s2.cancel, "staff aren't limited by slow mode");
+  run(1); expect((!s1.cancel||staff.msgs.some(m=>m.includes("<Mod> staff one"))) && (!s2.cancel||staff.msgs.some(m=>m.includes("<Mod> staff two"))), "staff aren't limited by slow mode");
   expect(cmd("slowmode",staff).message.includes("5s"), "-slowmode shows the current setting");
   cmd("slowmode",staff,0); run(1);
   const a3=say(sl,"third"); expect(!a3.cancel, "-slowmode 0 turns it off");
@@ -329,7 +329,7 @@ if (BETA_MODE) {
   chat(op,"-chat"); run(2); chat(op,"admins only here"); run(2);
   expect(said(op,"[Admin] §eOwner§7: §fadmins only here") && !said(staff,"admins only here") && !said(bob,"admins only here"), "-chat toggles admins into admin chat: staff and players don't see it");
   chat(op,"-chat normal"); run(2); let pub=world.beforeEvents.chatSend.fire({sender:op,message:"hello all",cancel:false});
-  expect(!pub.cancel, "-chat normal goes back to public chat");
+  run(1); expect(bob.msgs.some(m=>m.includes("§4[Owner]§r <Owner> hello all")), "-chat normal goes back to public chat, with the role in front: [Owner] <Owner> hello all");
   staff.removeTag(STAFF_TAG); pub=world.beforeEvents.chatSend.fire({sender:staff,message:"still staff?",cancel:false}); run(1);
   expect(!pub.cancel, "losing staff switches you back to normal chat"); staff.addTag(STAFF_TAG);
   chat(staff,"-chat normal"); run(2);
@@ -361,7 +361,8 @@ if (BETA_MODE) {
   chat(bob,"arse"); chat(bob,"arse!"); run(2);
   { const { getMute } = await import("../scripts/moderation/mute.js"); expect(getMute(bob) && bob.msgs.some(m=>m.includes("muted for 5m (chat filter)")), "chat filter mutes after 3 blocked messages"); }
   chat(staff,"-unmute bob"); chat(staff,"-module spam true"); run(2);
-  c=chat(staff,"arse"); expect(!c.cancel, "staff bypass chat filter");
+  c=chat(staff,"arse"); run(1); expect(staff.msgs.some(m=>m.includes("§b[Staff]§r <Mod> arse")), "staff bypass chat filter (and show [Staff])");
+  { const m0=chat(eve2,"just a member"); expect(!m0.cancel, "members have no role tag: their chat is untouched"); }
   chat(staff,"-module chatFilter false"); run(2);
   // database / itemdb
   chat(staff,"-db set settings motd \"hello world\""); run(2);
@@ -764,8 +765,8 @@ if (!BETA_MODE) {
   // -gui opens the settings form, not the chest
   let f=await viaMenu(staff);
   const main=f[0];
-  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===5, "-gui opens Rubedo Settings (a button list)");
-  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Chest GUI");
+  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===6, "-gui opens Rubedo Settings (a button list)");
+  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Chest GUI");
   expect(main.buttons.every(b=>!b.icon || b.icon.startsWith("textures/")), "buttons have texture icons");
   expect(main.buttons[1].icon==="textures/items/nether_star", "Banned Items uses the nether star here too");
   expect(!main.buttons.some(b=>/Lockdown|Appeal/.test(b.text)), "staff don't see admin-only buttons");
@@ -856,10 +857,85 @@ if (!BETA_MODE) {
     expect(getSlowMode()===0, "slow mode back off");
   } else expect(f[1] && !f[1].modal && f[1].body.includes("beta build"), "Chat: explains slow mode needs the beta build");
   // chest GUI button
-  f=await viaMenu(staff,4);
+  f=await viaMenu(staff,5);
   expect(f[1] && f[1].buttons.length===54, "Chest GUI button opens the chest GUI");
   cmd("reports",op,"clear"); run(1);
   leave(rep); leave(ben); leave(bnd);
+}
+
+// ── Roles: Member < Staff < Admin < Co-Owner < Owner, plus custom roles
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const { roleOf } = await import("../scripts/moderation/roles.js");
+  const { permLevel, isStaff, isAdmin } = await import("../scripts/core/utils.js");
+  const { canPunish } = await import("../scripts/moderation/staff.js");
+  const asO=(p)=>({sourceType:"Entity",sourceEntity:p,initiator:p});
+  expect(roleOf(op).id==="owner" && op.hasTag("Owner"), "the first /function rubedo/op becomes the Owner");
+  expect(roleOf(staff).id==="staff", "-op players are Staff");
+  const mk=(n)=>{ const p=makePlayer(n); join(p); return p; };
+  const cee=mk("Cee"), dee=mk("Dee"), ell=mk("Ell"), fan=mk("Fan"); run(2);
+  expect(cmd("role",fan).message.includes("Member"), "anyone can see their role with -role");
+  expect(cmd("role",fan,[ell],"Staff").status===1, "members can't give roles");
+  let rr=cmd("role",op,[cee],"Co-Owner"); run(1);
+  expect(rr===undefined && roleOf(cee).id==="coowner" && isAdmin(cee), "Owner makes Cee Co-Owner");
+  cmd("role",cee,[dee],"admin"); run(1);
+  expect(roleOf(dee).id==="admin", "Co-Owner gives Admin");
+  expect(cmd("role",dee,[ell],"Admin").status===1, "an Admin can't give Admin (only roles below theirs)");
+  cmd("role",dee,[ell],"staff"); run(1);
+  expect(roleOf(ell).id==="staff", "an Admin gives Staff");
+  expect(cmd("role",dee,[cee],"member").status===1 && roleOf(cee).id==="coowner", "nobody can change someone at or above their role");
+  expect(cmd("role",cee,[dee],"owner").status===1, "only the Owner hands over ownership");
+  expect(cmd("deop",dee,"Cee").status===1 && isAdmin(cee), "an Admin can't -deop a Co-Owner");
+  cmd("role",cee,[ell],"admin"); run(1);
+  expect(!canPunish(asO(dee),ell) && !canPunish(asO(dee),cee) && canPunish(asO(cee),dee) && canPunish(asO(op),cee), "Admins can't ban other Admins or higher; higher roles can");
+  // ownership hand-over
+  cmd("role",op,[cee],"owner"); run(1);
+  expect(roleOf(cee).id==="owner" && roleOf(op).id==="coowner", "the Owner hands over ownership and becomes Co-Owner");
+  cmd("role",cee,[op],"owner"); run(1);
+  expect(roleOf(op).id==="owner" && roleOf(cee).id==="coowner", "and back");
+  // custom roles
+  const fm=fan.msgs.length;
+  cmd("rolecreate",dee,"VIP","member","gold"); run(1);
+  expect(dee.msgs.slice(-4).some(m=>m.includes("Made the role") && m.includes("§6[VIP]")), "-rolecreate VIP member gold");
+  cmd("rolecreate",dee,"Boss","admin","red"); run(1);
+  expect(dee.msgs.slice(-4).some(m=>m.includes("less access than yours")), "Admins can't make roles with Admin access");
+  expect(cmd("rolecreate",dee,"X","member","rainbow").status===1, "unknown colours are refused");
+  cmd("role",dee,[fan],"vip"); run(1);
+  expect(fan.hasTag("rubedo:role:vip") && permLevel(fan)===0 && roleOf(fan).name==="VIP", "a member-access custom role is just a rank");
+  cmd("rolecreate",cee,"Helper","staff","aqua"); run(1); cmd("role",cee,[fan],"Helper"); run(1);
+  expect(isStaff(fan) && !isAdmin(fan) && roleOf(fan).name==="Helper" && !fan.hasTag("rubedo:role:vip"), "a staff-access custom role gives staff access (one role at a time)");
+  expect(cmd("roles",fan).message.includes("Helper") && cmd("roles",fan).message.includes("Fan"), "-roles lists every role and who has it");
+  cmd("roledelete",cee,"Helper"); run(1);
+  expect(!isStaff(fan) && roleOf(fan).id==="member", "deleting a role makes its players members");
+  if (BETA_MODE) {
+    const chat=(p,message)=>world.beforeEvents.chatSend.fire({sender:p,message,cancel:false});
+    cmd("role",dee,[fan],"vip"); run(1); chat(fan,"hi all"); run(1);
+    expect(bob.msgs.some(m=>m.includes("§6[VIP]§r <Fan> hi all")), "custom roles show in chat: [VIP] <Fan> hi all");
+  }
+  // chest GUI: Roles (name tag) at the bottom of the main menu
+  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+  let g=await fromMenu(cee,49);
+  const rp=g[1];
+  expect(label(g[0].buttons[49]).includes("Roles") && rp && label(rp.buttons[19]).includes("You:") && label(rp.buttons[19]).includes("Co-Owner"), "main menu → Roles (name tag); left: your role");
+  expect(["Member","Staff","Admin","Co-Owner","Owner"].every((n,i)=>label(rp.buttons[21+i]).includes(n)) && rp.buttons[20].icon===rp.buttons[26].icon && rp.buttons[20].icon===rp.buttons[18].icon && rp.buttons[20].icon!==rp.buttons[19].icon, "middle row: pane, you, pane, Member, Staff, Admin, Co-Owner, Owner, pane");
+  expect(label(rp.buttons[24]).includes("can't give") && label(rp.buttons[22]).includes("Click"), "roles you can't give say so");
+  g=await fromMenu(cee,49,22);
+  const fanSlot=g[2]?.buttons.findIndex(b=>label(b).includes("§eFan§r"));
+  expect(fanSlot>0 && label(g[2].buttons[fanSlot]).includes("make them"), "click Staff: pick a player");
+  g=await fromMenu(cee,49,22,fanSlot); run(1);
+  expect(roleOf(fan).id==="staff" && g[3] && label(g[3].buttons[19]).includes("You:"), "clicking the player gives the role, back to Roles");
+  // settings UI: Roles
+  const viaMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  let u=await viaMenu(cee,4);
+  expect(u[1]?.title==="Roles" && u[1].body.includes("Co-Owner") && u[1].buttons.some(b=>b.text.includes("[VIP]")), "Settings → Roles lists your role and the custom roles");
+  u=await viaMenu(cee,4,1,(c)=>({formValues:["Builder",c[1].items.findIndex(x=>x.includes("Green")),1]}));
+  expect(roleOf(fan).id==="staff" && (await import("../scripts/core/utils.js")).customRoles().some(r=>r.name==="Builder" && r.color==="§a" && r.level===1), "make a custom role in the UI (name, colour, access)");
+  u=await viaMenu(cee,4,0,(c)=>({formValues:[c[0].items.findIndex(x=>x.startsWith("Ell")),c[1].items.findIndex(x=>x.includes("Builder"))]}));
+  expect(roleOf(ell).name==="Builder", "give a role in the UI");
+  u=await viaMenu(fan,4);
+  expect(u[1] && !u[1].buttons.some(b=>b.text.includes("Give a role")), "staff can look but not change roles");
+  for (const p of [cee,dee,ell,fan]) leave(p);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

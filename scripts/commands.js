@@ -12,11 +12,12 @@ import { freeze, unfreeze } from "./moderation/freeze.js";
 import { createRegion, getAllRegions, regionAt, removeRegionAt, setRegionPermission, PERMISSION_KEYS } from "./moderation/region.js";
 import { toggleSpectate } from "./moderation/spectate.js";
 import { showInventory, inventoryLines } from "./moderation/inv.js";
-import { op, deop, listStaff, canOp, canPunish } from "./moderation/staff.js";
+import { op, deop, deopBlocked, listStaff, canOp, canPunish } from "./moderation/staff.js";
 import { giveGuiItem, openGui } from "./gui/chestgui.js";
 import { openSettingsMenu } from "./gui/menu.js";
 import { fileReport, openReports, clearReports } from "./moderation/report.js";
 import { reportDuplicate } from "./core/instance.js";
+import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
 import { getSlowMode, setSlowMode } from "./moderation/spam.js";
 import { banItem, unbanItem, allBans, liftedBans, normalizeId } from "./core/itembans.js";
@@ -44,6 +45,7 @@ export const ENUMS = {
   "rubedo:itemaction": ["savehand", "get", "list", "delete"],
   "rubedo:guiaction": ["open", "get", "chest"],
   "rubedo:reportaction": ["list", "clear"],
+  "rubedo:roleaccess": ["member", "staff", "admin"],
   "rubedo:chatmode": CHAT_MODES,
   "rubedo:lockdown": ["on", "off", "status"],
 };
@@ -223,12 +225,102 @@ export const COMMANDS = [
     },
   },
   {
+    name: "role",
+    public: true,
+    description: "See your role, someone's role, or give a role: -role <player> <role>",
+    optional: [["player", T.PlayerSelector], ["role", T.String]],
+    examples: [
+      [[], "see your own role"],
+      [["Steve", "Admin"], "make Steve an Admin (Co-Owners and the Owner can)"],
+      [["Talking Ben3117", "VIP"], "give a custom role"],
+    ],
+    run: (origin, sel, roleName) => {
+      const me = senderOf(origin);
+      const list = players(sel);
+      if (!sel) {
+        if (!me) return err("The console has no role. Use -role <player> <role>");
+        const r = roleOf(me);
+        return ok(`§7Your role: ${r.color}§l${r.name}§r §7- ${r.desc}`);
+      }
+      if (list.length !== 1) return err(list.length ? "One player at a time" : "That player isn't online");
+      const target = list[0];
+      if (!roleName) {
+        const r = roleOf(target);
+        return ok(`§f${target.name}§7: ${r.color}§l${r.name}§r §7- ${r.desc}`);
+      }
+      const role = findRole(roleName);
+      if (!role) return err(`No role called "${roleName}". Roles: ${allRoles().map((r) => r.name).join(", ")}`);
+      const why = whyNot(me, target, role);
+      if (why) return err(why);
+      const by = byName(origin);
+      system.run(() => {
+        setRole(target, role, by);
+        reply(origin, `§aGave §f${target.name}§a the role ${role.color}${role.name}`);
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "roles",
+    public: true,
+    description: "List every role and who's online with it",
+    run: () => {
+      const counts = roleCounts();
+      return ok(
+        allRoles()
+          .map((r) => `${r.color}§l${r.name}§r §8(${r.custom ? `custom, ${LEVEL_NAMES[r.level]} access` : `level ${r.level}`})§7 ${r.custom ? "" : `${r.desc} `}§f${(counts[r.id] ?? []).join(", ")}`)
+          .join("\n"),
+      );
+    },
+  },
+  {
+    name: "rolecreate",
+    opOnly: true,
+    description: "Make a custom role (a chat rank like [VIP]) with member, staff or admin access",
+    mandatory: [["name", T.String]],
+    optional: [["rubedo:roleaccess", T.Enum], ["color", T.String]],
+    examples: [
+      [["VIP", "member", "gold"], "a gold [VIP] rank with no extra access"],
+      [["Helper", "staff", "aqua"], "[Helper] with staff access (moderation)"],
+    ],
+    run: (origin, name, access = "member", color = "white") => {
+      const c = String(color).toLowerCase().replace(/[^a-z§0-9]/g, "");
+      const code = COLORS.find(([n, cc]) => n.toLowerCase().replace(/ /g, "") === c || cc === c || cc === `§${c}`)?.[1];
+      if (!code) return err(`Unknown colour "${color}". Colours: ${COLORS.map(([n]) => n.toLowerCase().replace(/ /g, "")).join(", ")}`);
+      const me = senderOf(origin);
+      const level = ["member", "staff", "admin"].indexOf(access);
+      system.run(() => {
+        const res = createRole(me, name, code, level);
+        reply(origin, typeof res === "string" ? `§c${res}` : `§aMade the role ${res.color}[${res.name}]§a. Give it with -role <player> ${res.name}`);
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "roledelete",
+    opOnly: true,
+    description: "Delete a custom role (players with it become members)",
+    mandatory: [["name", T.String]],
+    run: (origin, name) => {
+      const role = findRole(name);
+      if (!role || !role.custom) return err(`"${name}" isn't a custom role`);
+      const me = senderOf(origin);
+      system.run(() => {
+        const e = deleteRole(me, role.id);
+        reply(origin, e ? `§c${e}` : `§aDeleted the role §f[${role.name}]`);
+      });
+      return undefined;
+    },
+  },
+  {
     name: "deop",
     opOnly: true,
     description: "Remove Rubedo staff from a player (works offline)",
     mandatory: [["name", T.String]],
     run: (origin, name) => {
       const by = byName(origin);
+      const blocked = deopBlocked(name, senderOf(origin));
+      if (blocked) return err(blocked);
       system.run(() => reply(origin, deop(name, by) ? `§aDeopped §e${name}` : `§c${name} is not Rubedo staff`));
       return undefined;
     },

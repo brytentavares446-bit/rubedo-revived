@@ -11,6 +11,8 @@ import { openReports, getReport, dismissReport, clearReports } from "../moderati
 import { isLockdown, lockdownState, setLockdown } from "../moderation/lockdown.js";
 import { getAppealLink, setAppealLink } from "../moderation/ban.js";
 import { MODULE_INFO, openGui, openInventory } from "./chestgui.js";
+import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
+import { permLevel, customRoles } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -80,11 +82,12 @@ export function openSettingsMenu(player) {
     [`Banned Items\n§8${allBans().length} banned`, "textures/items/nether_star", () => openItemBans(player)],
     [`Chat\n§8Slow mode: ${slow ? `${slow}s` : "off"}`, "textures/items/book_writable", () => openChat(player)],
     [`${reports ? "§c" : ""}Reports\n§8${reports} open`, "textures/items/paper", () => openReportList(player)],
+    [`Roles\n§8You: ${roleOf(player).name}`, "textures/items/name_tag", () => openRolesMenu(player)],
   ];
   if (admin) {
     buttons.push(
       [`${lock ? "§c" : ""}Lockdown\n§8${lock ? "ON: only admins can join" : "off"}`, "textures/blocks/tnt_side", () => openLockdown(player)],
-      ["Appeal Link\n§8Shown on the ban screen", "textures/items/name_tag", () => openAppeal(player)],
+      ["Appeal Link\n§8Shown on the ban screen", "textures/items/sign", () => openAppeal(player)],
     );
   }
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
@@ -336,6 +339,132 @@ function openReport(player, id) {
     [`§7Player: §f${r.target} ${online ? "§a(online)" : "§8(offline)"}`, `§7Reported by: §f${r.by}`, `§7When: §f${formatMs(Date.now() - r.at)} ago`, "", `§7Reason: §f${r.reason}`].join("\n"),
     buttons,
   );
+}
+
+// ── Roles ────────────────────────────────────────────────────────────
+
+/** @param {Player} player */
+function openRolesMenu(player) {
+  const mine = permLevel(player);
+  const me = roleOf(player);
+  const counts = roleCounts();
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (mine >= 2) {
+    buttons.push(["§2Give a role\n§8To a player below you", undefined, () => openGiveRole(player)]);
+    buttons.push(["§2+ Make a custom role\n§8A chat rank like [VIP]", undefined, () => openCreateRole(player)]);
+  }
+  for (const r of customRoles()) {
+    buttons.push([`${r.color}[${r.name}]§r\n§8${LEVEL_NAMES[r.level]} access · ${(counts[r.id] ?? []).length} online`, undefined, () => openCustomRole(player, r.id)]);
+  }
+  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  const ladder = allRoles()
+    .filter((r) => !r.custom)
+    .map((r) => `${r.color}${r.name}§7: ${r.desc}`)
+    .join("\n");
+  menu(
+    player,
+    "Roles",
+    `§7Your role: ${me.color}§l${me.name}§r\n\n${ladder}\n\n§7Custom roles show in chat (like ${"§6[VIP]"}§7) and give Member, Staff or Admin access.${mine >= 2 ? "" : "\n§8Only admins and above can change roles."}`,
+    buttons,
+  );
+}
+
+/** Roles this player may give. @param {Player} player */
+function givableRoles(player) {
+  const mine = permLevel(player);
+  return allRoles().filter((r) => r.level < mine || (r.id === "owner" && mine === 4));
+}
+
+/** @param {Player} player @param {string} [onlyRole] */
+function openGiveRole(player, onlyRole) {
+  const targets = world.getPlayers().filter((p) => p.id !== player.id && permLevel(p) < permLevel(player));
+  const roles = onlyRole ? allRoles().filter((r) => r.id === onlyRole) : givableRoles(player);
+  if (!targets.length || !roles.length) {
+    return menu(player, "Give a role", "§7Nobody online is below your role.", [[BACK, undefined, () => openRolesMenu(player)]]);
+  }
+  const form = new ModalFormData()
+    .title("Give a role")
+    .dropdown("Player", targets.map((p) => `${p.name} §8(${roleOf(p).name})`))
+    .dropdown("Role", roles.map((r) => `${r.color}${r.name}`));
+  showForm(player, form, (res) => {
+    const target = targets[Number(res.formValues?.[0])];
+    const role = roles[Number(res.formValues?.[1])];
+    if (!target?.isValid || !role) return openRolesMenu(player);
+    const why = whyNot(player, target, role);
+    if (why) tell(player, `§c${why}`);
+    else {
+      setRole(target, role, player.name);
+      tell(player, `§aGave §f${target.name}§a the role ${role.color}${role.name}`);
+    }
+    openRolesMenu(player);
+  });
+}
+
+/** Access levels this player can put on a custom role (below their own, max Admin). @param {Player} player */
+function accessChoices(player) {
+  return [0, 1, 2].filter((l) => l < permLevel(player));
+}
+
+/** @param {Player} player */
+function openCreateRole(player) {
+  const levels = accessChoices(player);
+  const form = new ModalFormData()
+    .title("Make a custom role")
+    .textField("Name (shown in chat, up to 16 letters)", "VIP")
+    .dropdown("Colour", COLORS.map(([n, c]) => `${c}${n}`), { defaultValueIndex: 3 })
+    .dropdown("Access", levels.map((l) => `${LEVEL_NAMES[l]}${l === 0 ? " (rank only)" : l === 1 ? " (moderation)" : " (everything)"}`));
+  showForm(player, form, (res) => {
+    const [name, colorI, levelI] = res.formValues ?? [];
+    if (!String(name ?? "").trim()) return openRolesMenu(player);
+    const out = createRole(player, String(name), COLORS[Number(colorI)]?.[1] ?? "§f", levels[Number(levelI)] ?? 0);
+    tell(player, typeof out === "string" ? `§c${out}` : `§aMade the role ${out.color}[${out.name}]`);
+    openRolesMenu(player);
+  });
+}
+
+/** @param {Player} player @param {string} id */
+function openCustomRole(player, id) {
+  const r = customRoles().find((x) => x.id === id);
+  if (!r) return openRolesMenu(player);
+  const can = permLevel(player) > r.level && permLevel(player) >= 2;
+  const who = roleCounts()[r.id] ?? [];
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (can) {
+    buttons.push(
+      ["§2Give it to a player", undefined, () => openGiveRole(player, r.id)],
+      ["Change colour / access", undefined, () => openEditRole(player, r.id)],
+      [
+        "§cDelete this role",
+        undefined,
+        () => {
+          const e = deleteRole(player, r.id);
+          tell(player, e ? `§c${e}` : `§aDeleted the role §f[${r.name}]`);
+          openRolesMenu(player);
+        },
+      ],
+    );
+  }
+  buttons.push([BACK, undefined, () => openRolesMenu(player)]);
+  menu(player, `Role: ${r.name}`, `${r.color}§l[${r.name}]§r\n§7Access: §f${LEVEL_NAMES[r.level]}\n§7Online with it: §f${who.join(", ") || "nobody"}${can ? "" : "\n\n§8You can only change roles with less access than yours."}`, buttons);
+}
+
+/** @param {Player} player @param {string} id */
+function openEditRole(player, id) {
+  const r = customRoles().find((x) => x.id === id);
+  if (!r) return openRolesMenu(player);
+  const levels = accessChoices(player);
+  const form = new ModalFormData()
+    .title(`Edit ${r.name}`)
+    .dropdown("Colour", COLORS.map(([n, c]) => `${c}${n}`), { defaultValueIndex: Math.max(0, COLORS.findIndex(([, c]) => c === r.color)) })
+    .dropdown("Access", levels.map((l) => LEVEL_NAMES[l]), { defaultValueIndex: Math.max(0, levels.indexOf(r.level)) });
+  showForm(player, form, (res) => {
+    const [colorI, levelI] = res.formValues ?? [];
+    const e = editRole(player, id, { color: COLORS[Number(colorI)]?.[1], level: levels[Number(levelI)] });
+    if (e) tell(player, `§c${e}`);
+    openCustomRole(player, id);
+  });
 }
 
 // ── Admin only ───────────────────────────────────────────────────────

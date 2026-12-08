@@ -14,6 +14,7 @@ import { db_settings, db_bans } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { openSettingsMenu } from "./menu.js";
+import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
 
@@ -72,6 +73,7 @@ function playerHead(target, extra) {
 /** Players page: one head per online player. @param {Player} viewer @returns {Page} */
 function playersPage(viewer, pageNo = 0, mode = "view") {
   const banMode = mode === "ban";
+  const roleMode = mode.startsWith("role:") ? BUILTIN_ROLES.find((r) => `role:${r.id}` === mode) : undefined;
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   for (const s of BORDER) slots[s] = { name: "§r", icon: GLASS() };
@@ -81,7 +83,13 @@ function playersPage(viewer, pageNo = 0, mode = "view") {
   const page = Math.min(pageNo, pages - 1);
   all.slice(page * INNER.length, (page + 1) * INNER.length).forEach((p, i) => {
     const id = p.id;
-    if (!banMode) {
+    if (roleMode) {
+      const why = whyNot(viewer, p, roleMode);
+      const cur = roleOf(p);
+      slots[INNER[i]] = why
+        ? playerHead(p, [`§7Role: ${cur.color}${cur.name}`, "", `§8${why}`])
+        : { ...playerHead(p, [`§7Role: ${cur.color}${cur.name}`, "", `§eClick to make them ${roleMode.color}${roleMode.name}`]), action: () => giveRole(viewer, id, roleMode.id) };
+    } else if (!banMode) {
       slots[INNER[i]] = { ...playerHead(p, ["", "§eClick to view inventory"]), action: () => openInventory(viewer, id) };
     } else if (p.id === viewer.id) {
       slots[INNER[i]] = playerHead(p, ["", "§7This is you"]);
@@ -92,15 +100,84 @@ function playersPage(viewer, pageNo = 0, mode = "view") {
     }
   });
 
-  slots[4] = banMode
+  slots[4] = roleMode
+    ? { name: `${roleMode.color}§lGive ${roleMode.name} §r§7(${all.length} online)`, icon: icon("minecraft:name_tag"), lore: ["§7Click a player to give them", `§7the role ${roleMode.color}${roleMode.name}`, `§7Page ${page + 1}/${pages}`] }
+    : banMode
     ? { name: `§c§lQuick Ban §r§7(${all.length} online)`, icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"), lore: ["§7Click a player to ban them", `§7Page ${page + 1}/${pages}`] }
     : { name: `§b§lOnline Players §r§7(${all.length})`, icon: icon("minecraft:diamond"), lore: [`§7Page ${page + 1}/${pages}`] };
-  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  slots[45] = roleMode ? { name: "§e« Roles", icon: icon("minecraft:arrow"), action: () => openRoles(viewer) } : { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
   if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page - 1, mode) };
   if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openPlayers(viewer, page + 1, mode) };
   slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openPlayers(viewer, page, mode) };
   slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
-  return { title: `${TITLE} §8- ${banMode ? "Quick Ban" : "Players"}`, slots };
+  return { title: `${TITLE} §8- ${roleMode ? "Give a Role" : banMode ? "Quick Ban" : "Players"}`, slots };
+}
+
+// ── Roles ────────────────────────────────────────────────────────────
+
+/** A head for each built-in role, low to high */
+const ROLE_ICONS = {
+  member: ["minecraft:player_head"],
+  staff: ["minecraft:skeleton_skull"],
+  admin: ["minecraft:creeper_head"],
+  coowner: ["minecraft:piglin_head", "minecraft:zombie_head"],
+  owner: ["minecraft:dragon_head", "minecraft:wither_skeleton_skull"],
+};
+
+/**
+ * Roles page. Middle row: [pane] [you] [pane] [Member] [Staff] [Admin] [Co-Owner] [Owner] [pane].
+ * Click a role, then a player, to give it. Custom roles are managed in Rubedo Settings → Roles.
+ * @param {Player} viewer @returns {Page}
+ */
+function rolesPage(viewer) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const mine = roleOf(viewer);
+  const counts = roleCounts();
+  slots[4] = { name: "§e§lRoles", icon: icon("minecraft:name_tag"), lore: ["§7Click a role, then a player,", "§7to give it to them.", "§7You can give roles below yours,", "§7to players below you.", "", "§7Custom roles (like [VIP]):", "§7Rubedo Settings → Roles (-gui)"] };
+  slots[19] = {
+    name: `§fYou: ${mine.color}§l${mine.name}`,
+    icon: icon("minecraft:name_tag"),
+    enchanted: true,
+    lore: [`§7${mine.desc}`, "", ...(mine.level >= 2 ? [`§7You can give: ${BUILTIN_ROLES.filter((r) => r.level < mine.level).map((r) => `${r.color}${r.name}`).join("§7, ")}`] : ["§7You can't give roles"]), ...(mine.level === 4 ? ["§7and hand over §4Owner"] : [])],
+  };
+  BUILTIN_ROLES.forEach((r, i) => {
+    const can = mine.level >= 2 && (r.level < mine.level || (r.id === "owner" && mine.level === 4));
+    const who = counts[r.id] ?? [];
+    slots[21 + i] = {
+      name: `${r.color}§l${r.name}`,
+      icon: icon(...ROLE_ICONS[/** @type {keyof typeof ROLE_ICONS} */ (r.id)], "minecraft:player_head"),
+      enchanted: r.id === mine.id,
+      lore: [`§7${r.desc}`, "", `§7Online: §f${who.length ? who.slice(0, 6).join(", ") + (who.length > 6 ? ` +${who.length - 6}` : "") : "nobody"}`, "", can ? "§eClick, then pick a player" : "§8You can't give this role"],
+      action: can ? () => openPlayers(viewer, 0, `role:${r.id}`) : undefined,
+    };
+  });
+  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `${TITLE} §8- Roles`, slots };
+}
+
+/** @param {Player} viewer */
+function openRoles(viewer) {
+  show(viewer, rolesPage(viewer));
+}
+
+/** @param {Player} viewer @param {string} playerId @param {string} roleId */
+function giveRole(viewer, playerId, roleId) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  const role = BUILTIN_ROLES.find((r) => r.id === roleId);
+  if (!target || !role) {
+    viewer.sendMessage(`${PREFIX} §cThat player left`);
+    return openRoles(viewer);
+  }
+  const why = whyNot(viewer, target, role);
+  if (why) viewer.sendMessage(`${PREFIX} §c${why}`);
+  else {
+    setRole(target, role, viewer.name);
+    viewer.sendMessage(`${PREFIX} §aGave §f${target.name}§a the role ${role.color}${role.name}`);
+  }
+  openRoles(viewer);
 }
 
 // ── Main menu ────────────────────────────────────────────────────────
@@ -179,6 +256,13 @@ function menuPage(viewer) {
     action: isAdmin(viewer) ? () => (locked ? toggleLockdown(viewer, false) : show(viewer, lockdownConfirmPage(viewer))) : undefined,
   };
   slots[48] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  const myRole = roleOf(viewer);
+  slots[49] = {
+    name: "§e§lRoles",
+    icon: icon("minecraft:name_tag"),
+    lore: [`§7Your role: ${myRole.color}${myRole.name}`, "§7Member, Staff, Admin,", "§7Co-Owner and Owner", "", "§eClick to open"],
+    action: () => openRoles(viewer),
+  };
   slots[50] = {
     name: "§e§lRubedo Settings §r§7(menu)",
     icon: icon("minecraft:enchanted_book", "minecraft:book"),

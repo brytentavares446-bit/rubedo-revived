@@ -1,5 +1,5 @@
 import { world, system, Player, PlayerPermissionLevel } from "@minecraft/server";
-import { STAFF_TAG, ADMIN_TAG, PREFIX, MODULES, VL_DECAY, OPERATORS_ARE_STAFF } from "../config.js";
+import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, OPERATORS_ARE_STAFF } from "../config.js";
 import { db_settings } from "./db.js";
 
 /** @param {import("@minecraft/server").Entity | undefined} entity */
@@ -24,14 +24,63 @@ export function isOperator(player) {
   }
 }
 
-/** Rubedo admin (/function rubedo/op): may op/deop others. @param {Player} player */
+/** Role levels: what each role can do */
+export const LEVEL = { member: 0, staff: 1, admin: 2, coowner: 3, owner: 4 };
+/** Custom roles have a tag "rubedo:role:<id>" */
+export const CUSTOM_ROLE_TAG = "rubedo:role:";
+
+/** @typedef {{id: string, name: string, color: string, level: number}} CustomRole */
+/** @type {CustomRole[] | undefined} */
+let customCache;
+/** Custom roles (cached; they're checked often). @returns {CustomRole[]} */
+export function customRoles() {
+  if (!customCache) {
+    const v = db_settings.get("roles.custom");
+    customCache = Array.isArray(v) ? v : [];
+  }
+  return customCache;
+}
+/** @param {CustomRole[]} list */
+export function saveCustomRoles(list) {
+  db_settings.set("roles.custom", list);
+  customCache = list;
+}
+/** The one Owner. @returns {{id: string, name: string} | undefined} */
+export function ownerRecord() {
+  return db_settings.get("roles.owner") ?? undefined;
+}
+
+/** The custom role a player has, if any. @param {Player} player */
+export function customRoleOf(player) {
+  const tag = player.getTags().find((t) => t.startsWith(CUSTOM_ROLE_TAG));
+  if (!tag) return undefined;
+  const id = tag.slice(CUSTOM_ROLE_TAG.length);
+  return customRoles().find((r) => r.id === id);
+}
+
+/**
+ * What a player may do: 0 member, 1 staff, 2 admin, 3 co-owner, 4 owner.
+ * @param {Player} player
+ */
+export function permLevel(player) {
+  if (player.hasTag(OWNER_TAG) && ownerRecord()?.id === player.id) return LEVEL.owner;
+  if (player.hasTag(CO_OWNER_TAG) || player.hasTag(OWNER_TAG)) return LEVEL.coowner;
+  if (player.hasTag(ADMIN_TAG)) return LEVEL.admin;
+  let lvl = player.hasTag(STAFF_TAG) ? LEVEL.staff : LEVEL.member;
+  const custom = customRoleOf(player);
+  if (custom) lvl = Math.max(lvl, Math.min(custom.level, LEVEL.admin));
+  if (OPERATORS_ARE_STAFF && isOperator(player)) lvl = Math.max(lvl, LEVEL.staff);
+  return lvl;
+}
+
+/** Rubedo admin (/function rubedo/op): may op/deop others. Co-Owners and the Owner are admins too. @param {Player} player */
 export function isAdmin(player) {
-  return player.hasTag(ADMIN_TAG);
+  return permLevel(player) >= LEVEL.admin;
 }
 
 /** Rubedo staff: may use moderation commands and gets alerts. Admins are staff too. @param {Player} player */
 export function isStaff(player) {
-  return player.hasTag(STAFF_TAG) || isAdmin(player) || (OPERATORS_ARE_STAFF && isOperator(player));
+  return permLevel(player) >= LEVEL.staff;
 }
 
 /** Skips anti-cheat checks: staff, plus game operators (they can't be hacked into op). @param {Player} player */

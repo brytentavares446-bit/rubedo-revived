@@ -1,7 +1,8 @@
 import { world, system, Player, CustomCommandSource } from "@minecraft/server";
-import { STAFF_TAG, ADMIN_TAG, PREFIX } from "../config.js";
+import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX } from "../config.js";
 import { Table } from "../core/db.js";
-import { isAdmin, isStaff, isTrusted } from "../core/utils.js";
+import { isAdmin, isStaff, isTrusted, isOperator, permLevel, LEVEL, CUSTOM_ROLE_TAG } from "../core/utils.js";
+import { claimOwnerIfFree, releaseOwner } from "./roles.js";
 
 /**
  * Rubedo staff management.
@@ -40,19 +41,22 @@ export function canOp(origin) {
 
 /**
  * Can this origin ban/mute/freeze the target? Staff can't punish other staff,
- * admins or game operators; only admins and the console can.
+ * admins or game operators. Admins can, but only players below their role:
+ * an Admin can't ban another Admin, a Co-Owner or the Owner. The console can.
  * @param {import("@minecraft/server").CustomCommandOrigin} origin @param {Player} target
  */
 export function canPunish(origin, target) {
   if (!isTrusted(target)) return true;
   if (origin.sourceType === CustomCommandSource.Server) return true;
   const p = originPlayer(origin);
-  return !!p && isAdmin(p);
+  if (!p || !isAdmin(p)) return false;
+  const theirs = Math.max(permLevel(target), isOperator(target) ? LEVEL.staff : LEVEL.member);
+  return permLevel(p) > theirs;
 }
 
 /** @param {Player} p @param {string} by */
 function remember(p, by) {
-  db_staff.set(p.id, { name: p.name, nameLower: p.name.toLowerCase(), by, date: Date.now() });
+  db_staff.set(p.id, { name: p.name, nameLower: p.name.toLowerCase(), by, date: Date.now(), level: permLevel(p) });
   db_deop.delete(p.name.toLowerCase());
 }
 
@@ -66,6 +70,14 @@ export function op(target, by) {
 
 /** /function rubedo/op: make yourself an admin. @param {Player} player */
 export function makeAdmin(player) {
+  if (claimOwnerIfFree(player)) {
+    remember(player, "function");
+    return;
+  }
+  if (isAdmin(player)) {
+    player.sendMessage(`${PREFIX} §eYou're already a Rubedo admin or higher`);
+    return;
+  }
   player.addTag(ADMIN_TAG);
   remember(player, "function");
   console.warn(`[Rubedo] ${player.name} became a Rubedo admin (/function rubedo/op)`);
@@ -74,18 +86,33 @@ export function makeAdmin(player) {
 
 /** @param {Player} p */
 function stripTags(p) {
-  const had = p.hasTag(STAFF_TAG) || p.hasTag(ADMIN_TAG);
-  p.removeTag(STAFF_TAG);
-  p.removeTag(ADMIN_TAG);
+  const custom = p.getTags().filter((t) => t.startsWith(CUSTOM_ROLE_TAG));
+  const had = [STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG].some((t) => p.hasTag(t)) || custom.length > 0;
+  for (const t of [STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, ...custom]) p.removeTag(t);
+  releaseOwner(p.id);
   return had;
 }
 
-/** Deop by name (staff and admin); works for offline players too. @returns {boolean} whether they were staff */
+/**
+ * Can `actor` (undefined = console or yourself) deop this name? Only players below your role.
+ * @param {string} name @param {Player | undefined} actor @returns {string | undefined} why not
+ */
+export function deopBlocked(name, actor) {
+  if (!actor) return undefined;
+  const lower = name.toLowerCase();
+  const online = world.getPlayers().find((p) => p.name.toLowerCase() === lower);
+  if (online?.id === actor.id) return undefined;
+  const theirs = online ? permLevel(online) : Math.max(0, ...db_staff.values().filter((s) => s.nameLower === lower).map((s) => s.level ?? 1));
+  return theirs >= permLevel(actor) ? `${name} has the same role as you or higher: you can't deop them` : undefined;
+}
+
+/** Deop by name (every role); works for offline players too. @returns {boolean} whether they were staff */
 export function deop(name, by) {
   const lower = name.toLowerCase();
   let was = false;
   for (const key of db_staff.keys()) {
     if (db_staff.get(key)?.nameLower === lower) {
+      releaseOwner(key);
       db_staff.delete(key);
       was = true;
     }
@@ -117,7 +144,9 @@ export function listStaff() {
 /** Keep the table in sync with the tags (they can be changed with /tag). @param {Player} player */
 function sync(player) {
   if (isStaff(player)) {
-    if (!db_staff.get(player.id)) remember(player, "tag");
+    const s = db_staff.get(player.id);
+    if (!s) remember(player, "tag");
+    else if (s.level !== permLevel(player)) db_staff.set(player.id, { ...s, level: permLevel(player) });
   } else if (db_staff.get(player.id)) {
     db_staff.delete(player.id);
   }

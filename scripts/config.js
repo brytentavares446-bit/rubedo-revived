@@ -25,6 +25,21 @@ export const ADMIN_TAG = "Op";
 export const STAFF_TAG = "Staff";
 
 /**
+ * Roles, from low to high: Member, Staff, Admin, Co-Owner, Owner.
+ *   Co-Owner = admin + can give/take Admin. Tags "Op" + CO_OWNER_TAG.
+ *   Owner    = only one. The first player to run /function rubedo/op becomes
+ *              Owner; they can give Co-Owner and hand ownership over.
+ * Nobody can change the role of someone at or above their own role.
+ * Custom roles (chat ranks like [VIP], made in Rubedo Settings → Roles or with
+ * -rolecreate) give Member, Staff or Admin access.
+ */
+export const CO_OWNER_TAG = "CoOwner";
+export const OWNER_TAG = "Owner";
+
+/** Show roles in chat: "[Owner] <Steve> hi" (beta build only; members have none) */
+export const SHOW_ROLES_IN_CHAT = true;
+
+/**
  * false (default): game operators aren't Rubedo staff until opped. They are
  *   exempt from anti-cheat checks (they could /gamemode or /give anyway).
  * true: every game operator is automatically Rubedo staff.

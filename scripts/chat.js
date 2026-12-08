@@ -1,5 +1,6 @@
 import { world, system, Player, CustomCommandParamType as T, CustomCommandSource } from "@minecraft/server";
-import { CHAT_PREFIX } from "./config.js";
+import { CHAT_PREFIX, SHOW_ROLES_IN_CHAT } from "./config.js";
+import { rankTag } from "./moderation/roles.js";
 import { BETA } from "./core/beta.js";
 import { moduleOn, isTrusted, flag } from "./core/utils.js";
 import { toMs } from "./core/time.js";
@@ -212,6 +213,15 @@ if (BETA.chat) {
       data.cancel = true;
       system.run(() => sender.sendMessage("§cYour message was blocked by the chat filter"));
       flag(sender, "chatFilter", "blocked message");
+      return;
+    }
+
+    // 6. Role in front of the name: "[Owner] <Steve> hi"
+    const rank = SHOW_ROLES_IN_CHAT ? rankTag(sender) : "";
+    if (rank) {
+      data.cancel = true;
+      const line = `${rank}§r <${sender.name}> ${message}`;
+      system.run(() => world.sendMessage(line));
     }
   });
 }
