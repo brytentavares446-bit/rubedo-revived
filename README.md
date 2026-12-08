@@ -222,6 +222,17 @@ your role on the left, then Member, Staff, Admin, Co-Owner and Owner. Click a
 role, then a player, to give it. Custom roles are made and given in
 **Rubedo Settings → Roles** (`-gui`).
 
+**If the Owner loses their role by accident**
+
+| What happened | How to get it back |
+|---|---|
+| `-deop` themselves or `/function rubedo/deop` | Run `/function rubedo/op` again: the Owner spot is free, so they're Owner again. **Do it quickly:** until then, any other operator who runs it first becomes Owner |
+| `/tag @s remove Owner` | `/tag @s add Owner` (Rubedo still remembers them as the Owner) |
+| Anything else | The console can always fix it: `rubedo:role "Name" Owner` |
+
+Nobody can change their own role with `-role` or the GUI, so that can't happen
+by mistake.
+
 **Important:** `/function` and `/tag` work for anyone who can run commands, so
 the real gate is the world's permissions. Set the world's default permission
 to **Member** (Settings → Multiplayer → Permission Level, or
