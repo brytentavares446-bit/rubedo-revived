@@ -1,18 +1,18 @@
 {
   "format_version": 2,
   "header": {
-    "name": "§cRubedo §7Revived §fv2.13.0 §e(beta)",
-    "description": "Rubedo anti-cheat by Smell of curry, revived. Protects Worlds, Realms and Servers. BETA build: needs \"Beta APIs\" enabled and Minecraft 1.26.60-1.26.66. Chat commands (-help), mutes, cancellable hacks.",
+    "name": "§cRubedo §7Revived §fv2.13.1 §e(beta)",
+    "description": "Rubedo anti-cheat by Smell of curry, revived. Protects Worlds, Realms and Servers. BETA build: needs \"Beta APIs\" enabled and Minecraft 1.26.70. Chat commands (-help), mutes, cancellable hacks.",
     "uuid": "7e6dc9f0-032e-4d8f-bc32-291bc80e269c",
     "version": [
       2,
       13,
-      0
+      1
     ],
     "min_engine_version": [
       1,
       26,
-      60
+      70
     ]
   },
   "modules": [
@@ -22,7 +22,7 @@
       "version": [
         2,
         13,
-        0
+        1
       ]
     },
     {
@@ -32,7 +32,7 @@
       "version": [
         2,
         13,
-        0
+        1
       ],
       "entry": "scripts/main.js"
     }
@@ -40,18 +40,18 @@
   "dependencies": [
     {
       "module_name": "@minecraft/server",
-      "version": "2.12.0-beta"
+      "version": "2.13.0-beta"
     },
     {
       "module_name": "@minecraft/server-ui",
-      "version": "2.4.0-beta"
+      "version": "2.5.0-beta"
     },
     {
       "uuid": "280de056-9722-4509-b1ff-129a978733b5",
       "version": [
         2,
         13,
-        0
+        1
       ]
     }
   ],

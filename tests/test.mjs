@@ -521,10 +521,10 @@ if (!BETA_MODE) {
   useGui(); await tick(7);
   expect(bob.inv[6].typeId==="minecraft:stone" && gm.inv.includes(myIron) && gm.msgs.some(m=>m.includes("Something changed")), "nothing is placed if the slot filled up meanwhile");
   bob.inv[4]=bob.inv[5]=bob.inv[6]=undefined; for (const it of [myGold,myIron]) gm.inv[gm.inv.indexOf(it)]=undefined;
-  // icons use the right IDs for this game version (Mojang 1.26.60 raw IDs)
+  // icons use the right IDs for this game version (Mojang 1.26.70 raw IDs)
   bob.inv[6]=new ItemStack("minecraft:white_cushion"); bob.inv[7]=new ItemStack("minecraft:end_crystal");
   forms=await open(bobSlot);
-  expect(forms[1].buttons[33].icon===String(789*65536) && forms[1].buttons[34].icon===String((852+1)*65536), "item icons use the current IDs (white cushion, end crystal)");
+  expect(forms[1].buttons[33].icon===String(789*65536) && forms[1].buttons[34].icon===String((853+1)*65536), "item icons use the current IDs (white cushion, end crystal)");
   bob.inv[6]=undefined; bob.inv[7]=undefined;
   // the slot changed between opening and clicking
   bob.inv[5]=new ItemStack("minecraft:emerald",10);

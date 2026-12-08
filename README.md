@@ -10,6 +10,11 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
+* **v2.13.1:** the beta build works on **Minecraft 1.26.70** (it now uses the
+  1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The
+  normal build didn't need changes. The chest GUI's item icons are updated for 1.26.70
+  (spears, bundles, wind charges, apples and more showed the wrong picture). Beta players
+  on 1.26.60–1.26.66: stay on v2.13.0, or update the game.
 * **v2.13.0:** Anti-Cheat Settings: a **glowing icon** means a check is ON, and the
   pane under it is **coloured by punishment**: white none, yellow mute, red kick,
   black ban, with a colour key. New **anti-spam** (a 4th message within 1 second, or
@@ -56,8 +61,8 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.13.0-beta.mcaddon` | `RubedoRevived-v2.13.0-stable.mcaddon` |
-| Needs | **Beta APIs** experiment ON, Minecraft **1.26.60 – 1.26.66** | Nothing, Minecraft **1.26.60+** |
+| File | `RubedoRevived-v2.13.1-beta.mcaddon` | `RubedoRevived-v2.13.1-stable.mcaddon` |
+| Needs | **Beta APIs** experiment ON, Minecraft **1.26.70** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
 | Profanity chat filter (optional) | ✅ | ❌ |
@@ -147,7 +152,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.13.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.13.1 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -368,7 +373,7 @@ packs. **Only add ONE Rubedo behavior pack** (beta *or* stable) to a world;
 Rubedo warns staff in chat if it detects a second copy.
 
 Chest-UI draws items by numeric IDs, which Mojang shifts when items are added.
-They're set for **1.26.60**. If icons look wrong (wrong colour or wrong item)
+They're set for **1.26.70**. If icons look wrong (wrong colour or wrong item)
 after a Minecraft update, regenerate them from Mojang's data for your version:
 
 ```bash
