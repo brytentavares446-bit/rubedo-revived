@@ -871,6 +871,11 @@ if (!BETA_MODE) {
   const { canPunish } = await import("../scripts/moderation/staff.js");
   const asO=(p)=>({sourceType:"Entity",sourceEntity:p,initiator:p});
   expect(roleOf(op).id==="owner" && op.hasTag("Owner"), "the first /function rubedo/op becomes the Owner");
+  { const k=shown.length; cmd("gui",op); await tick(4); const m=shown[k];
+    expect(m && m.body.includes("§4Owner") && !m.body.includes("admin"), "the settings menu greeting shows your real role (Owner, not admin)");
+    const k2=shown.length; world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(4);
+    const lab=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+    expect(shown[k2] && lab(shown[k2].buttons[4]).includes("§4Owner") && !lab(shown[k2].buttons[4]).includes("Admin"), "the chest GUI greeting shows it too"); }
   expect(roleOf(staff).id==="staff", "-op players are Staff");
   const mk=(n)=>{ const p=makePlayer(n); join(p); return p; };
   const cee=mk("Cee"), dee=mk("Dee"), ell=mk("Ell"), fan=mk("Fan"); run(2);

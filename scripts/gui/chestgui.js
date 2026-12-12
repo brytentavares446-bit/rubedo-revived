@@ -188,7 +188,7 @@ function menuPage(viewer) {
   const slots = new Array(SIZE).fill(undefined);
   for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
   const on = Object.keys(MODULES).filter((m) => moduleOn(/** @type {any} */ (m))).length;
-  slots[4] = { name: `§4§lRubedo §r§7v${VERSION}`, icon: icon("minecraft:diamond"), lore: [`§7Hi ${viewer.name}!`, isAdmin(viewer) ? "§cAdmin" : "§bStaff"] };
+  slots[4] = { name: `§4§lRubedo §r§7v${VERSION}`, icon: icon("minecraft:diamond"), lore: [`§7Hi ${viewer.name}!`, `${roleOf(viewer).color}${roleOf(viewer).name}`] };
   slots[20] = {
     name: "§b§lInventory Viewer",
     icon: icon("minecraft:player_head", "minecraft:chest"),

@@ -14,7 +14,8 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The
   normal build didn't need changes. The chest GUI's item icons are updated for 1.26.70
   (spears, bundles, wind charges, apples and more showed the wrong picture). Beta players
-  on 1.26.60–1.26.66: stay on v2.13.0, or update the game.
+  on 1.26.60–1.26.66: stay on v2.13.0, or update the game. The greeting in the settings
+  menu and chest GUI now shows your real role (it said "admin" for the Owner).
 * **v2.13.0:** Anti-Cheat Settings: a **glowing icon** means a check is ON, and the
   pane under it is **coloured by punishment**: white none, yellow mute, red kick,
   black ban, with a colour key. New **anti-spam** (a 4th message within 1 second, or

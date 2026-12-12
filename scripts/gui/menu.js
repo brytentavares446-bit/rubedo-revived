@@ -94,7 +94,7 @@ export function openSettingsMenu(player) {
   menu(
     player,
     TITLE,
-    `§4§lRubedo §r§7v${VERSION}\n§7Hi §f${player.name}§7 (${admin ? "§cadmin" : "§bstaff"}§7)\n§7The chest GUI also opens with the §bRubedo GUI§7 diamond (-gui get).`,
+    `§4§lRubedo §r§7v${VERSION}\n§7Hi §f${player.name}§7 (${roleOf(player).color}${roleOf(player).name}§7)\n§7The chest GUI also opens with the §bRubedo GUI§7 diamond (-gui get).`,
     buttons,
   );
 }
