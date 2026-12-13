@@ -150,6 +150,14 @@ export const SPAM = { slowModeSeconds: 0, maxMessages: 3, windowSeconds: 1, maxR
 
 export const VL_DECAY = { intervalTicks: 200, amount: 1 };
 
+/**
+ * Join grace: while a player is still loading in (phones can take a few
+ * seconds, and they may float or jump around meanwhile), every check except
+ * nuker and crasher ignores them. It ends after `seconds` once they've touched
+ * the ground, or after `maxSeconds` at the latest.
+ */
+export const JOIN_GRACE = { seconds: 10, maxSeconds: 30, ignoredChecksExcept: ["nuker", "crasher"] };
+
 /** Movement tuning (fly / speed / ground spoof / blink) */
 export const MOVEMENT = {
   speedLimit: 0.45, // blocks per tick, averaged over 5 ticks

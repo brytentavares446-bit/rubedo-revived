@@ -1,5 +1,5 @@
 import { world, system, Player, PlayerPermissionLevel } from "@minecraft/server";
-import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, OPERATORS_ARE_STAFF } from "../config.js";
+import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, OPERATORS_ARE_STAFF, JOIN_GRACE } from "../config.js";
 import { db_settings } from "./db.js";
 
 /** @param {import("@minecraft/server").Entity | undefined} entity */
@@ -95,6 +95,36 @@ export const WL_GM = "rubedo:wl:gm"; // fly + gamemode, given automatically with
 /** The checks the auto whitelist skips */
 export const AUTO_WHITELIST_CHECKS = ["fly", "gamemode"];
 
+/** Players still loading in: id -> {min, max} tick. See JOIN_GRACE in config.js. */
+const joining = new Map();
+/** End a player's join grace now (tests, or when they're clearly in). @param {Player} player */
+export function endJoinGrace(player) {
+  joining.delete(player.id);
+}
+/** Is this player still in their join grace? @param {Player} player */
+export function isJoining(player) {
+  return joining.has(player.id);
+}
+world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+  if (!initialSpawn) return;
+  const now = system.currentTick;
+  joining.set(player.id, { min: now + JOIN_GRACE.seconds * 20, max: now + JOIN_GRACE.maxSeconds * 20 });
+});
+world.afterEvents.playerLeave.subscribe(({ playerId }) => joining.delete(playerId));
+system.runInterval(() => {
+  if (!joining.size) return;
+  const now = system.currentTick;
+  for (const p of world.getPlayers()) {
+    const g = joining.get(p.id);
+    if (!g || now < g.min) continue;
+    let ground = false;
+    try {
+      ground = p.isOnGround;
+    } catch {}
+    if (ground || now >= g.max) joining.delete(p.id);
+  }
+}, 5);
+
 /** "full", "auto", "gm" (auto, from a gamemode change) or undefined. @param {Player} player */
 export function whitelistOf(player) {
   if (player.hasTag(WL_FULL)) return "full";
@@ -110,6 +140,7 @@ export function whitelistOf(player) {
  */
 export function exempt(player, check) {
   if (isTrusted(player)) return true;
+  if (joining.has(player.id) && !JOIN_GRACE.ignoredChecksExcept.includes(check)) return true;
   const wl = whitelistOf(player);
   if (wl === "full") return true;
   return !!wl && AUTO_WHITELIST_CHECKS.includes(check);

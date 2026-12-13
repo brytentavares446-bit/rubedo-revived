@@ -8,7 +8,10 @@ await import("../scripts/main.js");
 system.beforeEvents.startup.fire({customCommandRegistry:{registerEnum(n,v){reg.enums[n]=v},registerCommand(c,cb){reg.cmds[c.name]={c,cb}}}});
 let ok=true; const expect=(c,m)=>{W((c?"PASS ":"FAIL ")+m); if(!c) ok=false};
 const run=(n,f)=>{for(let i=0;i<n;i++){f?.(i);system.step()}};
-const join=(p)=>{world.afterEvents.playerSpawn.fire({player:p,initialSpawn:true})};
+const { endJoinGrace, isJoining, exempt: exemptFn, getViolations: getV } = await import("../scripts/core/utils.js");
+// most tests use players who have finished loading in; joinFresh keeps the join grace
+const joinFresh=(p)=>{world.afterEvents.playerSpawn.fire({player:p,initialSpawn:true})};
+const join=(p)=>{joinFresh(p); endJoinGrace(p)};
 // Command callbacks run read-only: enforce that in the mock to catch illegal writes
 const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"+name].cb(src?{sourceType:"Entity",sourceEntity:src,initiator:src}:{sourceType:"Server"},...args) } finally{ setReadOnly(false) } };
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
@@ -1018,6 +1021,23 @@ if (!BETA_MODE) {
   g=await fromMenu(staff,20,(await fromMenu(staff,20))[1].buttons.findIndex(b=>label(b).includes("§ePip§r")),52);
   expect(g[3] && !label(g[3].buttons[50]).includes("Wipe"), "staff don't get the wipe button");
   leave(pl);
+}
+
+// ── join grace: ignored while loading in, except nuker and crasher
+{
+  const ph=makePlayer("PhoneAlt"); ph.location={x:5.5,y:64,z:5.5}; joinFresh(ph); run(1);
+  expect(isJoining(ph) && exemptFn(ph,"fly") && exemptFn(ph,"speed") && exemptFn(ph,"reach") && exemptFn(ph,"combat") && exemptFn(ph,"cbe"), "a player still loading in is ignored by the checks");
+  expect(!exemptFn(ph,"nuker") && !exemptFn(ph,"crasher"), "…except nuker and crasher");
+  // floats while loading: no fly flags
+  ph.isOnGround=false; for(let i=0;i<60;i++){ ph.location={x:5.5,y:64+i*0.5,z:5.5}; run(1); }
+  expect(!(getV(ph).fly) && !(getV(ph).speed), "floating/jumping around while loading doesn't flag fly");
+  run(200);
+  expect(isJoining(ph), "still loading while they haven't touched the ground (up to 30 s)");
+  ph.isOnGround=true; ph.location={x:5.5,y:64,z:5.5}; run(10);
+  expect(!isJoining(ph) && !exemptFn(ph,"fly"), "after 10 s and touching the ground, checks apply again");
+  const ph2=makePlayer("PhoneAlt2"); ph2.isOnGround=false; joinFresh(ph2); run(30*20+10);
+  expect(!isJoining(ph2), "the grace ends after 30 s at the latest");
+  leave(ph); leave(ph2);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

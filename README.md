@@ -19,6 +19,10 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   gamemode checks, *full* skips every check. Putting someone in creative from the
   menu whitelists them automatically until they're back in survival. See
   [Whitelist safety](#%EF%B8%8F-whitelist-safety).
+  **Join grace:** while a player is still loading in (phones can take a few seconds
+  and may float meanwhile), every check except nuker and crasher ignores them. It
+  ends 10 seconds after joining once they've touched the ground (30 seconds at most).
+  Change it with `JOIN_GRACE` in `config.js`.
 * **v2.13.1:** the beta build works on **Minecraft 1.26.70** (it now uses the
   1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The
   normal build didn't need changes. The chest GUI's item icons are updated for 1.26.70
