@@ -98,7 +98,7 @@ export function openSettingsMenu(player) {
       ["Appeal Link\n§8Shown on the ban screen", "textures/items/sign", () => openAppeal(player)],
     );
   }
-  buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/items/diamond_sword", () => openPlayerList(player)]);
+  buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/ui/rubedo_steve_head", () => openPlayerList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(

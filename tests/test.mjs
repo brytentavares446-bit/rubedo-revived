@@ -970,6 +970,7 @@ if (!BETA_MODE) {
   let f=await viaMenu(op,7);
   const list=f[1];
   const pi=list && btn(list,"Pip");
+  { const k=shown.length; cmd("gui",op); await tick(4); const mm=shown[k]; expect(mm.buttons[btn(mm,"Players")].icon==="textures/ui/rubedo_steve_head", "the Players button has a Steve head icon (in Rubedo's resource pack)"); }
   expect(list?.title==="Players" && pi>=0 && list.buttons[pi].text.includes("Member") && list.buttons[pi].text.includes("survival"), "Settings → Players lists everyone with their status");
   f=await viaMenu(op,7,pi);
   const page=f[2];
