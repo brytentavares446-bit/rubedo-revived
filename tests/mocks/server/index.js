@@ -47,7 +47,7 @@ export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined)
    isOnGround:true,isFlying:false,isGliding:false,isInWater:false,isSwimming:false,isClimbing:false,isSneaking:false,
    tags:new Set(),gm:"Survival",playerPermissionLevel:0,msgs:[],effects:{},inv,ender,health:{currentValue:20,effectiveMax:20,setCurrentValue(v){this.currentValue=v}},
    hasTag(t){return this.tags.has(t)},getTags(){return [...this.tags]},removeTag(t){return this.tags.delete(t)},addTag(t){this.tags.add(t)},removeTag(t){this.tags.delete(t)},
-   getGameMode(){return this.gm},addEffect(id,d,o){this.effects[id]={amplifier:o?.amplifier??0,duration:d}},removeEffect(id){delete this.effects[id]},setGameMode(g){guard("setGameMode");this.gm=g},getEffect(id){return this.effects[id]},
+   get onScreenDisplay(){const p=this;return{setTitle(t,o){p.titles.push({title:t,subtitle:o?.subtitle})},setActionBar(a){p.actionbars.push(a)}}},titles:[],actionbars:[],getGameMode(){return this.gm},addEffect(id,d,o){this.effects[id]={amplifier:o?.amplifier??0,duration:d}},removeEffect(id){delete this.effects[id]},setGameMode(g){guard("setGameMode");this.gm=g},getEffect(id){return this.effects[id]},
    sendMessage(m){this.msgs.push(m)},teleport(l){guard("teleport");this.location={...l};this.tp=(this.tp||0)+1},applyDamage(){},
    getHeadLocation(){return{x:this.location.x,y:this.location.y+1.62,z:this.location.z}},view:{x:0,y:0,z:1},getViewDirection(){return this.view},
    getDynamicProperty:(k)=>pprops.get(k),setDynamicProperty(k,v){v===undefined?pprops.delete(k):pprops.set(k,v)},

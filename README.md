@@ -25,7 +25,9 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   Change it with `JOIN_GRACE` in `config.js`.
   **Sky jail:** send a player to **0, 1000, 0** with a reason (Players menu or
   `-skyjail <player> <reason>`). They can't move, get slow falling and resistance so
-  they can't die, and stay there after rejoining. **Bring back** (or `-unskyjail`)
+  they can't die, and stay there after rejoining. Their screen shows **"You have been
+  flagged!"** / *"If this was a mistake, contact the Admins immediately!"*, and the
+  action bar shows the reason the whole time. **Bring back** (or `-unskyjail`)
   returns them exactly where they were.
 * **v2.13.1:** the beta build works on **Minecraft 1.26.70** (it now uses the
   1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The

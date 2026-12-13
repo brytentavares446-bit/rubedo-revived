@@ -1057,6 +1057,8 @@ if (!BETA_MODE) {
   expect(gr.inputPermissions.isPermissionCategoryEnabled(2)===false && gr.effects.slow_falling && gr.effects.resistance?.amplifier===255, "they can't move, and get slow falling + resistance (can't die up there)");
   expect(gr.msgs.some(m=>m.includes("sky jail") && m.includes("Breaking spawn")) && staff.msgs.slice(sm).some(m=>m.includes("SkyGuy") && m.includes("sky jail") && m.includes("Breaking spawn")), "they and staff see the reason");
   expect(exemptFn(gr,"fly") && !exemptFn(gr,"nuker"), "fly etc. ignore them up there; nuker still doesn't");
+  expect(gr.titles.some(t=>t.title.includes("You have been flagged!") && t.subtitle.includes("If this was a mistake, contact the Admins immediately!")), "title: You have been flagged! / subtitle: contact the Admins");
+  run(20); expect(gr.actionbars.at(-1)?.includes("You are being held in the sky jail") && gr.actionbars.at(-1).includes("Breaking spawn"), "action bar: You are being held in the sky jail | Reason");
   gr.location={x:0.5,y:990,z:0.5}; run(20);
   expect(Math.abs(gr.location.y-1000)<0.01, "if they slip they're put back");
   expect(cmd("skyjail",staff).message.includes("SkyGuy") && cmd("skyjail",staff).message.includes("Breaking spawn"), "-skyjail lists who's up there and why");

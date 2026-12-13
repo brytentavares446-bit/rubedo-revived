@@ -52,6 +52,25 @@ function hold(p, on) {
   } catch {}
 }
 
+/** "You have been flagged!" on their screen. @param {Player} p */
+function showTitle(p) {
+  try {
+    p.onScreenDisplay.setTitle("§c§lYou have been flagged!", {
+      subtitle: "§eIf this was a mistake, contact the Admins immediately!",
+      fadeInDuration: 10,
+      stayDuration: 100,
+      fadeOutDuration: 20,
+    });
+  } catch {}
+}
+
+/** Shown above the hotbar the whole time they're up there. @param {Player} p @param {JailRecord} rec */
+function showActionBar(p, rec) {
+  try {
+    p.onScreenDisplay.setActionBar(`§5You are being held in the sky jail §8| §7Reason: §f${rec.reason}`);
+  } catch {}
+}
+
 /** @param {Player} p */
 function toSky(p) {
   p.teleport({ x: SKY_JAIL.x, y: SKY_JAIL.y, z: SKY_JAIL.z }, { dimension: world.getDimension(SKY_JAIL.dimension) });
@@ -69,6 +88,8 @@ export function skyJail(target, reason, by) {
   db_skyjail.set(target.id, rec);
   toSky(target);
   hold(target, true);
+  showTitle(target);
+  showActionBar(target, rec);
   target.sendMessage(`${PREFIX} §5§lYou've been sent to the sky jail§r§5 by §f${by}§5.\n§7Reason: §f${reason}`);
   alertStaff(`§e${by}§5 sent §e${target.name}§5 to the sky jail. Reason: "${reason}"`);
   console.warn(`[Rubedo] ${by} sky-jailed ${target.name}: ${reason}`);
@@ -88,6 +109,9 @@ export function releaseSkyJail(target, by) {
     target.teleport({ x: f.x, y: f.y, z: f.z }, { dimension: world.getDimension(f.dimension) });
   } catch {}
   target.sendMessage(`${PREFIX} §aYou've been brought back from the sky jail by §f${by}`);
+  try {
+    target.onScreenDisplay.setActionBar("§aYou're free! You've been brought back.");
+  } catch {}
   alertStaff(`§e${by}§a brought §e${target.name}§a back from the sky jail`);
   console.warn(`[Rubedo] ${by} released ${target.name} from the sky jail`);
   return true;
@@ -100,6 +124,7 @@ world.afterEvents.playerSpawn.subscribe(({ player }) => {
     if (!isValid(player) || !jailOf(player)) return;
     toSky(player);
     hold(player, true);
+    showTitle(player);
     player.sendMessage(`${PREFIX} §5You're still in the sky jail. §7Reason: §f${jailOf(player)?.reason}`);
   }, 20);
 });
@@ -107,7 +132,9 @@ world.afterEvents.playerSpawn.subscribe(({ player }) => {
 // Keep them in place and keep the effects on.
 system.runInterval(() => {
   for (const p of world.getPlayers()) {
-    if (!jailOf(p) || !isValid(p)) continue;
+    const rec = jailOf(p);
+    if (!rec || !isValid(p)) continue;
+    showActionBar(p, rec);
     const l = p.location;
     if (p.dimension.id !== SKY_JAIL.dimension || Math.hypot(l.x - SKY_JAIL.x, l.y - SKY_JAIL.y, l.z - SKY_JAIL.z) > 2) toSky(p);
     hold(p, true);
