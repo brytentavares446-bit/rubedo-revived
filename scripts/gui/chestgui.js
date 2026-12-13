@@ -14,6 +14,7 @@ import { db_settings, db_bans } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { openSettingsMenu } from "./menu.js";
+import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -914,8 +915,44 @@ function enderPage(viewer, playerId) {
   slots[45] = { name: `§e« Back to ${target.name}'s inventory`, icon: icon("minecraft:arrow"), action: () => openInventory(viewer, playerId) };
   slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openEnder(viewer, playerId) };
   slots[49] = playerHead(target, ["", `§7Viewing ${target.name}'s ender chest`]);
+  if (target.id !== viewer.id && !whitelistBlocked(viewer, target)) {
+    slots[50] = {
+      name: "§4§lWipe ender chest",
+      icon: icon("minecraft:lava_bucket", "minecraft:fire_charge"),
+      lore: [`§7Deletes everything in ${target.name}'s`, "§7ender chest. It can't be undone.", "", "§7Admins and up. Asks first.", "", "§cClick to wipe"],
+      action: () => show(viewer, wipeConfirmPage(viewer, playerId)),
+    };
+  }
   slots[53] = { name: "§cClose", icon: icon("minecraft:barrier") };
   return { title: `§5Ender Chest §8- ${target.name}`, slots };
+}
+
+/** "Are you sure?" before wiping an ender chest. @param {Player} viewer @param {string} playerId @returns {Page} */
+function wipeConfirmPage(viewer, playerId) {
+  const target = world.getPlayers().find((p) => p.id === playerId);
+  const name = target?.name ?? "?";
+  const chest = target && enderOf(target);
+  let n = 0;
+  if (chest) for (let i = 0; i < chest.size; i++) if (chest.getItem(i)) n++;
+  const slots = framed(viewer, undefined, () => openEnder(viewer, playerId));
+  slots[4] = { name: `§5${name}'s Ender Chest`, icon: icon("minecraft:ender_chest", "minecraft:chest"), lore: [`§7${n} stack${n === 1 ? "" : "s"} inside`] };
+  slots[20] = {
+    name: `§4§lYES, wipe it`,
+    icon: icon("minecraft:lime_concrete", "minecraft:emerald"),
+    lore: [`§cDeletes all ${n} stack${n === 1 ? "" : "s"} for good.`, "§7This can't be undone."],
+    action: () => {
+      const t = world.getPlayers().find((p) => p.id === playerId);
+      const why = t ? whitelistBlocked(viewer, t) : "That player left";
+      if (why || !t) viewer.sendMessage(`${PREFIX} §c${why}`);
+      else {
+        const done = wipeEnderChest(t, viewer.name);
+        viewer.sendMessage(`${PREFIX} ${done < 0 ? "§cCouldn't read their ender chest" : `§aWiped ${t.name}'s ender chest (${done} stack${done === 1 ? "" : "s"})`}`);
+      }
+      openEnder(viewer, playerId);
+    },
+  };
+  slots[24] = { name: "§c§lCancel", icon: icon("minecraft:red_concrete", "minecraft:redstone_block"), lore: ["§7Keep their items"], action: () => openEnder(viewer, playerId) };
+  return { title: `§8Wipe ${name}'s ender chest?`, slots };
 }
 
 /** Your inventory: pick the item to put in their ender chest slot. @param {Player} viewer @param {string} playerId @param {number} slot */

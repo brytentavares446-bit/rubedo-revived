@@ -1,7 +1,7 @@
 import { world, system, Player, EquipmentSlot } from "@minecraft/server";
 import { CBE_ENTITIES, MAX_NAMETAG_LENGTH } from "../config.js";
 import { isItemBanned } from "../core/itembans.js";
-import { flag, isTrusted, moduleOn, gameModeOf } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 
 /**
@@ -38,7 +38,7 @@ const ARMOR = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, Equi
 
 /** @param {Player} player */
 export function scanPlayer(player) {
-  if (!moduleOn("cbe") || isTrusted(player) || gameModeOf(player) === "creative") return;
+  if (!moduleOn("cbe") || exempt(player, "cbe") || gameModeOf(player) === "creative") return;
   const container = player.getComponent("minecraft:inventory")?.container;
   if (container) {
     for (let i = 0; i < container.size; i++) {
@@ -90,7 +90,7 @@ if (BETA.pickup) {
   world.beforeEvents.entityItemPickup.subscribe((ev) => {
     if (ev.entity.typeId !== "minecraft:player" || !moduleOn("cbe")) return;
     const player = /** @type {Player} */ (ev.entity);
-    if (isTrusted(player) || gameModeOf(player) === "creative") return;
+    if (exempt(player, "cbe") || gameModeOf(player) === "creative") return;
     const stack = ev.item.getComponent("minecraft:item")?.itemStack;
     const reason = stack && illegalReason(stack);
     if (!reason) return;

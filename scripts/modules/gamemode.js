@@ -1,5 +1,5 @@
 import { world, system, GameMode } from "@minecraft/server";
-import { flag, isTrusted, moduleOn } from "../core/utils.js";
+import { flag, exempt, moduleOn } from "../core/utils.js";
 
 /**
  * Minecraft Bedrock Anti Gamemode
@@ -14,7 +14,7 @@ import { flag, isTrusted, moduleOn } from "../core/utils.js";
 const ILLEGAL = [GameMode.Creative, GameMode.Spectator];
 
 world.beforeEvents.playerGameModeChange.subscribe((ev) => {
-  if (!moduleOn("gamemode") || isTrusted(ev.player)) return;
+  if (!moduleOn("gamemode") || exempt(ev.player, "gamemode")) return;
   if (ILLEGAL.includes(ev.toGameMode)) {
     ev.cancel = true;
     console.warn(`[Rubedo] Blocked ${ev.player.name} switching to ${ev.toGameMode} (not staff)`);
@@ -24,7 +24,7 @@ world.beforeEvents.playerGameModeChange.subscribe((ev) => {
 system.runInterval(() => {
   if (!moduleOn("gamemode")) return;
   for (const player of world.getPlayers()) {
-    if (isTrusted(player)) continue;
+    if (exempt(player, "gamemode")) continue;
     const gm = player.getGameMode();
     if (ILLEGAL.includes(gm)) {
       player.setGameMode(GameMode.Survival);

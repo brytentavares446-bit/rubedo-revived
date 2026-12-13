@@ -14,7 +14,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===41 && Object.keys(reg.enums).length===11 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===42 && Object.keys(reg.enums).length===12 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -765,8 +765,8 @@ if (!BETA_MODE) {
   // -gui opens the settings form, not the chest
   let f=await viaMenu(staff);
   const main=f[0];
-  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===6, "-gui opens Rubedo Settings (a button list)");
-  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Chest GUI");
+  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===7, "-gui opens Rubedo Settings (a button list)");
+  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Chest GUI");
   expect(main.buttons.every(b=>!b.icon || b.icon.startsWith("textures/")), "buttons have texture icons");
   expect(main.buttons[1].icon==="textures/items/nether_star", "Banned Items uses the nether star here too");
   expect(!main.buttons.some(b=>/Lockdown|Appeal/.test(b.text)), "staff don't see admin-only buttons");
@@ -857,7 +857,7 @@ if (!BETA_MODE) {
     expect(getSlowMode()===0, "slow mode back off");
   } else expect(f[1] && !f[1].modal && f[1].body.includes("beta build"), "Chat: explains slow mode needs the beta build");
   // chest GUI button
-  f=await viaMenu(staff,5);
+  f=await viaMenu(staff,6);
   expect(f[1] && f[1].buttons.length===54, "Chest GUI button opens the chest GUI");
   cmd("reports",op,"clear"); run(1);
   leave(rep); leave(ben); leave(bnd);
@@ -941,6 +941,83 @@ if (!BETA_MODE) {
   u=await viaMenu(fan,4);
   expect(u[1] && !u[1].buttons.some(b=>b.text.includes("Give a role")), "staff can look but not change roles");
   for (const p of [cee,dee,ell,fan]) leave(p);
+}
+
+// ── v2.14.0: Players menu, whitelist, ender chest wipe
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const { exempt, whitelistOf, getViolations } = await import("../scripts/core/utils.js");
+  const { isFrozen } = await import("../scripts/moderation/freeze.js");
+  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  const viaMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const pl=makePlayer("Pip"); join(pl); run(2);
+  // whitelist command
+  expect(cmd("whitelist",staff,[pl],"auto").status===1, "staff can't whitelist (admins and up only)");
+  cmd("whitelist",op,[pl],"auto"); run(1);
+  expect(whitelistOf(pl)==="auto" && exempt(pl,"fly") && exempt(pl,"gamemode") && !exempt(pl,"nuker") && !exempt(pl,"cbe"), "auto whitelist: only fly + gamemode skip them");
+  expect(op.msgs.some(m=>m.includes("whitelisted") && m.includes("Pip")), "admins are alerted");
+  expect(cmd("whitelist",op).message.includes("Pip"), "-whitelist lists whitelisted players");
+  cmd("whitelist",op,[pl],"full"); run(1);
+  expect(whitelistOf(pl)==="full" && exempt(pl,"nuker") && exempt(pl,"cbe") && exempt(pl,"spam") && !pl.hasTag("Staff") && cmd("ban",pl,[bob]).status===1, "full whitelist skips every check but gives no staff powers");
+  cmd("whitelist",op,[pl],"off"); run(1);
+  expect(!whitelistOf(pl) && !exempt(pl,"fly"), "-whitelist off removes it");
+  expect(reg.cmds["rubedo:whitelist"] && cmd("whitelist",op).message.includes("Nobody"), "nobody left on the list");
+  // Players menu
+  let f=await viaMenu(op,7);
+  const list=f[1];
+  const pi=list && btn(list,"Pip");
+  expect(list?.title==="Players" && pi>=0 && list.buttons[pi].text.includes("Member") && list.buttons[pi].text.includes("survival"), "Settings → Players lists everyone with their status");
+  f=await viaMenu(op,7,pi);
+  const page=f[2];
+  expect(page && page.body.includes("Role:") && ["View inventory","View ender chest","Kick","Ban","Freeze","Gamemode","Whitelist","Wipe ender chest"].every(t=>btn(page,t)>=0), "a player's page has inventory, ender chest, kick, ban, freeze, gamemode, whitelist and wipe");
+  f=await viaMenu(staff,5);
+  const sp=f[1] && (await viaMenu(staff,5,btn(f[1],"Pip")))[2];
+  expect(sp && btn(sp,"Kick")>=0 && btn(sp,"Gamemode")<0 && btn(sp,"Whitelist")<0 && btn(sp,"Wipe")<0, "staff can kick/freeze but not change gamemode, whitelist or wipe");
+  // freeze from the menu
+  await viaMenu(op,7,pi,btn(page,"Freeze"));
+  expect(isFrozen(pl), "Freeze works from the menu");
+  const p2=(await viaMenu(op,7,pi))[2];
+  await viaMenu(op,7,pi,btn(p2,"Unfreeze"));
+  expect(!isFrozen(pl), "Unfreeze too");
+  // gamemode: creative auto-whitelists, survival removes it
+  const gm=(await viaMenu(op,7,pi))[2];
+  const gmf=(await viaMenu(op,7,pi,btn(gm,"Gamemode")))[3];
+  expect(gmf && gmf.body.includes("automatically"), "the gamemode page explains the automatic whitelist");
+  await viaMenu(op,7,pi,btn(gm,"Gamemode"),1); run(25);
+  expect(pl.getGameMode()==="Creative" && whitelistOf(pl)==="gm" && pl.hasTag("rubedo:wl:gm"), "Creative from the menu: they're whitelisted (fly + gamemode) and not reset by the anti-cheat");
+  expect(!getViolations(pl).gamemode, "no gamemode flag");
+  await viaMenu(op,7,pi,btn(gm,"Gamemode"),0); world.afterEvents.playerGameModeChange.fire({player:pl,fromGameMode:"Creative",toGameMode:"Survival"}); run(1);
+  expect(pl.getGameMode()==="Survival" && !whitelistOf(pl), "back to survival removes the automatic whitelist");
+  // whitelist from the menu: Full asks first
+  const wp=(await viaMenu(op,7,pi,btn(gm,"Whitelist")))[3];
+  expect(wp && wp.body.includes("every") && wp.body.includes("never gives staff"), "the whitelist page explains auto and full, and the safety warning");
+  const fullConfirm=(await viaMenu(op,7,pi,btn(gm,"Whitelist"),1))[4];
+  expect(fullConfirm && fullConfirm.title==="Full whitelist?" && !whitelistOf(pl), "Full asks for confirmation first");
+  await viaMenu(op,7,pi,btn(gm,"Whitelist"),1,0);
+  expect(whitelistOf(pl)==="full", "…and whitelists after Yes");
+  await viaMenu(op,7,pi,btn(gm,"Whitelist"),2);
+  expect(!whitelistOf(pl), "Off from the menu");
+  // wipe ender chest (UI): asks first
+  pl.ender[0]=new ItemStack("minecraft:diamond"); pl.ender[5]=new ItemStack("minecraft:stone");
+  await viaMenu(op,7,pi,btn(gm,"Wipe"),1);
+  expect(pl.ender[0] && pl.ender[5], "Cancel keeps the items");
+  await viaMenu(op,7,pi,btn(gm,"Wipe"),0);
+  expect(!pl.ender[0] && !pl.ender[5] && op.msgs.some(m=>m.includes("Wiped Pip's ender chest (2 stacks)")), "Yes wipes the ender chest");
+  // wipe in the chest GUI ender page (slot 50) with a confirm page
+  pl.ender[3]=new ItemStack("minecraft:gold_ingot");
+  const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+4); return shown.slice(k); };
+  const plist=(await fromMenu(op,20))[1]; const ps=plist.buttons.findIndex(b=>label(b).includes("§ePip§r"));
+  let g=await fromMenu(op,20,ps,52);
+  const ep=g[3];
+  expect(ep && label(ep.buttons[50]).includes("Wipe ender chest"), "chest GUI ender chest page: Wipe button next to the head");
+  g=await fromMenu(op,20,ps,52,50);
+  expect(g[4] && label(g[4].buttons[20]).includes("YES, wipe it") && pl.ender[3], "it asks first (YES / Cancel)");
+  g=await fromMenu(op,20,ps,52,50,20);
+  expect(!pl.ender[3], "YES wipes it");
+  g=await fromMenu(staff,20,(await fromMenu(staff,20))[1].buttons.findIndex(b=>label(b).includes("§ePip§r")),52);
+  expect(g[3] && !label(g[3].buttons[50]).includes("Wipe"), "staff don't get the wipe button");
+  leave(pl);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

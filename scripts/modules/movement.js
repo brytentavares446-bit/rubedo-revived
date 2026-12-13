@@ -1,6 +1,6 @@
 import { world, system, Player } from "@minecraft/server";
 import { MODULES, MOVEMENT as M } from "../config.js";
-import { flag, isTrusted, moduleOn, gameModeOf, effectLevel } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, effectLevel } from "../core/utils.js";
 import { isFrozen } from "../moderation/freeze.js";
 
 /**
@@ -121,12 +121,12 @@ function check(player) {
 
   const gm = gameModeOf(player);
   const riding = !!player.getComponent("minecraft:riding");
-  if (gm === "creative" || gm === "spectator" || riding || isTrusted(player) || isFrozen(player)) {
+  if (gm === "creative" || gm === "spectator" || riding || exempt(player, "speed") || isFrozen(player)) {
     reset(s, loc, dim.id, now);
     s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
     return;
   }
-  const flyOn = moduleOn("fly");
+  const flyOn = moduleOn("fly") && !exempt(player, "fly");
   const speedOn = moduleOn("speed");
 
   const gliding = player.isGliding;

@@ -1,7 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { onAttack } from "../core/attack.js";
 import { COMBAT } from "../config.js";
-import { flag, isTrusted, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
 import { hitbox } from "./reach.js";
 
 /**
@@ -18,7 +18,7 @@ import { hitbox } from "./reach.js";
 const state = new Map();
 
 onAttack((player, hitEntity, ctx) => {
-  if (!isValid(hitEntity) || !moduleOn("combat") || isTrusted(player) || gameModeOf(player) === "creative") return;
+  if (!isValid(hitEntity) || !moduleOn("combat") || exempt(player, "combat") || gameModeOf(player) === "creative") return;
 
   const now = system.currentTick;
   let s = state.get(player.id);

@@ -10,7 +10,13 @@ import { banItem, unbanItem, allBans, liftedBans, resetItemBans, normalizeId } f
 import { openReports, getReport, dismissReport, clearReports } from "../moderation/report.js";
 import { isLockdown, lockdownState, setLockdown } from "../moderation/lockdown.js";
 import { getAppealLink, setAppealLink } from "../moderation/ban.js";
-import { MODULE_INFO, openGui, openInventory } from "./chestgui.js";
+import { MODULE_INFO, openGui, openInventory, openEnder } from "./chestgui.js";
+import { ban } from "../moderation/ban.js";
+import { mute, unmute, getMute, MUTE_SUPPORTED } from "../moderation/mute.js";
+import { freeze, unfreeze, isFrozen } from "../moderation/freeze.js";
+import { canPunish } from "../moderation/staff.js";
+import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, WL_KINDS } from "../moderation/whitelist.js";
+import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
 import { permLevel, customRoles } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -90,6 +96,7 @@ export function openSettingsMenu(player) {
       ["Appeal Link\n§8Shown on the ban screen", "textures/items/sign", () => openAppeal(player)],
     );
   }
+  buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/items/diamond_sword", () => openPlayerList(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -465,6 +472,268 @@ function openEditRole(player, id) {
     if (e) tell(player, `§c${e}`);
     openCustomRole(player, id);
   });
+}
+
+// ── Players ──────────────────────────────────────────────────────────
+
+/** @param {Player} p */
+const asOrigin = (p) => /** @type {import("@minecraft/server").CustomCommandOrigin} */ (/** @type {any} */ ({ sourceType: "Entity", sourceEntity: p, initiator: p }));
+
+/** "Member · survival · 2 flags · muted · whitelisted (fly + gamemode)" @param {Player} p */
+function statusLine(p) {
+  const flags = Object.values(getViolations(p)).reduce((a, b) => a + b, 0);
+  const wl = whitelistOf(p);
+  return [
+    roleOf(p).name,
+    gameModeOf(p),
+    flags >= 1 ? `§c${Math.floor(flags)} flag${Math.floor(flags) === 1 ? "" : "s"}§8` : "no flags",
+    ...(getMute(p) ? ["§emuted§8"] : []),
+    ...(isFrozen(p) ? ["§bfrozen§8"] : []),
+    ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})§8`] : []),
+  ].join(" · ");
+}
+
+/** Everyone online, with their status. @param {Player} player */
+function openPlayerList(player) {
+  const all = world.getPlayers().sort((a, b) => a.name.localeCompare(b.name));
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = all.map((p) => [`${p.id === player.id ? "§2" : ""}${p.name}\n§8${statusLine(p)}`, undefined, () => openPlayerPage(player, p.id)]);
+  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  menu(player, "Players", `§7${all.length} online. Tap a player for their options.`, buttons);
+}
+
+/** @param {string} id */
+const online = (id) => world.getPlayers().find((p) => p.id === id);
+
+/** One player's options. @param {Player} player @param {string} id */
+function openPlayerPage(player, id) {
+  const t = online(id);
+  if (!t) {
+    tell(player, "§cThat player left");
+    return openPlayerList(player);
+  }
+  const self = t.id === player.id;
+  const punish = !self && canPunish(asOrigin(player), t);
+  const adminOk = !whitelistBlocked(player, t);
+  const muted = getMute(t);
+  const frozen = isFrozen(t);
+  const vls = Object.entries(getViolations(t)).filter(([, v]) => v >= 1).map(([k, v]) => `${k} ${Math.floor(v)}`);
+  const wl = whitelistOf(t);
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [
+    ["View inventory", "textures/blocks/chest_front", () => openInventory(player, id)],
+    ["View ender chest", "textures/blocks/ender_chest_front", () => openEnder(player, id)],
+  ];
+  if (punish) {
+    buttons.push(
+      ["§6Kick", undefined, () => openKickForm(player, id)],
+      ["§cBan", undefined, () => openBanForm(player, id)],
+    );
+    if (MUTE_SUPPORTED) buttons.push(muted ? ["§aUnmute", undefined, () => doUnmute(player, id)] : ["§eMute", undefined, () => openMuteForm(player, id)]);
+    buttons.push(frozen ? ["§aUnfreeze", undefined, () => doFreeze(player, id, false)] : ["§bFreeze", undefined, () => doFreeze(player, id, true)]);
+  }
+  if (vls.length) buttons.push(["Clear flags", undefined, () => { const x = online(id); if (x) { clearViolations(x); tell(player, `§aCleared ${x.name}'s flags`); } openPlayerPage(player, id); }]);
+  if (adminOk) {
+    buttons.push(["Gamemode\n§8" + gameModeOf(t), undefined, () => openGamemode(player, id)]);
+    if (!self) buttons.push([`Whitelist\n§8${wl ? (wl === "full" ? "every check" : "fly + gamemode") : "off"}`, undefined, () => openWhitelist(player, id)]);
+    if (!self) buttons.push(["§4Wipe ender chest", undefined, () => openWipeConfirm(player, id)]);
+  }
+  buttons.push([BACK, undefined, () => openPlayerList(player)]);
+  const body = [
+    `§f§l${t.name}§r`,
+    `§7Role: ${roleOf(t).color}${roleOf(t).name}`,
+    `§7Gamemode: §f${gameModeOf(t)}`,
+    `§7Flags: ${vls.length ? `§c${vls.join(", ")}` : "§anone"}`,
+    `§7Muted: ${muted ? `§eyes§7 (${muted.expire ? formatMs(muted.expire - Date.now()) + " left" : "forever"})` : "§fno"}`,
+    `§7Frozen: ${frozen ? "§byes" : "§fno"}`,
+    `§7Whitelist: ${wl ? `§6${wl === "full" ? "every check" : "fly + gamemode"}${wl === "gm" ? " (until back to survival)" : ""}` : "§foff"}`,
+    ...(!self && !punish ? ["", "§8They're staff or higher than you: you can't punish them."] : []),
+  ].join("\n");
+  menu(player, t.name, body, buttons);
+}
+
+const KICK_REASONS = ["Hacking", "Spamming", "Griefing", "Being rude", "Other (type below)"];
+const BAN_LENGTHS = /** @type {[string, number | null][]} */ ([["1 hour", 3_600_000], ["1 day", 86_400_000], ["7 days", 604_800_000], ["30 days", 2_592_000_000], ["Forever", null]]);
+const MUTE_LENGTHS = /** @type {[string, number][]} */ ([["5 minutes", 300_000], ["30 minutes", 1_800_000], ["1 hour", 3_600_000], ["1 day", 86_400_000]]);
+
+/** Reason from a dropdown + an optional typed one. @param {any[]} v @param {number} i */
+function reasonFrom(v, i) {
+  const typed = String(v[i + 1] ?? "").replace(/§./g, "").trim().slice(0, 80);
+  return typed || (KICK_REASONS[Number(v[i])] ?? "No reason").replace(" (type below)", "");
+}
+
+/** Target still there and still punishable? @param {Player} player @param {string} id */
+function punishable(player, id) {
+  const t = online(id);
+  if (!t) tell(player, "§cThat player left");
+  else if (!canPunish(asOrigin(player), t)) tell(player, "§cYou can't punish them");
+  else return t;
+  return undefined;
+}
+
+/** @param {Player} player @param {string} id */
+function openKickForm(player, id) {
+  const form = new ModalFormData().title("Kick").dropdown("Reason", KICK_REASONS).textField("Or type a reason", "");
+  showForm(player, form, (res) => {
+    const t = punishable(player, id);
+    if (!t) return openPlayerList(player);
+    const why = reasonFrom(res.formValues ?? [], 0);
+    const name = t.name;
+    kick(t, [`§cYou have been kicked by §f${player.name}`, `§7Reason: §f${why}`], () => tell(player, `§cCouldn't kick ${name} (the world host can't be kicked)`));
+    alertStaff(`§e${player.name} §6kicked §e${name}§6. Reason: "${why}"`);
+    console.warn(`[Rubedo] ${player.name} kicked ${name} (menu): ${why}`);
+    system.runTimeout(() => player.isValid && openPlayerList(player), 2);
+  });
+}
+
+/** @param {Player} player @param {string} id */
+function openBanForm(player, id) {
+  const form = new ModalFormData()
+    .title("Ban")
+    .dropdown("Reason", KICK_REASONS)
+    .textField("Or type a reason", "")
+    .dropdown("How long", BAN_LENGTHS.map(([n]) => n), { defaultValueIndex: 2 });
+  showForm(player, form, (res) => {
+    const t = punishable(player, id);
+    if (!t) return openPlayerList(player);
+    const v = res.formValues ?? [];
+    const why = reasonFrom(v, 0);
+    const ms = BAN_LENGTHS[Number(v[2])]?.[1] ?? null;
+    const name = t.name;
+    ban(t, ms, why, player.name);
+    alertStaff(`§e${player.name} §cbanned §e${name}§c for ${formatMs(ms)}. Reason: "${why}"`);
+    console.warn(`[Rubedo] ${player.name} banned ${name} (menu) for ${formatMs(ms)}: ${why}`);
+    system.runTimeout(() => player.isValid && openPlayerList(player), 2);
+  });
+}
+
+/** @param {Player} player @param {string} id */
+function openMuteForm(player, id) {
+  const form = new ModalFormData()
+    .title("Mute")
+    .dropdown("How long", MUTE_LENGTHS.map(([n]) => n))
+    .textField("Reason", "Spamming");
+  showForm(player, form, (res) => {
+    const t = punishable(player, id);
+    if (!t) return openPlayerList(player);
+    const v = res.formValues ?? [];
+    const ms = MUTE_LENGTHS[Number(v[0])]?.[1] ?? 300_000;
+    const why = String(v[1] ?? "").replace(/§./g, "").trim().slice(0, 80) || "No reason";
+    mute(t, ms, why, player.name);
+    t.sendMessage(`§cYou have been muted by §f"${player.name}"§c for ${formatMs(ms)}. Reason: "${why}"`);
+    alertStaff(`§e${player.name}§7 muted §e${t.name}§7 for ${formatMs(ms)}: ${why}`);
+    openPlayerPage(player, id);
+  });
+}
+
+/** @param {Player} player @param {string} id */
+function doUnmute(player, id) {
+  const t = punishable(player, id);
+  if (!t) return openPlayerList(player);
+  unmute(t.name);
+  t.sendMessage("§aYou have been unmuted");
+  alertStaff(`§e${player.name}§7 unmuted §e${t.name}`);
+  openPlayerPage(player, id);
+}
+
+/** @param {Player} player @param {string} id @param {boolean} on */
+function doFreeze(player, id, on) {
+  const t = punishable(player, id);
+  if (!t) return openPlayerList(player);
+  if (on) {
+    freeze(t, "Frozen by staff", player.name);
+    t.sendMessage(`§cYou have been frozen by §f"${player.name}"`);
+  } else {
+    unfreeze(t);
+    t.sendMessage("§aYou can move again");
+  }
+  alertStaff(`§e${player.name}§7 ${on ? "froze" : "unfroze"} §e${t.name}`);
+  openPlayerPage(player, id);
+}
+
+/** @param {Player} player @param {string} id */
+function adminTarget(player, id) {
+  const t = online(id);
+  const why = t ? whitelistBlocked(player, t) : "That player left";
+  if (why) {
+    tell(player, `§c${why}`);
+    return undefined;
+  }
+  return t;
+}
+
+/** @param {Player} player @param {string} id */
+function openGamemode(player, id) {
+  const t = adminTarget(player, id);
+  if (!t) return openPlayerList(player);
+  const auto = !whitelistOf(t) && t.id !== player.id;
+  /** @type {[string, "survival" | "creative" | "adventure" | "spectator"][]} */
+  const modes = [["Survival", "survival"], ["Creative", "creative"], ["Adventure", "adventure"], ["Spectator", "spectator"]];
+  menu(
+    player,
+    `Gamemode: ${t.name}`,
+    `§7Now: §f${gameModeOf(t)}\n\n§7Creative and spectator ${auto ? "whitelist them for §efly + gamemode§7 automatically, so the anti-cheat doesn't punish them. Setting them back to survival or adventure removes it." : "are allowed: they're staff or already whitelisted."}`,
+    [
+      ...modes.map(([label, mode]) => /** @type {[string, string | undefined, () => void]} */ ([`${label}${auto && (mode === "creative" || mode === "spectator") ? "\n§8+ auto whitelist" : ""}`, undefined, () => {
+        const x = adminTarget(player, id);
+        if (x) setGameModeFor(x, mode, player.name);
+        openPlayerPage(player, id);
+      }])),
+      [BACK, undefined, () => openPlayerPage(player, id)],
+    ],
+  );
+}
+
+/** @param {Player} player @param {string} id */
+function openWhitelist(player, id) {
+  const t = adminTarget(player, id);
+  if (!t) return openPlayerList(player);
+  const wl = whitelistOf(t);
+  /** @param {"auto" | "full" | "off"} kind */
+  const set = (kind) => () => {
+    const x = adminTarget(player, id);
+    if (x) setWhitelist(x, kind, player.name);
+    openPlayerPage(player, id);
+  };
+  menu(
+    player,
+    `Whitelist: ${t.name}`,
+    [
+      `§7Now: §f${wl ? (wl === "full" ? "every check" : wl === "gm" ? "fly + gamemode (until back to survival)" : "fly + gamemode") : "off"}`,
+      "",
+      "§eAuto§7: only the §ffly§7 and §fgamemode§7 checks skip them. Every other check still works.",
+      "§cFull§7: §cevery§7 check skips them, so they could use hacked items, nuker or killaura without being stopped. Only for people you completely trust.",
+      "",
+      "§8A whitelist never gives staff powers. Admins are alerted every time.",
+    ].join("\n"),
+    [
+      ["§eAuto\n§8fly + gamemode only", undefined, set("auto")],
+      ["§cFull\n§8every check (careful!)", undefined, () => menu(player, "Full whitelist?", `§c§lEvery§r§c anti-cheat check will skip ${t.name}.§r\n§7Hacked items, nuker, killaura, reach, fly, speed and spam won't be stopped for them.\n\n§7Only do this for someone you completely trust.`, [["§c§lYes, whitelist every check", undefined, set("full")], ["Cancel", undefined, () => openWhitelist(player, id)]])],
+      ["§aOff\n§8normal checks", undefined, set("off")],
+      [BACK, undefined, () => openPlayerPage(player, id)],
+    ],
+  );
+}
+
+/** @param {Player} player @param {string} id */
+function openWipeConfirm(player, id) {
+  const t = adminTarget(player, id);
+  if (!t) return openPlayerList(player);
+  menu(player, "Wipe ender chest?", `§c§lThis deletes everything in ${t.name}'s ender chest.§r\n§7It can't be undone: the items are gone for good.\n\n§7Tip: view their ender chest first and take anything you want to keep.`, [
+    [
+      "§4§lYes, wipe it",
+      undefined,
+      () => {
+        const x = adminTarget(player, id);
+        if (x) {
+          const n = wipeEnderChest(x, player.name);
+          tell(player, n < 0 ? "§cCouldn't read their ender chest" : `§aWiped ${x.name}'s ender chest (${n} stack${n === 1 ? "" : "s"})`);
+        }
+        openPlayerPage(player, id);
+      },
+    ],
+    ["Cancel", undefined, () => openPlayerPage(player, id)],
+  ]);
 }
 
 // ── Admin only ───────────────────────────────────────────────────────

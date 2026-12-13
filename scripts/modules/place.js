@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { BANNED_BLOCKS } from "../config.js";
-import { flag, isTrusted, moduleOn } from "../core/utils.js";
+import { flag, exempt, moduleOn } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 
 /**
@@ -14,7 +14,7 @@ import { BETA } from "../core/beta.js";
  */
 if (BETA.place) {
   /** @type {any} */ (world.beforeEvents).playerPlaceBlock.subscribe((ev) => {
-    if (ev.cancel || !moduleOn("place") || isTrusted(ev.player)) return;
+    if (ev.cancel || !moduleOn("place") || exempt(ev.player, "place")) return;
     const id = ev.permutationToPlace.type.id;
     if (BANNED_BLOCKS.includes(id)) {
       ev.cancel = true;
@@ -23,7 +23,7 @@ if (BETA.place) {
   });
 } else {
   world.afterEvents.playerPlaceBlock.subscribe(({ block, player }) => {
-    if (!moduleOn("place") || isTrusted(player)) return;
+    if (!moduleOn("place") || exempt(player, "place")) return;
     if (BANNED_BLOCKS.includes(block.typeId)) {
       const id = block.typeId;
       block.setType("minecraft:air");

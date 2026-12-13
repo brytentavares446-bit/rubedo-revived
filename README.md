@@ -10,6 +10,15 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## What's new
 
+* **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
+  status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
+  inventory or ender chest, kick, ban, mute, freeze, clear flags, change their
+  **gamemode**, **whitelist** them, or **wipe their ender chest** (asks first). The
+  chest GUI's ender chest page also has a **Wipe** button (asks first). New
+  **anti-cheat whitelist** (`-whitelist` / `-exempt`): *auto* skips only the fly and
+  gamemode checks, *full* skips every check. Putting someone in creative from the
+  menu whitelists them automatically until they're back in survival. See
+  [Whitelist safety](#%EF%B8%8F-whitelist-safety).
 * **v2.13.1:** the beta build works on **Minecraft 1.26.70** (it now uses the
   1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The
   normal build didn't need changes. The chest GUI's item icons are updated for 1.26.70
@@ -62,7 +71,7 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.13.1-beta.mcaddon` | `RubedoRevived-v2.13.1-stable.mcaddon` |
+| File | `RubedoRevived-v2.14.0-beta.mcaddon` | `RubedoRevived-v2.14.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.70** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -153,7 +162,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.13.1 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.14.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -259,6 +268,7 @@ button menu from the original Rubedo. Staff only.
 | **Chat** | Slow mode (beta build) |
 | **Reports** | Player reports, newest first. Open one to see who, why and when, view their inventory, or dismiss it |
 | **Roles** | Your role, give roles, make/edit/delete custom roles (see [Roles](#roles)) |
+| **Players** | Everyone online with their status. Tap one: view inventory / ender chest, kick, ban, mute, freeze, clear flags, and for **Admins and up**: gamemode, whitelist, wipe ender chest (see [Players](#players-and-the-anti-cheat-whitelist)) |
 | **Lockdown** | Admins only. Same as `-lockdown` |
 | **Appeal Link** | Admins only. The link on the ban screen (your Discord or website). Empty = the one in `config.js` |
 | **Chest GUI** | Opens the chest GUI below |
@@ -268,6 +278,47 @@ button menu from the original Rubedo. Staff only.
 and reports are saved, so staff who join later see them with `-reports` or in
 the menu. Members wait 60 seconds between reports and can't report the same
 player twice. `-reports clear` dismisses them all.
+
+## Players and the anti-cheat whitelist
+
+**Rubedo Settings → Players** lists everyone online with their status:
+
+```
+Steve
+Member · survival · 2 flags · muted · whitelisted (fly + gamemode)
+```
+
+Tap a player for their options. You only see the ones you're allowed to use on them:
+
+| Option | Who | Notes |
+|---|---|---|
+| View inventory / View ender chest | Staff and up | Opens them in the chest GUI |
+| Kick, Ban, Mute, Freeze | Staff and up, on players below them | Same rules as the commands. Mute needs the beta build |
+| Clear flags | Staff and up | Resets their violation levels |
+| **Gamemode** | Admins and up | Survival, Creative, Adventure, Spectator. Creative/spectator **whitelist them automatically** (fly + gamemode) until they're set back to survival or adventure |
+| **Whitelist** | Admins and up | Auto, Full (asks first) or Off |
+| **Wipe ender chest** | Admins and up | Asks first. Also on the chest GUI's ender chest page |
+
+### ⚠️ Whitelist safety
+
+| Kind | Skips | How |
+|---|---|---|
+| **Auto** | only the **fly** and **gamemode** checks. Every other check (hacked items, nuker, reach, killaura, speed, spam) still works | `-whitelist <player> auto`, or automatically when you put someone in creative/spectator from the Players menu |
+| **Full** | **every** check | `-whitelist <player> full`, or Players → Whitelist → Full (asks first) |
+
+* A **fully** whitelisted player could use **hacked items, nuker or killaura** and
+  Rubedo would do nothing. Only give it to people you completely trust, like builders.
+* Only **Admins and up** can whitelist, and only players below them. **Admins are
+  alerted** every time someone is whitelisted or removed, so nobody can quietly
+  whitelist a friend.
+* A whitelist **never gives staff powers**: whitelisted players still can't use staff
+  commands or the GUI.
+* It stays on (also after leaving or a restart) until you turn it off:
+  `-whitelist <player> off`. See everyone who has it with `-whitelist`.
+* The automatic one (from creative) ends when they're back in survival or adventure,
+  however that happens.
+* **Wiping an ender chest can't be undone.** It asks first; view their ender chest
+  and take anything you want to keep before wiping.
 
 ## Chest GUI
 
@@ -494,6 +545,7 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`�
 | `-reports [list\|clear]` | See player reports, or dismiss them all |
 | `-role [player] [role]` | See your role or someone's, or give a role. **Anyone can look** |
 | `-roles` | Every role and who's online with it |
+| `-whitelist [player] [auto\|full\|off]` (`-exempt`) | Anti-cheat whitelist (admins and up). No player = list. See [Whitelist safety](#%EF%B8%8F-whitelist-safety) |
 | `-rolecreate <name> [member\|staff\|admin] [colour]` | Make a custom role (admins and above) |
 | `-roledelete <name>` | Delete a custom role |
 | `-chat [normal\|staff\|admin]` | Switch your chat channel (see [Chat channels](#chat-channels-beta-build)) |

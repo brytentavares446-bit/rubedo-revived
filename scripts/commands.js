@@ -17,6 +17,7 @@ import { giveGuiItem, openGui } from "./gui/chestgui.js";
 import { openSettingsMenu } from "./gui/menu.js";
 import { fileReport, openReports, clearReports } from "./moderation/report.js";
 import { reportDuplicate } from "./core/instance.js";
+import { setWhitelist, whitelistBlocked, listWhitelist, WL_KINDS } from "./moderation/whitelist.js";
 import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
 import { getSlowMode, setSlowMode } from "./moderation/spam.js";
@@ -46,6 +47,7 @@ export const ENUMS = {
   "rubedo:guiaction": ["open", "get", "chest"],
   "rubedo:reportaction": ["list", "clear"],
   "rubedo:roleaccess": ["member", "staff", "admin"],
+  "rubedo:whitelist": ["auto", "full", "off"],
   "rubedo:chatmode": CHAT_MODES,
   "rubedo:lockdown": ["on", "off", "status"],
 };
@@ -256,6 +258,38 @@ export const COMMANDS = [
       system.run(() => {
         setRole(target, role, by);
         reply(origin, `§aGave §f${target.name}§a the role ${role.color}${role.name}`);
+      });
+      return undefined;
+    },
+  },
+  {
+    name: "whitelist",
+    aliases: ["exempt"],
+    opOnly: true,
+    description: "Anti-cheat whitelist: auto (fly + gamemode only), full (every check) or off. No player = list",
+    optional: [["player", T.PlayerSelector], ["rubedo:whitelist", T.Enum]],
+    examples: [
+      [["Steve", "auto"], "Steve can fly / be in creative without being punished"],
+      [["Steve", "full"], "every check skips Steve (careful: hacked items too)"],
+      [["Steve", "off"], "back to normal"],
+      [[], "list who is whitelisted"],
+    ],
+    run: (origin, sel, kind) => {
+      if (!sel) {
+        const rows = listWhitelist();
+        if (!rows.length) return ok("§7Nobody is whitelisted");
+        return ok(["§eWhitelisted:", ...rows.map((r) => `§f${r.name} §7- ${r.kind === "full" ? "§cevery check" : "§efly + gamemode"}${r.kind.includes("gamemode") ? " §8(until survival)" : ""}${r.online ? "" : " §8(offline)"}${r.by ? ` §8by ${r.by}` : ""}`)].join("\n"));
+      }
+      const list = players(sel);
+      if (list.length !== 1) return err(list.length ? "One player at a time" : "That player isn't online");
+      const target = list[0];
+      const why = whitelistBlocked(senderOf(origin), target);
+      if (why) return err(why);
+      if (!kind) return err(`Say auto, full or off: -whitelist ${target.name} auto`);
+      const by = byName(origin);
+      system.run(() => {
+        setWhitelist(target, kind, by);
+        reply(origin, kind === "off" ? `§a${target.name} is no longer whitelisted` : `§a${target.name} is whitelisted: ${WL_KINDS[/** @type {"auto" | "full"} */ (kind)]}${kind === "full" ? " §c(every check skips them)" : ""}`);
       });
       return undefined;
     },

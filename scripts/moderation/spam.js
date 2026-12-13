@@ -2,7 +2,7 @@ import { world } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
 import { SPAM } from "../config.js";
 import { db_settings } from "../core/db.js";
-import { flag, isTrusted, moduleOn } from "../core/utils.js";
+import { flag, exempt, moduleOn } from "../core/utils.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -42,7 +42,7 @@ const normalize = (m) => m.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
  * @param {Player} player @param {string} message
  */
 export function checkSpam(player, message, now = Date.now()) {
-  if (isTrusted(player)) return undefined;
+  if (exempt(player, "spam")) return undefined;
   let s = state.get(player.id);
   if (!s) state.set(player.id, (s = { times: [], last: "", lastAt: 0, repeats: 0, lastSent: 0 }));
 

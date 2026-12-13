@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, IMPOSSIBLE_BREAK_TIME } from "../config.js";
-import { flag, isTrusted, moduleOn, gameModeOf } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf } from "../core/utils.js";
 
 /**
  * Minecraft Bedrock Anti Nuker
@@ -22,7 +22,7 @@ const breaksPerSecond = new Map();
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   const { player, block } = ev;
   if (ev.cancel) return; // already cancelled (e.g. protected region): not a real break
-  if (!moduleOn("nuker") || isTrusted(player) || gameModeOf(player) === "creative") return;
+  if (!moduleOn("nuker") || exempt(player, "nuker") || gameModeOf(player) === "creative") return;
 
   if (IMPOSSIBLE_BREAKS.includes(block.typeId)) {
     ev.cancel = true;

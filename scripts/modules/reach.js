@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { COMBAT } from "../config.js";
-import { flag, isTrusted, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 import { onAttack } from "../core/attack.js";
 
@@ -23,7 +23,7 @@ function blockDistance(player, b) {
 }
 
 /** @param {import("@minecraft/server").Player} p */
-const skip = (p) => !moduleOn("reach") || isTrusted(p) || gameModeOf(p) === "creative";
+const skip = (p) => !moduleOn("reach") || exempt(p, "reach") || gameModeOf(p) === "creative";
 
 world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   if (ev.cancel || skip(ev.player)) return;

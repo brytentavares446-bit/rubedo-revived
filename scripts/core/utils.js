@@ -88,6 +88,33 @@ export function isTrusted(player) {
   return isStaff(player) || isOperator(player);
 }
 
+/** Anti-cheat whitelist tags (see moderation/whitelist.js) */
+export const WL_FULL = "rubedo:wl:full"; // every check skips them
+export const WL_AUTO = "rubedo:wl:auto"; // fly + gamemode only
+export const WL_GM = "rubedo:wl:gm"; // fly + gamemode, given automatically with creative/spectator from the menu
+/** The checks the auto whitelist skips */
+export const AUTO_WHITELIST_CHECKS = ["fly", "gamemode"];
+
+/** "full", "auto", "gm" (auto, from a gamemode change) or undefined. @param {Player} player */
+export function whitelistOf(player) {
+  if (player.hasTag(WL_FULL)) return "full";
+  if (player.hasTag(WL_AUTO)) return "auto";
+  if (player.hasTag(WL_GM)) return "gm";
+  return undefined;
+}
+
+/**
+ * Should this anti-cheat check skip the player? Staff and operators always;
+ * whitelisted players for the checks their whitelist covers.
+ * @param {Player} player @param {string} check
+ */
+export function exempt(player, check) {
+  if (isTrusted(player)) return true;
+  const wl = whitelistOf(player);
+  if (wl === "full") return true;
+  return !!wl && AUTO_WHITELIST_CHECKS.includes(check);
+}
+
 /** @param {Player} player */
 export function gameModeOf(player) {
   try {

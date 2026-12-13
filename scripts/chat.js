@@ -2,7 +2,7 @@ import { world, system, Player, CustomCommandParamType as T, CustomCommandSource
 import { CHAT_PREFIX, SHOW_ROLES_IN_CHAT } from "./config.js";
 import { rankTag } from "./moderation/roles.js";
 import { BETA } from "./core/beta.js";
-import { moduleOn, isTrusted, flag } from "./core/utils.js";
+import { moduleOn, exempt, flag } from "./core/utils.js";
 import { toMs } from "./core/time.js";
 import { getMute } from "./moderation/mute.js";
 import { checkSpam } from "./moderation/spam.js";
@@ -209,7 +209,7 @@ if (BETA.chat) {
     }
 
     // 5. Profanity filter
-    if (moduleOn("chatFilter") && !isTrusted(sender) && PROFANITY_RE.test(message)) {
+    if (moduleOn("chatFilter") && !exempt(sender, "chatFilter") && PROFANITY_RE.test(message)) {
       data.cancel = true;
       system.run(() => sender.sendMessage("§cYour message was blocked by the chat filter"));
       flag(sender, "chatFilter", "blocked message");

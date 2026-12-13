@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { MODULES } from "../config.js";
-import { flag, isTrusted, moduleOn } from "../core/utils.js";
+import { flag, exempt, moduleOn } from "../core/utils.js";
 
 /**
  * Minecraft Bedrock Anti Crasher
@@ -17,7 +17,7 @@ system.runInterval(() => {
   if (!moduleOn("crasher")) return;
   const max = MODULES.crasher.maxCoordinate;
   for (const player of world.getPlayers()) {
-    if (isTrusted(player)) continue;
+    if (exempt(player, "crasher")) continue;
     const { x, y, z } = player.location;
     if (Math.abs(x) > max || Math.abs(y) > max || Math.abs(z) > max) {
       flag(player, "crasher", `at ${Math.round(x)} ${Math.round(y)} ${Math.round(z)}`, 1);

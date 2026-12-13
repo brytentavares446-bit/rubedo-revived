@@ -25,7 +25,7 @@ const guard=(name)=>{ if(readOnly) throw new Error(`${name} not allowed in read-
 export const world={sendMessage(m){for(const p of players)p.sendMessage(m)},
   getPlayers:(o)=>o?.name?players.filter(p=>p.name===o.name):[...players], getAllPlayers:()=>[...players], getDimension:()=>dimension,
   getDynamicProperty:(k)=>props.get(k), setDynamicProperty(k,v){guard("setDynamicProperty"); v===undefined?props.delete(k):props.set(k,v)}, getDynamicPropertyIds:()=>[...props.keys()],
-  afterEvents:{playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
+  afterEvents:{playerGameModeChange:ev(),playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
   beforeEvents:Object.assign({playerBreakBlock:ev(),playerInteractWithBlock:ev(),explosion:ev(),playerGameModeChange:ev(),entityHurt:ev(),entityItemPickup:ev()},
     process.env.MOCK_BETA?{chatSend:ev(),playerPlaceBlock:ev(),playerItemAttackEntity:ev()}:{})};
 export const EquipmentSlot={Head:"Head",Chest:"Chest",Legs:"Legs",Feet:"Feet",Offhand:"Offhand"};
@@ -53,7 +53,7 @@ export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined)
    getDynamicProperty:(k)=>pprops.get(k),setDynamicProperty(k,v){v===undefined?pprops.delete(k):pprops.set(k,v)},
    inputPermissions:{setPermissionCategory(c,v){perms[c]=v},isPermissionCategoryEnabled:(c)=>perms[c]},
    selectedSlotIndex:0, getComponent(c){ if(c==="minecraft:inventory")return{container:{size:36,getItem:i=>inv[i],setItem:(i,v)=>{inv[i]=v},addItem:(it)=>{const k=inv.findIndex(x=>!x);if(k<0)return it;inv[k]=it;return undefined}}};
-     if(c==="minecraft:ender_inventory")return{container:{size:27,getItem:i=>ender[i],setItem:(i,v)=>{ender[i]=v},addItem:(it)=>{const k=ender.findIndex(x=>!x);if(k<0)return it;ender[k]=it;return undefined}}};
+     if(c==="minecraft:ender_inventory")return{container:{size:27,clearAll:()=>{ender.fill(undefined)},getItem:i=>ender[i],setItem:(i,v)=>{ender[i]=v},addItem:(it)=>{const k=ender.findIndex(x=>!x);if(k<0)return it;ender[k]=it;return undefined}}};
      if(c==="minecraft:equippable")return{getEquipment:(sl)=>this.equip?.[sl],setEquipment:(sl,v)=>{this.equip={...(this.equip??{}),[sl]:v}}};
      if(c==="minecraft:health")return this.health; return undefined}},opts);
   players.push(p); return p}
