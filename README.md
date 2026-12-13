@@ -23,6 +23,10 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   and may float meanwhile), every check except nuker and crasher ignores them. It
   ends 10 seconds after joining once they've touched the ground (30 seconds at most).
   Change it with `JOIN_GRACE` in `config.js`.
+  **Sky jail:** send a player to **0, 1000, 0** with a reason (Players menu or
+  `-skyjail <player> <reason>`). They can't move, get slow falling and resistance so
+  they can't die, and stay there after rejoining. **Bring back** (or `-unskyjail`)
+  returns them exactly where they were.
 * **v2.13.1:** the beta build works on **Minecraft 1.26.70** (it now uses the
   1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The
   normal build didn't need changes. The chest GUI's item icons are updated for 1.26.70
@@ -298,6 +302,7 @@ Tap a player for their options. You only see the ones you're allowed to use on t
 |---|---|---|
 | View inventory / View ender chest | Staff and up | Opens them in the chest GUI |
 | Kick, Ban, Mute, Freeze | Staff and up, on players below them | Same rules as the commands. Mute needs the beta build |
+| **Sky jail** / Bring back | Staff and up, on players below them | Sends them to 0, 1000, 0 with a reason, far from your builds. They can't move or die up there, and stay after rejoining. Bring back returns them where they were |
 | Clear flags | Staff and up | Resets their violation levels |
 | **Gamemode** | Admins and up | Survival, Creative, Adventure, Spectator. Creative/spectator **whitelist them automatically** (fly + gamemode) until they're set back to survival or adventure |
 | **Whitelist** | Admins and up | Auto, Full (asks first) or Off |
@@ -549,6 +554,8 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`â
 | `-reports [list\|clear]` | See player reports, or dismiss them all |
 | `-role [player] [role]` | See your role or someone's, or give a role. **Anyone can look** |
 | `-roles` | Every role and who's online with it |
+| `-skyjail [player] [reason]` | Send a player to the sky jail (0, 1000, 0). No player = list who's up there |
+| `-unskyjail <player>` | Bring them back to where they were |
 | `-whitelist [player] [auto\|full\|off]` (`-exempt`) | Anti-cheat whitelist (admins and up). No player = list. See [Whitelist safety](#%EF%B8%8F-whitelist-safety) |
 | `-rolecreate <name> [member\|staff\|admin] [colour]` | Make a custom role (admins and above) |
 | `-roledelete <name>` | Delete a custom role |

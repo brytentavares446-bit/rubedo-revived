@@ -16,6 +16,7 @@ import { mute, unmute, getMute, MUTE_SUPPORTED } from "../moderation/mute.js";
 import { freeze, unfreeze, isFrozen } from "../moderation/freeze.js";
 import { canPunish } from "../moderation/staff.js";
 import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, WL_KINDS } from "../moderation/whitelist.js";
+import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
 import { permLevel, customRoles } from "../core/utils.js";
@@ -489,6 +490,7 @@ function statusLine(p) {
     flags >= 1 ? `§c${Math.floor(flags)} flag${Math.floor(flags) === 1 ? "" : "s"}§8` : "no flags",
     ...(getMute(p) ? ["§emuted§8"] : []),
     ...(isFrozen(p) ? ["§bfrozen§8"] : []),
+    ...(jailOf(p) ? ["§5sky jail§8"] : []),
     ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})§8`] : []),
   ].join(" · ");
 }
@@ -531,6 +533,7 @@ function openPlayerPage(player, id) {
     );
     if (MUTE_SUPPORTED) buttons.push(muted ? ["§aUnmute", undefined, () => doUnmute(player, id)] : ["§eMute", undefined, () => openMuteForm(player, id)]);
     buttons.push(frozen ? ["§aUnfreeze", undefined, () => doFreeze(player, id, false)] : ["§bFreeze", undefined, () => doFreeze(player, id, true)]);
+    buttons.push(jailOf(t) ? ["§aBring back from sky jail", undefined, () => doRelease(player, id)] : ["§5Sky jail\n§8Send to 0, 1000, 0", undefined, () => openSkyJailForm(player, id)]);
   }
   if (vls.length) buttons.push(["Clear flags", undefined, () => { const x = online(id); if (x) { clearViolations(x); tell(player, `§aCleared ${x.name}'s flags`); } openPlayerPage(player, id); }]);
   if (adminOk) {
@@ -546,6 +549,7 @@ function openPlayerPage(player, id) {
     `§7Flags: ${vls.length ? `§c${vls.join(", ")}` : "§anone"}`,
     `§7Muted: ${muted ? `§eyes§7 (${muted.expire ? formatMs(muted.expire - Date.now()) + " left" : "forever"})` : "§fno"}`,
     `§7Frozen: ${frozen ? "§byes" : "§fno"}`,
+    ...(jailOf(t) ? [`§7Sky jail: §5yes§7 (by ${jailOf(t)?.by}: ${jailOf(t)?.reason})`] : []),
     `§7Whitelist: ${wl ? `§6${wl === "full" ? "every check" : "fly + gamemode"}${wl === "gm" ? " (until back to survival)" : ""}` : "§foff"}`,
     ...(!self && !punish ? ["", "§8They're staff or higher than you: you can't punish them."] : []),
   ].join("\n");
@@ -633,6 +637,28 @@ function doUnmute(player, id) {
   unmute(t.name);
   t.sendMessage("§aYou have been unmuted");
   alertStaff(`§e${player.name}§7 unmuted §e${t.name}`);
+  openPlayerPage(player, id);
+}
+
+/** @param {Player} player @param {string} id */
+function openSkyJailForm(player, id) {
+  const form = new ModalFormData()
+    .title("Sky jail")
+    .dropdown("Reason", KICK_REASONS)
+    .textField("Or type a reason", "");
+  showForm(player, form, (res) => {
+    const t = punishable(player, id);
+    if (!t) return openPlayerList(player);
+    skyJail(t, reasonFrom(res.formValues ?? [], 0), player.name);
+    openPlayerPage(player, id);
+  });
+}
+
+/** @param {Player} player @param {string} id */
+function doRelease(player, id) {
+  const t = punishable(player, id);
+  if (!t) return openPlayerList(player);
+  releaseSkyJail(t, player.name);
   openPlayerPage(player, id);
 }
 

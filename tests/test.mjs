@@ -17,7 +17,7 @@ const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
-expect(Object.keys(reg.cmds).length===42 && Object.keys(reg.enums).length===12 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
+expect(Object.keys(reg.cmds).length===44 && Object.keys(reg.enums).length===12 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
 expect(Object.values(reg.cmds).every(({c})=>c.cheatsRequired===false && c.name.startsWith("rubedo:")), "commands namespaced and work without cheats");
 
 const staff=makePlayer("Mod"); staff.addTag(STAFF_TAG);
@@ -1038,6 +1038,46 @@ if (!BETA_MODE) {
   const ph2=makePlayer("PhoneAlt2"); ph2.isOnGround=false; joinFresh(ph2); run(30*20+10);
   expect(!isJoining(ph2), "the grace ends after 30 s at the latest");
   leave(ph); leave(ph2);
+}
+
+// ── sky jail
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const { jailOf } = await import("../scripts/moderation/skyjail.js");
+  const viaMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  let gr=makePlayer("SkyGuy"); gr.location={x:120.5,y:70,z:-40.5}; join(gr); run(2);
+  // from the menu (staff can)
+  const list=(await viaMenu(staff,5))[1]; const gi=btn(list,"SkyGuy");
+  const pg=(await viaMenu(staff,5,gi))[2];
+  expect(btn(pg,"Sky jail")>=0, "a player's page has Sky jail");
+  const sm=staff.msgs.length;
+  await viaMenu(staff,5,gi,btn(pg,"Sky jail"),{formValues:[2,"Breaking spawn"]}); run(1);
+  expect(jailOf(gr) && Math.abs(gr.location.y-1000)<0.01 && gr.location.x===0.5 && gr.location.z===0.5, "Sky jail sends them to 0, 1000, 0");
+  expect(gr.inputPermissions.isPermissionCategoryEnabled(2)===false && gr.effects.slow_falling && gr.effects.resistance?.amplifier===255, "they can't move, and get slow falling + resistance (can't die up there)");
+  expect(gr.msgs.some(m=>m.includes("sky jail") && m.includes("Breaking spawn")) && staff.msgs.slice(sm).some(m=>m.includes("SkyGuy") && m.includes("sky jail") && m.includes("Breaking spawn")), "they and staff see the reason");
+  expect(exemptFn(gr,"fly") && !exemptFn(gr,"nuker"), "fly etc. ignore them up there; nuker still doesn't");
+  gr.location={x:0.5,y:990,z:0.5}; run(20);
+  expect(Math.abs(gr.location.y-1000)<0.01, "if they slip they're put back");
+  expect(cmd("skyjail",staff).message.includes("SkyGuy") && cmd("skyjail",staff).message.includes("Breaking spawn"), "-skyjail lists who's up there and why");
+  const st=(await viaMenu(staff,5))[1];
+  expect(st.buttons[btn(st,"SkyGuy")].text.includes("sky jail"), "the status line says sky jail");
+  // rejoin: still jailed
+  leave(gr); { const back=makePlayer("SkyGuy"); back.location={x:3,y:64,z:3}; back.effects={}; gr=back; } join(gr); run(25);
+  expect(jailOf(gr) && Math.abs(gr.location.y-1000)<0.01, "leaving and rejoining doesn't get them out");
+  // bring back
+  const l2=(await viaMenu(staff,5))[1]; const gi2=btn(l2,"SkyGuy");
+  const pg2=(await viaMenu(staff,5,gi2))[2];
+  await viaMenu(staff,5,gi2,btn(pg2,"Bring back")); run(1);
+  expect(!jailOf(gr) && gr.location.x===120.5 && gr.location.y===70 && gr.location.z===-40.5, "Bring back returns them exactly where they were");
+  expect(gr.inputPermissions.isPermissionCategoryEnabled(2)===true && !gr.effects.slow_falling && !exemptFn(gr,"fly"), "…and they can move again, effects removed, checks back on");
+  // commands + protection
+  expect(cmd("skyjail",bob,[gr],"x").status===1, "members can't sky jail");
+  cmd("skyjail",staff,[op],"nope"); run(1);
+  expect(!jailOf(op), "staff can't sky jail an admin");
+  cmd("skyjail",staff,[gr],"Spam"); run(1); expect(jailOf(gr)?.reason==="Spam", "-skyjail <player> <reason> works");
+  cmd("unskyjail",staff,[gr]); run(1); expect(!jailOf(gr) && gr.location.y===70, "-unskyjail brings them back");
+  leave(gr);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

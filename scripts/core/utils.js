@@ -97,6 +97,13 @@ export const AUTO_WHITELIST_CHECKS = ["fly", "gamemode"];
 
 /** Players still loading in: id -> {min, max} tick. See JOIN_GRACE in config.js. */
 const joining = new Map();
+/** Players held in place by Rubedo (sky jail): checks except nuker/crasher ignore them. */
+const held = new Set();
+/** @param {string} id @param {boolean} on */
+export function setHeld(id, on) {
+  if (on) held.add(id);
+  else held.delete(id);
+}
 /** End a player's join grace now (tests, or when they're clearly in). @param {Player} player */
 export function endJoinGrace(player) {
   joining.delete(player.id);
@@ -140,7 +147,7 @@ export function whitelistOf(player) {
  */
 export function exempt(player, check) {
   if (isTrusted(player)) return true;
-  if (joining.has(player.id) && !JOIN_GRACE.ignoredChecksExcept.includes(check)) return true;
+  if ((joining.has(player.id) || held.has(player.id)) && !JOIN_GRACE.ignoredChecksExcept.includes(check)) return true;
   const wl = whitelistOf(player);
   if (wl === "full") return true;
   return !!wl && AUTO_WHITELIST_CHECKS.includes(check);

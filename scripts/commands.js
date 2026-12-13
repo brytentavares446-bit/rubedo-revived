@@ -18,6 +18,7 @@ import { openSettingsMenu } from "./gui/menu.js";
 import { fileReport, openReports, clearReports } from "./moderation/report.js";
 import { reportDuplicate } from "./core/instance.js";
 import { setWhitelist, whitelistBlocked, listWhitelist, WL_KINDS } from "./moderation/whitelist.js";
+import { skyJail, releaseSkyJail, jailOf, jailed } from "./moderation/skyjail.js";
 import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
 import { getSlowMode, setSlowMode } from "./moderation/spam.js";
@@ -260,6 +261,39 @@ export const COMMANDS = [
         reply(origin, `§aGave §f${target.name}§a the role ${role.color}${role.name}`);
       });
       return undefined;
+    },
+  },
+  {
+    name: "skyjail",
+    description: "Send a player to the sky jail (0, 1000, 0, can't move) with a reason. No player = list",
+    optional: [["player", T.PlayerSelector], ["reason", T.String]],
+    examples: [
+      [["Steve", "Griefing spawn"], "Steve is held at 0 1000 0 until you bring him back"],
+      [[], "list who is in the sky jail"],
+    ],
+    run: (origin, sel, reason) => {
+      if (!sel) {
+        const list = jailed();
+        return ok(list.length ? ["§5Sky jail:", ...list.map((r) => `§f${r.name} §7by ${r.by}: ${r.reason}`)].join("\n") : "§7Nobody is in the sky jail");
+      }
+      const { allowed, note } = punishable(origin, players(sel));
+      if (!allowed.length) return err(`Nobody to jail${note}`);
+      const by = byName(origin);
+      system.run(() => allowed.forEach((t) => skyJail(t, reason ?? "No Reason", by)));
+      return ok(`§5Sent §a${names(allowed)}§5 to the sky jail${note}`);
+    },
+  },
+  {
+    name: "unskyjail",
+    description: "Bring a player back from the sky jail to where they were",
+    mandatory: [["player", T.PlayerSelector]],
+    run: (origin, sel) => {
+      const list = players(sel).filter((t) => jailOf(t));
+      if (!list.length) return err("They're not in the sky jail (or not online)");
+      const { allowed, note } = punishable(origin, list);
+      const by = byName(origin);
+      system.run(() => allowed.forEach((t) => releaseSkyJail(t, by)));
+      return ok(`§aBrought back §f${names(allowed)}${note}`);
     },
   },
   {
