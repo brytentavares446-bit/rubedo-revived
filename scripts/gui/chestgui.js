@@ -1,6 +1,6 @@
 import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES, GUI_MOVE_ITEMS, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
+import { PREFIX, VERSION, MODULES, LIVE, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
 import { moduleConfig, isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
 import { ban, unban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
@@ -448,10 +448,10 @@ function itemSlot(item) {
  */
 export function canMoveItems(viewer, target) {
   if (viewer.id === target.id) return false;
-  if (GUI_MOVE_ITEMS === "off") return false;
+  if (LIVE.guiMoveItems === "off") return false;
   // Admins' items are never touched, not even by other admins
   if (isAdmin(target)) return false;
-  if (GUI_MOVE_ITEMS === "admin") return isAdmin(viewer);
+  if (LIVE.guiMoveItems === "admin") return isAdmin(viewer);
   // staff mode: other staff/admins/operators are protected unless you're an admin
   return isStaff(viewer) && (!isTrusted(target) || isAdmin(viewer));
 }
@@ -797,7 +797,7 @@ function inventoryPage(viewer, playerId) {
   if (canMove) {
     slots[47] = { name: `§bGive items to ${target.name}`, lore: ["§7Pick one of your items, then the", "§7slot in their inventory it goes in"], icon: icon("minecraft:chest"), action: () => openGive(viewer, playerId) };
   } else {
-    slots[47] = { name: "§7View only", lore: [viewer.id === target.id ? "§7This is you" : GUI_MOVE_ITEMS === "off" ? "§7Item moving is off (GUI_MOVE_ITEMS)" : isAdmin(target) ? "§7Admins' items can't be moved" : "§7Only admins can move this player's items"], icon: GLASS() };
+    slots[47] = { name: "§7View only", lore: [viewer.id === target.id ? "§7This is you" : LIVE.guiMoveItems === "off" ? "§7Item moving is off (GUI_MOVE_ITEMS)" : isAdmin(target) ? "§7Admins' items can't be moved" : "§7Only admins can move this player's items"], icon: GLASS() };
   }
   slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openInventory(viewer, playerId) };
   slots[49] = playerHead(target, ["", `§7Viewing ${target.name}'s inventory`]);

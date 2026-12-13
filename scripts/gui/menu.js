@@ -17,6 +17,7 @@ import { freeze, unfreeze, isFrozen } from "../moderation/freeze.js";
 import { canPunish } from "../moderation/staff.js";
 import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, WL_KINDS } from "../moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
+import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
 import { permLevel, customRoles } from "../core/utils.js";
@@ -98,6 +99,7 @@ export function openSettingsMenu(player) {
     );
   }
   buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/items/diamond_sword", () => openPlayerList(player)]);
+  if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -760,6 +762,69 @@ function openWipeConfirm(player, id) {
     ],
     ["Cancel", undefined, () => openPlayerPage(player, id)],
   ]);
+}
+
+// ── Nerd Settings (Owner and Co-Owners) ──────────────────────────────
+
+/** @param {Player} player */
+const isNerd = (player) => permLevel(player) >= 3;
+
+/** @param {Player} player */
+function openNerd(player) {
+  if (!isNerd(player)) return openSettingsMenu(player);
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = NERD_PAGES.map(([id, title, desc]) => [`${title}\n§8${desc}`, undefined, () => openNerdPage(player, id)]);
+  buttons.push(["§cReset ALL Nerd Settings", undefined, () => menu(player, "Reset everything?", "§cEvery Nerd Setting goes back to its default from config.js.§r\n§7(Auto Mod switches, roles and banned items aren't touched.)", [
+    ["§c§lYes, reset everything", undefined, () => { if (!isNerd(player)) return; resetNerd(); alertAdmins(`§e${player.name}§7 reset all Nerd Settings to defaults`); openNerd(player); }],
+    ["Cancel", undefined, () => openNerd(player)],
+  ])]);
+  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  menu(player, "Nerd Settings", "§7For the nerds: change every number and message.\n§7Each setting shows its default. Changes apply right away and are saved in the world.\n§8Only the Owner and Co-Owners can open this.", buttons);
+}
+
+/** @param {any} v */
+const showVal = (v) => (typeof v === "boolean" ? (v ? "on" : "off") : String(v).replace(/§/g, "&"));
+
+/** @param {Player} player @param {string} page */
+function openNerdPage(player, page) {
+  if (!isNerd(player)) return openSettingsMenu(player);
+  const title = NERD_PAGES.find(([id]) => id === page)?.[1] ?? "Nerd Settings";
+  const list = settingsOn(page);
+  const form = new ModalFormData().title(title);
+  for (const s of list) {
+    const cur = currentValue(s);
+    const label = `${s.label} §8(default ${showVal(defaultValue(s))})${s.hint ? `\n§7${s.hint}` : ""}`;
+    if (s.kind === "bool") form.toggle(label, { defaultValue: !!cur });
+    else if (s.kind === "choice") form.dropdown(label, s.choices ?? [], { defaultValueIndex: Math.max(0, (s.choices ?? []).indexOf(cur)) });
+    else if (s.kind === "int" && (s.max ?? 0) - (s.min ?? 0) <= 300) form.slider(label, s.min ?? 0, s.max ?? 100, { valueStep: 1, defaultValue: Number(cur) });
+    else form.textField(s.kind === "text" ? `${label}\n§7Colours: &c red, &e yellow, &a green, &l bold...` : label, showVal(defaultValue(s)), { defaultValue: showVal(cur) });
+  }
+  form.toggle("§6Reset this page to defaults", { defaultValue: false });
+  showForm(player, form, (res) => {
+    if (!isNerd(player)) return;
+    const v = res.formValues ?? [];
+    if (v[list.length] === true) {
+      resetNerd(page);
+      alertAdmins(`§e${player.name}§7 reset Nerd Settings → ${title} to defaults`);
+      return openNerd(player);
+    }
+    /** @type {Record<string, any>} */
+    const values = {};
+    const errors = [];
+    list.forEach((s, i) => {
+      const r = parseValue(s, v[i]);
+      if (r.error) errors.push(r.error);
+      else values[s.key] = r.value;
+    });
+    const changed = saveNerd(values);
+    for (const e of errors) tell(player, `§c${e} §7(not changed)`);
+    if (changed.length) {
+      tell(player, `§aSaved: §f${changed.join("§7, §f")}`);
+      alertAdmins(`§e${player.name}§7 changed Nerd Settings → ${title}: §f${changed.join("§7, §f")}`);
+      console.warn(`[Rubedo] ${player.name} changed Nerd Settings: ${changed.join(", ").replace(/§./g, "")}`);
+    }
+    openNerd(player);
+  });
 }
 
 // ── Admin only ───────────────────────────────────────────────────────

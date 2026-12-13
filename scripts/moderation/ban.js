@@ -1,5 +1,5 @@
 import { world, system, Player } from "@minecraft/server";
-import { APPEAL_LINK } from "../config.js";
+import { APPEAL_LINK, MESSAGES, fill } from "../config.js";
 import { db_bans, db_settings } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
 import { kick, setPunishHandler, alertStaff, moduleConfig } from "../core/utils.js";
@@ -72,7 +72,7 @@ function enforce(player) {
   kick(
     player,
     [
-      "§cYou have been banned!",
+      MESSAGES.banTitle,
       `§aReason: §f${data.reason}`,
       `§fExpiry: §b${data.expire ? formatMs(data.expire - Date.now()) : "Forever"}`,
       `§fAppeal at: §b${getAppealLink()}`,
@@ -104,7 +104,7 @@ setPunishHandler((player, module) => {
     player.sendMessage(`§cYou have been muted for ${formatMs(ms)} (${module === "spam" ? "spamming" : "chat filter"}).`);
     alertStaff(`§e${player.name}§c was muted for ${formatMs(ms)} (${module})`);
   } else if (cfg.action === "kick") {
-    kick(player, ["§cYou have been kicked!", `§aReason: §fHacking: ${module}`]);
+    kick(player, [MESSAGES.autoKickTitle, fill(MESSAGES.autoKickReason, { check: module, player: player.name })]);
     alertStaff(`§c${player.name} was kicked for ${module}`);
   }
 });

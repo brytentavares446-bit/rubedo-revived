@@ -1,5 +1,5 @@
 import { world, system, InputPermissionCategory } from "@minecraft/server";
-import { PREFIX } from "../config.js";
+import { PREFIX, MESSAGES, fill } from "../config.js";
 import { Table } from "../core/db.js";
 import { alertStaff, isValid, setHeld } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -55,10 +55,10 @@ function hold(p, on) {
 /** "You have been flagged!" on their screen. @param {Player} p */
 function showTitle(p) {
   try {
-    p.onScreenDisplay.setTitle("§c§lYou have been flagged!", {
-      subtitle: "§eIf this was a mistake, contact the Admins immediately!",
+    p.onScreenDisplay.setTitle(MESSAGES.skyJailTitle, {
+      subtitle: MESSAGES.skyJailSubtitle,
       fadeInDuration: 10,
-      stayDuration: 100,
+      stayDuration: Math.round(Number(MESSAGES.skyJailTitleSeconds) * 20) || 100,
       fadeOutDuration: 20,
     });
   } catch {}
@@ -67,7 +67,7 @@ function showTitle(p) {
 /** Shown above the hotbar the whole time they're up there. @param {Player} p @param {JailRecord} rec */
 function showActionBar(p, rec) {
   try {
-    p.onScreenDisplay.setActionBar(`§5You are being held in the sky jail §8| §7Reason: §f${rec.reason}`);
+    p.onScreenDisplay.setActionBar(fill(MESSAGES.skyJailActionBar, { reason: rec.reason, by: rec.by, player: p.name }));
   } catch {}
 }
 

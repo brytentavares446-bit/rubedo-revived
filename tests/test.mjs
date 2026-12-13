@@ -1082,4 +1082,72 @@ if (!BETA_MODE) {
   leave(gr);
 }
 
+// ── Nerd Settings (Owner and Co-Owners only)
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const cfg=await import("../scripts/config.js");
+  const { moduleConfig } = await import("../scripts/core/utils.js");
+  const { jailOf } = await import("../scripts/moderation/skyjail.js");
+  const mainOf=async(who)=>{ const k=shown.length; cmd("gui",who); await tick(4); return shown[k]; };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const adm=makePlayer("JustAdmin"); adm.addTag("Op"); join(adm); run(1);
+  expect(btn(await mainOf(op),"Nerd Settings")>=0, "the Owner sees Nerd Settings");
+  expect(btn(await mainOf(adm),"Nerd Settings")<0 && btn(await mainOf(staff),"Nerd Settings")<0, "Admins and Staff don't");
+  const ni=btn(await mainOf(op),"Nerd Settings");
+  const np=(await via(op,ni))[1];
+  expect(np?.title==="Nerd Settings" && ["Join grace","Check limits","Check sensitivity","Anti-spam","Messages and titles","General"].every(t=>btn(np,t)>=0) && btn(np,"Reset ALL")>=0, "pages: join grace, limits, sensitivity, anti-spam, messages, general + reset all");
+  // join grace: sliders with the default shown
+  let f=await via(op,ni,0,(c)=>({formValues:c.map((x,i)=>i===0?15:x.value)}));
+  const gp=f[2];
+  expect(gp?.modal && gp.controls[0].type==="slider" && gp.controls[0].label.includes("default 10") && gp.controls[1].label.includes("default 30"), "Join grace page: sliders that show the default");
+  expect(cfg.JOIN_GRACE.seconds===15 && cfg.JOIN_GRACE.maxSeconds===30, "changing the minimum to 15 s takes effect right away");
+  expect(op.msgs.some(m=>m.includes("Nerd Settings") && m.includes("Minimum seconds → 15")), "admins are told what changed");
+  // sensitivity: clicks per second
+  const sens=(await via(op,ni,2))[2]; const cps=sens.controls.findIndex(c=>c.label.startsWith("Max clicks per second"));
+  await via(op,ni,2,(c)=>({formValues:c.map((x,i)=>i===cps?30:x.value)}));
+  expect(cfg.COMBAT.maxCps===30, "Check sensitivity: max CPS 20 → 30");
+  const crash=sens.controls.findIndex(c=>c.label.startsWith("Crasher"));
+  expect(sens.controls[crash].type==="text", "big numbers (crasher limit) are typed, not a slider");
+  await via(op,ni,2,(c)=>({formValues:c.map((x,i)=>i===crash?"lots":x.type==="text"?x.value:x.value)}));
+  expect(cfg.MODULES.crasher.maxCoordinate===1_000_000 && op.msgs.some(m=>m.includes("isn't a number")), "typing nonsense is refused and nothing changes");
+  // limits: violations + ban length
+  const lim=(await via(op,ni,1))[2];
+  const flyVl=lim.controls.findIndex(c=>c.label.startsWith("fly: violations")); const nukBan=lim.controls.findIndex(c=>c.label.startsWith("nuker: ban length"));
+  expect(lim.controls[nukBan].value==="forever", "nuker ban length shows forever");
+  await via(op,ni,1,(c)=>({formValues:c.map((x,i)=>i===flyVl?45:i===nukBan?"3d":x.value)}));
+  expect(cfg.MODULES.fly.vl===45 && moduleConfig("nuker").banMinutes===3*1440 && moduleConfig("nuker").action==="ban", "Check limits: fly at 45 violations, nuker ban 3 days");
+  // messages: & colour codes, used by the sky jail
+  const msg=(await via(op,ni,4))[2]; const ti=msg.controls.findIndex(c=>c.label.startsWith("Sky jail title §8"));
+  expect(msg.controls[ti].value.includes("&c&l"), "colour codes are shown as & so they can be typed");
+  await via(op,ni,4,(c)=>({formValues:c.map((x,i)=>i===ti?"&4Caught!":x.value)}));
+  expect(cfg.MESSAGES.skyJailTitle==="§4Caught!", "&4 is saved as a real colour");
+  const vic=makePlayer("Victim"); join(vic); run(1); cmd("skyjail",op,[vic],"test"); run(1);
+  expect(vic.titles.at(-1)?.title==="§4Caught!", "the sky jail uses the new title");
+  cmd("unskyjail",op,[vic]); run(1); leave(vic);
+  // general: chat prefix
+  const gen=(await via(op,ni,5))[2]; const pre=gen.controls.findIndex(c=>c.label.startsWith("Chat command prefix"));
+  await via(op,ni,5,(c)=>({formValues:c.map((x,i)=>i===pre?"/":x.value)}));
+  expect(cfg.LIVE.chatPrefix==="-" && op.msgs.some(m=>m.includes("not /")), "a / prefix is refused (it would clash with slash commands)");
+  await via(op,ni,5,(c)=>({formValues:c.map((x,i)=>i===pre?"!":x.value)}));
+  expect(cfg.LIVE.chatPrefix==="!", "prefix changed to !");
+  if (BETA_MODE) {
+    const ev=world.beforeEvents.chatSend.fire({sender:op,message:"!version",cancel:false}); run(2);
+    expect(ev.cancel && op.msgs.some(m=>m.includes("Rubedo Revived v")), "!version works with the new prefix");
+  }
+  // reset this page / everything
+  await via(op,ni,5,(c)=>({formValues:c.map((x,i)=>i===c.length-1?true:x.value)}));
+  expect(cfg.LIVE.chatPrefix==="-", "Reset this page puts the prefix back to -");
+  // saved and re-applied (e.g. after a restart)
+  const { applyNerd } = await import("../scripts/core/nerd.js");
+  cfg.COMBAT.maxCps=99; applyNerd();
+  expect(cfg.COMBAT.maxCps===30, "saved in the world and applied again on load");
+  await via(op,ni,np.buttons.length-2,0);
+  expect(cfg.JOIN_GRACE.seconds===10 && cfg.COMBAT.maxCps===20 && cfg.MODULES.fly.vl===30 && cfg.MESSAGES.skyJailTitle.includes("flagged") && moduleConfig("nuker").banMinutes===0, "Reset ALL puts everything back (asks first)");
+  // an admin can't sneak in
+  const before=shown.length; responses.push({selection:ni}); cmd("gui",adm); await tick(5);
+  expect(!shown.slice(before).some(s=>s.title==="Nerd Settings"), "admins can't open it");
+  leave(adm);
+}
+
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

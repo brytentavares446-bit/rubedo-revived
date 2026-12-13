@@ -29,6 +29,10 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   flagged!"** / *"If this was a mistake, contact the Admins immediately!"*, and the
   action bar shows the reason the whole time. **Bring back** (or `-unskyjail`)
   returns them exactly where they were.
+  **Nerd Settings** (Owner and Co-Owners only): change almost everything from
+  `config.js` in game: join grace, violations before punishment, mute and ban lengths,
+  speed/reach/CPS limits, anti-spam, the sky jail title and other screens, roles in
+  chat, the chat prefix. See [Nerd Settings](#nerd-settings).
 * **v2.13.1:** the beta build works on **Minecraft 1.26.70** (it now uses the
   1.26.70 Beta APIs: `@minecraft/server 2.13.0-beta`, `server-ui 2.5.0-beta`). The
   normal build didn't need changes. The chest GUI's item icons are updated for 1.26.70
@@ -278,6 +282,7 @@ button menu from the original Rubedo. Staff only.
 | **Chat** | Slow mode (beta build) |
 | **Reports** | Player reports, newest first. Open one to see who, why and when, view their inventory, or dismiss it |
 | **Roles** | Your role, give roles, make/edit/delete custom roles (see [Roles](#roles)) |
+| **Nerd Settings** | **Owner and Co-Owners only.** Change almost every setting from `config.js` in game (see [Nerd Settings](#nerd-settings)) |
 | **Players** | Everyone online with their status. Tap one: view inventory / ender chest, kick, ban, mute, freeze, clear flags, and for **Admins and up**: gamemode, whitelist, wipe ender chest (see [Players](#players-and-the-anti-cheat-whitelist)) |
 | **Lockdown** | Admins only. Same as `-lockdown` |
 | **Appeal Link** | Admins only. The link on the ban screen (your Discord or website). Empty = the one in `config.js` |
@@ -288,6 +293,27 @@ button menu from the original Rubedo. Staff only.
 and reports are saved, so staff who join later see them with `-reports` or in
 the menu. Members wait 60 seconds between reports and can't report the same
 player twice. `-reports clear` dismisses them all.
+
+## Nerd Settings
+
+**Rubedo Settings → Nerd Settings** is for the **Owner and Co-Owners** only. It lets
+you change almost everything from `config.js` in game. Every setting shows its
+default, changes apply straight away, and they're saved in the world (they survive
+restarts and pack updates). Admins are told about every change.
+
+| Page | What you can change |
+|---|---|
+| **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
+| **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, how fast violations are forgiven |
+| **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window |
+| **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
+| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, who can move items in the chest GUI |
+
+Each page has **Reset this page to defaults**, and there's **Reset ALL Nerd Settings**
+(asks first). Careful: very loose numbers let cheaters through, and very strict ones
+catch normal players. The permission tag names (`Op`, `Staff`…) can only be changed in
+`config.js`, because changing them in game would strip everyone's roles.
 
 ## Players and the anti-cheat whitelist
 

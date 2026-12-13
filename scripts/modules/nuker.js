@@ -1,5 +1,5 @@
 import { world, system } from "@minecraft/server";
-import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, IMPOSSIBLE_BREAK_TIME } from "../config.js";
+import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, LIVE } from "../config.js";
 import { flag, exempt, moduleOn, gameModeOf } from "../core/utils.js";
 
 /**
@@ -40,9 +40,9 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   recent.push(tick);
   breaksPerSecond.set(player.id, recent);
 
-  if (now - old < IMPOSSIBLE_BREAK_TIME || recent.length > 15) {
+  if (now - old < LIVE.impossibleBreakTime || recent.length > 15) {
     ev.cancel = true;
-    flag(player, "nuker", now - old < IMPOSSIBLE_BREAK_TIME ? `${now - old}ms between breaks` : `${recent.length} breaks/s`, 0.5);
+    flag(player, "nuker", now - old < LIVE.impossibleBreakTime ? `${now - old}ms between breaks` : `${recent.length} breaks/s`, 0.5);
   }
 });
 

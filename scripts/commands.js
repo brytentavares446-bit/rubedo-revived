@@ -1,5 +1,5 @@
 import { system, world, CommandPermissionLevel, CustomCommandParamType as T, CustomCommandStatus, CustomCommandSource, Player } from "@minecraft/server";
-import { MODULES, VERSION, PREFIX, CHAT_PREFIX } from "./config.js";
+import { MODULES, VERSION, PREFIX, LIVE } from "./config.js";
 import { db_bans, db_mutes, db_settings, TABLES } from "./core/db.js";
 import { db_items, saveItem, deserializeItem } from "./core/itemdb.js";
 import { toMs, formatMs, TIME_UNITS } from "./core/time.js";
@@ -889,7 +889,7 @@ export function execute(cmd, origin, args) {
 }
 
 /** "<player: PlayerSelector> [length: Integer]" */
-export function usage(cmd, prefix = CHAT_PREFIX) {
+export function usage(cmd, prefix = LIVE.chatPrefix) {
   const fmt = ([name, type], optional) => {
     const label = type === T.Enum ? `${name.replace("rubedo:", "")}: ${ENUMS[name].join("|")}` : `${name}: ${type === T.PlayerSelector ? "player" : type.toLowerCase()}`;
     return optional ? `[${label}]` : `<${label}>`;
@@ -918,12 +918,12 @@ export function exampleLine(cmd, [args, what], prefix) {
 }
 
 /** Example lines for one command ("" when it has none). */
-export function examplesFor(cmd, prefix = CHAT_PREFIX) {
+export function examplesFor(cmd, prefix = LIVE.chatPrefix) {
   return (cmd.examples ?? []).map((ex) => exampleLine(cmd, ex, prefix)).join("\n");
 }
 
 /** The most complete example of a command, for error messages ("" if none). */
-export function bestExample(cmd, prefix = CHAT_PREFIX) {
+export function bestExample(cmd, prefix = LIVE.chatPrefix) {
   const ex = [...(cmd.examples ?? [])].sort((a, b) => b[0].length - a[0].length)[0];
   return ex ? exampleLine(cmd, ex, prefix) : "";
 }
@@ -932,7 +932,7 @@ const EXAMPLE_COMMANDS = ["ban", "kick", "mute", "unban", "unmute", "banitem", "
 
 /** -examples: how to ban, kick and mute (or one command's examples). */
 function examplesText(origin, arg) {
-  const prefix = BETA.chat ? CHAT_PREFIX : "/rubedo:";
+  const prefix = BETA.chat ? LIVE.chatPrefix : "/rubedo:";
   const usable = COMMANDS.filter((c) => c.examples && canUse(c, origin));
   if (arg) {
     const name = arg.replace(/^[-/]/, "").replace(/^rubedo:/, "").toLowerCase();
@@ -955,7 +955,7 @@ function examplesText(origin, arg) {
 
 /** Original -help: paged list, or details for one command. */
 function helpText(origin, arg) {
-  const prefix = BETA.chat ? CHAT_PREFIX : "/rubedo:";
+  const prefix = BETA.chat ? LIVE.chatPrefix : "/rubedo:";
   const usable = COMMANDS.filter((c) => canUse(c, origin));
   const PER_PAGE = 10;
   const maxPages = Math.max(1, Math.ceil(usable.length / PER_PAGE));
@@ -971,7 +971,7 @@ function helpText(origin, arg) {
   const page = Math.min(maxPages, Math.max(1, parseInt(arg ?? "1") || 1));
   const lines = [`§2--- Showing help page ${page} of ${maxPages} (${prefix}help <page>) ---`];
   for (const c of usable.slice((page - 1) * PER_PAGE, page * PER_PAGE)) lines.push(`§e${prefix}${c.name}§7 - ${c.description}`);
-  if (BETA.chat) lines.push(`§7Tip: ${CHAT_PREFIX}help <command> for usage. Slash versions: /rubedo:<command>`);
+  if (BETA.chat) lines.push(`§7Tip: ${LIVE.chatPrefix}help <command> for usage. Slash versions: /rubedo:<command>`);
   if (usable.some((c) => c.name === "ban")) lines.push(`§7How to ban, kick and mute: §f${prefix}examples`);
   return lines.join("\n");
 }

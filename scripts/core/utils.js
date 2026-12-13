@@ -1,5 +1,5 @@
 import { world, system, Player, PlayerPermissionLevel } from "@minecraft/server";
-import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, OPERATORS_ARE_STAFF, JOIN_GRACE } from "../config.js";
+import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, LIVE, JOIN_GRACE } from "../config.js";
 import { db_settings } from "./db.js";
 
 /** @param {import("@minecraft/server").Entity | undefined} entity */
@@ -69,7 +69,7 @@ export function permLevel(player) {
   let lvl = player.hasTag(STAFF_TAG) ? LEVEL.staff : LEVEL.member;
   const custom = customRoleOf(player);
   if (custom) lvl = Math.max(lvl, Math.min(custom.level, LEVEL.admin));
-  if (OPERATORS_ARE_STAFF && isOperator(player)) lvl = Math.max(lvl, LEVEL.staff);
+  if (LIVE.operatorsAreStaff && isOperator(player)) lvl = Math.max(lvl, LEVEL.staff);
   return lvl;
 }
 

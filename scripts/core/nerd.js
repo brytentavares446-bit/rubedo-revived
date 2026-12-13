@@ -1,0 +1,222 @@
+import { system } from "@minecraft/server";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES } from "../config.js";
+import { db_settings } from "./db.js";
+import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
+import { formatMs } from "./time.js";
+
+/*
+|--------------------------------------------------------------------------
+| Nerd Settings
+|--------------------------------------------------------------------------
+| Owner and Co-Owners can change almost everything from config.js in game
+| (Rubedo Settings → Nerd Settings). config.js holds the defaults; changes
+| are saved in the world (settings "nerd") and written into the live config
+| objects, so every check uses them right away.
+|
+| Not here on purpose: the permission tag names (changing them would strip
+| everyone's roles), banned items and roles (they have their own pages).
+*/
+
+/**
+ * @typedef {{
+ *   key: string, page: string, label: string,
+ *   kind: "int" | "num" | "bool" | "text" | "choice" | "duration",
+ *   obj?: any, prop?: string, min?: number, max?: number, step?: number,
+ *   choices?: string[], maxLen?: number, hint?: string,
+ *   validate?: (v: any) => string | undefined,
+ *   get?: () => any, set?: (v: any) => void, reset?: () => void,
+ * }} NerdSetting
+ */
+
+/** The pages, in menu order: [id, title, description] */
+export const NERD_PAGES = [
+  ["grace", "Join grace", "How long new players are ignored while they load in"],
+  ["limits", "Check limits", "Violations before punishment, mute and ban lengths"],
+  ["sensitivity", "Check sensitivity", "Speed, reach, clicks per second, nuker, crasher"],
+  ["spam", "Anti-spam", "How much chat counts as spam"],
+  ["messages", "Messages and titles", "Sky jail title, kick, ban and lockdown screens"],
+  ["general", "General", "Roles in chat, command prefix, operators, GUI"],
+];
+
+/** @param {string} t */
+function parseDuration(t) {
+  const s = String(t).trim().toLowerCase();
+  if (!s || s === "0" || s === "forever" || s === "never") return 0;
+  const units = { m: 1, min: 1, mins: 1, minutes: 1, h: 60, hour: 60, hours: 60, d: 1440, day: 1440, days: 1440, w: 10080, week: 10080, weeks: 10080 };
+  let total = 0;
+  let matched = false;
+  for (const [, n, u] of s.matchAll(/(\d+)\s*([a-z]+)/g)) {
+    const k = /** @type {keyof typeof units} */ (u);
+    if (!(k in units)) return undefined;
+    total += Number(n) * units[k];
+    matched = true;
+  }
+  return matched ? total : undefined;
+}
+
+/** @param {number} minutes */
+export const showDuration = (minutes) => (minutes ? formatMs(minutes * 60000) : "forever");
+
+/** @type {NerdSetting[]} */
+const SETTINGS = [
+  // Join grace
+  { key: "grace.seconds", page: "grace", label: "Minimum seconds", kind: "int", obj: JOIN_GRACE, prop: "seconds", min: 0, max: 60, hint: "Ignored at least this long after joining" },
+  { key: "grace.maxSeconds", page: "grace", label: "Maximum seconds", kind: "int", obj: JOIN_GRACE, prop: "maxSeconds", min: 5, max: 180, hint: "Ends by now even if they're still in the air" },
+  // Sensitivity
+  { key: "move.speedLimit", page: "sensitivity", label: "Speed limit (blocks per tick)", kind: "num", obj: MOVEMENT, prop: "speedLimit", min: 0.2, max: 3 },
+  { key: "move.maxJumpHeight", page: "sensitivity", label: "Highest normal jump (blocks)", kind: "num", obj: MOVEMENT, prop: "maxJumpHeight", min: 1, max: 6 },
+  { key: "move.hoverTicks", page: "sensitivity", label: "Hovering allowed (ticks)", kind: "int", obj: MOVEMENT, prop: "hoverTicks", min: 4, max: 100 },
+  { key: "combat.maxEntityReach", page: "sensitivity", label: "Hit reach (blocks)", kind: "num", obj: COMBAT, prop: "maxEntityReach", min: 3, max: 10 },
+  { key: "combat.maxBlockReach", page: "sensitivity", label: "Block reach (blocks)", kind: "int", obj: COMBAT, prop: "maxBlockReach", min: 4, max: 15 },
+  { key: "combat.maxCps", page: "sensitivity", label: "Max clicks per second", kind: "int", obj: COMBAT, prop: "maxCps", min: 8, max: 60 },
+  { key: "combat.maxTargets", page: "sensitivity", label: "Killaura: targets at once", kind: "int", obj: COMBAT, prop: "maxTargets", min: 2, max: 10 },
+  { key: "combat.maxAngle", page: "sensitivity", label: "Killaura: max hit angle (degrees)", kind: "int", obj: COMBAT, prop: "maxAngle", min: 60, max: 180 },
+  { key: "nuker.breakTime", page: "sensitivity", label: "Nuker: fastest break (ms)", kind: "int", obj: LIVE, prop: "impossibleBreakTime", min: 20, max: 300 },
+  { key: "crasher.maxCoordinate", page: "sensitivity", label: "Crasher: coordinate limit", kind: "int", obj: MODULES.crasher, prop: "maxCoordinate", min: 30000, max: 30000000, hint: "Typed, not a slider" },
+  { key: "vl.decay", page: "sensitivity", label: "Violations forgiven every 10 s", kind: "num", obj: VL_DECAY, prop: "amount", min: 0, max: 10 },
+  // Spam
+  { key: "spam.maxMessages", page: "spam", label: "Messages allowed in the window", kind: "int", obj: SPAM, prop: "maxMessages", min: 1, max: 20 },
+  { key: "spam.windowSeconds", page: "spam", label: "Window (seconds)", kind: "int", obj: SPAM, prop: "windowSeconds", min: 1, max: 30 },
+  { key: "spam.maxRepeats", page: "spam", label: "Same message in a row before it's blocked", kind: "int", obj: SPAM, prop: "maxRepeats", min: 2, max: 20 },
+  { key: "spam.repeatSeconds", page: "spam", label: "Repeat window (seconds)", kind: "int", obj: SPAM, prop: "repeatSeconds", min: 1, max: 120 },
+  // Messages
+  { key: "msg.skyJailTitle", page: "messages", label: "Sky jail title", kind: "text", obj: MESSAGES, prop: "skyJailTitle", maxLen: 80 },
+  { key: "msg.skyJailSubtitle", page: "messages", label: "Sky jail subtitle", kind: "text", obj: MESSAGES, prop: "skyJailSubtitle", maxLen: 120 },
+  { key: "msg.skyJailActionBar", page: "messages", label: "Sky jail action bar ({reason} {by})", kind: "text", obj: MESSAGES, prop: "skyJailActionBar", maxLen: 120 },
+  { key: "msg.skyJailTitleSeconds", page: "messages", label: "Sky jail title stays (seconds)", kind: "int", obj: MESSAGES, prop: "skyJailTitleSeconds", min: 1, max: 20 },
+  { key: "msg.autoKickTitle", page: "messages", label: "Anti-cheat kick screen title", kind: "text", obj: MESSAGES, prop: "autoKickTitle", maxLen: 80 },
+  { key: "msg.autoKickReason", page: "messages", label: "Anti-cheat kick reason ({check})", kind: "text", obj: MESSAGES, prop: "autoKickReason", maxLen: 120 },
+  { key: "msg.banTitle", page: "messages", label: "Ban screen title", kind: "text", obj: MESSAGES, prop: "banTitle", maxLen: 80 },
+  { key: "msg.lockdownTitle", page: "messages", label: "Lockdown screen title", kind: "text", obj: MESSAGES, prop: "lockdownTitle", maxLen: 80 },
+  { key: "msg.lockdownText", page: "messages", label: "Lockdown screen text ({by})", kind: "text", obj: MESSAGES, prop: "lockdownText", maxLen: 120 },
+  // General
+  { key: "general.showRolesInChat", page: "general", label: "Show roles in chat ([Owner] <Steve>)", kind: "bool", obj: LIVE, prop: "showRolesInChat" },
+  {
+    key: "general.chatPrefix", page: "general", label: "Chat command prefix (beta build)", kind: "text", obj: LIVE, prop: "chatPrefix", maxLen: 3,
+    validate: (v) => (!v || /\s/.test(v) || v.startsWith("/") ? "The prefix must be 1-3 characters, no spaces, not /" : undefined),
+  },
+  { key: "general.operatorsAreStaff", page: "general", label: "Game operators count as Staff", kind: "bool", obj: LIVE, prop: "operatorsAreStaff" },
+  { key: "general.guiMoveItems", page: "general", label: "Who can move items in the chest GUI", kind: "choice", obj: LIVE, prop: "guiMoveItems", choices: ["off", "staff", "admin"] },
+];
+
+// Check limits: one set per check that can punish.
+for (const name of PUNISHABLE) {
+  const m = /** @type {any} */ (MODULES)[name];
+  SETTINGS.push({ key: `limit.${name}.vl`, page: "limits", label: `${name}: violations before punishment (0 = never)`, kind: "int", obj: m, prop: "vl", min: 0, max: 100 });
+  if (CHAT_MODULES.includes(name)) {
+    SETTINGS.push({ key: `limit.${name}.mute`, page: "limits", label: `${name}: mute length (minutes)`, kind: "int", obj: m, prop: "muteMinutes", min: 1, max: 1440 });
+  }
+  SETTINGS.push({
+    key: `limit.${name}.ban`,
+    page: "limits",
+    label: `${name}: ban length (like 3d, 12h, 30m, forever). Only used when the punishment is a ban`,
+    kind: "duration",
+    get: () => showDuration(moduleConfig(name).action === "ban" ? (moduleConfig(name).banMinutes ?? 0) : (m.banMinutes ?? 0)),
+    set: (minutes) => {
+      if (moduleConfig(name).action === "ban") setModuleAction(name, "ban", minutes);
+    },
+    reset: () => {
+      if (moduleConfig(name).action === "ban") setModuleAction(name, "ban", m.action === "ban" ? (m.banMinutes ?? 0) : 0);
+    },
+  });
+}
+
+/** Defaults, taken before anything is overridden */
+const DEFAULTS = Object.fromEntries(SETTINGS.filter((s) => s.obj).map((s) => [s.key, s.obj[/** @type {string} */ (s.prop)]]));
+
+/** @returns {Record<string, any>} */
+function saved() {
+  const v = db_settings.get("nerd");
+  return v && typeof v === "object" ? v : {};
+}
+
+/** Write saved values (or defaults) into the live config. */
+export function applyNerd() {
+  const map = saved();
+  for (const s of SETTINGS) if (s.obj) s.obj[/** @type {string} */ (s.prop)] = s.key in map ? map[s.key] : DEFAULTS[s.key];
+  if (JOIN_GRACE.maxSeconds < JOIN_GRACE.seconds) JOIN_GRACE.maxSeconds = JOIN_GRACE.seconds;
+}
+system.run(() => {
+  try {
+    applyNerd();
+  } catch (e) {
+    console.warn(`[Rubedo] Nerd Settings could not load: ${e}`);
+  }
+});
+
+/** @param {string} page */
+export function settingsOn(page) {
+  return SETTINGS.filter((s) => s.page === page);
+}
+
+/** @param {NerdSetting} s */
+export function currentValue(s) {
+  return s.get ? s.get() : s.obj[/** @type {string} */ (s.prop)];
+}
+/** @param {NerdSetting} s */
+export function defaultValue(s) {
+  if (s.obj) return DEFAULTS[s.key];
+  const m = /** @type {any} */ (MODULES)[s.key.split(".")[1]] ?? {};
+  return showDuration(m.action === "ban" ? (m.banMinutes ?? 0) : 0);
+}
+
+/**
+ * Turn what was typed/picked into a value, or an error.
+ * @param {NerdSetting} s @param {any} raw @returns {{value?: any, error?: string}}
+ */
+export function parseValue(s, raw) {
+  if (s.kind === "bool") return { value: !!raw };
+  if (s.kind === "choice") return { value: s.choices?.[Number(raw)] ?? currentValue(s) };
+  if (s.kind === "duration") {
+    const v = parseDuration(raw);
+    return v === undefined ? { error: `${s.label.split(":")[0]}: "${raw}" isn't a length (try 3d, 12h, 30m or forever)` } : { value: v };
+  }
+  if (s.kind === "text") {
+    // "&c" is a colour code you can type; it's stored as "§c"
+    const v = String(raw ?? "").replace(/&([0-9a-fk-or])/gi, "§$1").slice(0, s.maxLen ?? 120);
+    const e = s.validate?.(v);
+    return e ? { error: e } : { value: v };
+  }
+  const n = Number(String(raw).trim());
+  if (!Number.isFinite(n)) return { error: `${s.label}: "${raw}" isn't a number` };
+  const v = Math.min(s.max ?? n, Math.max(s.min ?? n, s.kind === "int" ? Math.round(n) : Math.round(n * 100) / 100));
+  return { value: v };
+}
+
+/**
+ * Save new values. Returns the labels of what changed.
+ * @param {Record<string, any>} values key -> parsed value
+ */
+export function saveNerd(values) {
+  const map = saved();
+  const changed = [];
+  for (const s of SETTINGS) {
+    if (!(s.key in values)) continue;
+    const v = values[s.key];
+    if (s.set) {
+      const before = currentValue(s);
+      s.set(v);
+      if (currentValue(s) !== before) changed.push(`${s.label.split(" (")[0]} → ${showDuration(v)}`);
+      continue;
+    }
+    if (v === currentValue(s)) continue;
+    if (v === DEFAULTS[s.key]) delete map[s.key];
+    else map[s.key] = v;
+    changed.push(`${s.label.split(" (")[0]} → ${typeof v === "boolean" ? (v ? "on" : "off") : v}`);
+  }
+  db_settings.set("nerd", map);
+  applyNerd();
+  return changed;
+}
+
+/** Reset one page, or everything (no page). */
+export function resetNerd(page) {
+  const map = saved();
+  for (const s of SETTINGS) {
+    if (page && s.page !== page) continue;
+    if (s.reset) s.reset();
+    else delete map[s.key];
+  }
+  db_settings.set("nerd", map);
+  applyNerd();
+}

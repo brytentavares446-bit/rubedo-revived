@@ -1,5 +1,5 @@
 import { world, system, Player, CustomCommandParamType as T, CustomCommandSource } from "@minecraft/server";
-import { CHAT_PREFIX, SHOW_ROLES_IN_CHAT } from "./config.js";
+import { LIVE } from "./config.js";
 import { rankTag } from "./moderation/roles.js";
 import { BETA } from "./core/beta.js";
 import { moduleOn, exempt, flag } from "./core/utils.js";
@@ -134,7 +134,7 @@ function parseArgs(cmd, tokens, sender) {
 
 /** @param {Player} sender @param {string} message */
 function handleCommand(sender, message) {
-  const tokens = tokenize(message.slice(CHAT_PREFIX.length).trim());
+  const tokens = tokenize(message.slice(LIVE.chatPrefix.length).trim());
   if (!tokens.length) return;
 
   // Longest matching path wins: "region permission set" before "region"
@@ -152,12 +152,12 @@ function handleCommand(sender, message) {
   const send = (msg) => system.run(() => sender.sendMessage(msg));
 
   // Like the original, non-staff don't learn that staff commands exist
-  if (!cmd || !canUse(cmd, origin)) return send(`§cUnknown command: ${tokens[0]}. Please check that the command exists and that you have permission to use it. Type ${CHAT_PREFIX}help`);
+  if (!cmd || !canUse(cmd, origin)) return send(`§cUnknown command: ${tokens[0]}. Please check that the command exists and that you have permission to use it. Type ${LIVE.chatPrefix}help`);
 
   const parsed = parseArgs(cmd, tokens.slice(used), sender);
   if ("error" in parsed) {
     const ex = bestExample(cmd);
-    return send(`§c${parsed.error}\n§7Usage: §f${usage(cmd)}${ex ? `\n§7Example: ${ex}` : ""}${cmd.examples ? `\n§7More: §f${CHAT_PREFIX}examples ${cmd.name}` : ""}`);
+    return send(`§c${parsed.error}\n§7Usage: §f${usage(cmd)}${ex ? `\n§7Example: ${ex}` : ""}${cmd.examples ? `\n§7More: §f${LIVE.chatPrefix}examples ${cmd.name}` : ""}`);
   }
 
   const result = execute(cmd, origin, parsed.args);
@@ -174,7 +174,7 @@ if (BETA.chat) {
     const { sender, message } = data;
 
     // 1. Commands
-    if (message.startsWith(CHAT_PREFIX)) {
+    if (message.startsWith(LIVE.chatPrefix)) {
       data.cancel = true;
       try {
         handleCommand(sender, message);
@@ -217,7 +217,7 @@ if (BETA.chat) {
     }
 
     // 6. Role in front of the name: "[Owner] <Steve> hi"
-    const rank = SHOW_ROLES_IN_CHAT ? rankTag(sender) : "";
+    const rank = LIVE.showRolesInChat ? rankTag(sender) : "";
     if (rank) {
       data.cancel = true;
       const line = `${rank}§r <${sender.name}> ${message}`;

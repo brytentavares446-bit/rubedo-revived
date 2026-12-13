@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
 import { db_settings } from "../core/db.js";
+import { MESSAGES, fill } from "../config.js";
 import { isAdmin, isOperator, kick, alertAdmins } from "../core/utils.js";
 
 /*
@@ -32,7 +33,7 @@ export function isLockdown() {
 /** @param {Player} p */
 function kickOut(p) {
   const by = lockdownState().by ?? "an admin";
-  kick(p, ["§c§lServer lockdown", `§7The server was locked by §f${by}§7.`, "§7Please try again later."], () =>
+  kick(p, [MESSAGES.lockdownTitle, fill(MESSAGES.lockdownText, { by, player: p.name })], () =>
     console.warn(`[Rubedo] Lockdown: could not kick ${p.name} (world host?)`),
   );
 }

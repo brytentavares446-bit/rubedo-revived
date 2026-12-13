@@ -281,3 +281,39 @@ export const BANNED_ITEMS = [
 
 /** Blocks non-staff can't place (original BANNED_BLOCKS) */
 export const BANNED_BLOCKS = ["minecraft:moving_block", "minecraft:piston_arm_collision", "minecraft:sticky_piston_arm_collision"];
+
+/*
+|--------------------------------------------------------------------------
+| Live settings (Nerd Settings)
+|--------------------------------------------------------------------------
+| Settings the Owner and Co-Owners can change in game in Rubedo Settings →
+| Nerd Settings. These are the defaults; in-game changes are saved in the
+| world and override them.
+*/
+export const LIVE = {
+  showRolesInChat: SHOW_ROLES_IN_CHAT,
+  chatPrefix: CHAT_PREFIX,
+  operatorsAreStaff: OPERATORS_ARE_STAFF,
+  guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
+  impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
+};
+
+/**
+ * Texts players see. Fill-ins: {player} {reason} {by} {check}.
+ */
+export const MESSAGES = {
+  skyJailTitle: "§c§lYou have been flagged!",
+  skyJailSubtitle: "§eIf this was a mistake, contact the Admins immediately!",
+  skyJailActionBar: "§5You are being held in the sky jail §8| §7Reason: §f{reason}",
+  skyJailTitleSeconds: 5,
+  autoKickTitle: "§cYou have been kicked!",
+  autoKickReason: "§aReason: §fHacking: {check}",
+  banTitle: "§cYou have been banned!",
+  lockdownTitle: "§c§lServer lockdown",
+  lockdownText: "§7The server was locked by §f{by}§7. Please try again later.",
+};
+
+/** Fill {player}, {reason}, {by}, {check} into a message. @param {string} text @param {Record<string, string>} vars */
+export function fill(text, vars) {
+  return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
