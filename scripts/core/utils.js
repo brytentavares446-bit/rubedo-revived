@@ -92,6 +92,7 @@ export function isTrusted(player) {
 export const WL_FULL = "rubedo:wl:full"; // every check skips them
 export const WL_AUTO = "rubedo:wl:auto"; // fly + gamemode only
 export const WL_GM = "rubedo:wl:gm"; // fly + gamemode, given automatically with creative/spectator from the menu
+export const WL_FLY = "rubedo:wl:fly"; // survival flying turned on from the menu: the fly check skips them
 /** The checks the auto whitelist skips */
 export const AUTO_WHITELIST_CHECKS = ["fly", "gamemode"];
 
@@ -148,6 +149,7 @@ export function whitelistOf(player) {
 export function exempt(player, check) {
   if (isTrusted(player)) return true;
   if ((joining.has(player.id) || held.has(player.id)) && !JOIN_GRACE.ignoredChecksExcept.includes(check)) return true;
+  if (check === "fly" && player.hasTag(WL_FLY)) return true;
   const wl = whitelistOf(player);
   if (wl === "full") return true;
   return !!wl && AUTO_WHITELIST_CHECKS.includes(check);

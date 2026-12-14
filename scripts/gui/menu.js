@@ -15,10 +15,10 @@ import { ban } from "../moderation/ban.js";
 import { mute, unmute, getMute, MUTE_SUPPORTED } from "../moderation/mute.js";
 import { freeze, unfreeze, isFrozen } from "../moderation/freeze.js";
 import { canPunish } from "../moderation/staff.js";
-import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, WL_KINDS } from "../moderation/whitelist.js";
+import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurvivalFly, WL_KINDS } from "../moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
-import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf } from "../core/utils.js";
+import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
 import { permLevel, customRoles } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -220,7 +220,7 @@ function openItemBans(player) {
       },
     ]);
   }
-  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Banned Items", `§7Players who have a banned item lose it (staff keep theirs).\n§7${bans.length} banned. Tap one to unban it.`, buttons);
 }
 
@@ -272,7 +272,7 @@ function openUnbanItem(player, id) {
         openItemBans(player);
       },
     ],
-    [BACK, undefined, () => openItemBans(player)],
+    [BACK, "textures/items/arrow", () => openItemBans(player)],
   ]);
 }
 
@@ -281,7 +281,7 @@ function openUnbanItem(player, id) {
 /** @param {Player} player */
 function openChat(player) {
   if (!BETA.chat) {
-    return menu(player, "Chat", "§eSlow mode needs the beta build (Beta APIs): the normal build can't see chat messages.", [[BACK, undefined, () => openSettingsMenu(player)]]);
+    return menu(player, "Chat", "§eSlow mode needs the beta build (Beta APIs): the normal build can't see chat messages.", [[BACK, "textures/items/arrow", () => openSettingsMenu(player)]]);
   }
   const slow = getSlowMode();
   const steps = SLOWMODE_STEPS.includes(slow) ? SLOWMODE_STEPS : [...SLOWMODE_STEPS, slow].sort((a, b) => a - b);
@@ -316,7 +316,7 @@ function openReportList(player) {
       },
     ]);
   }
-  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Reports", reports.length ? `§7${reports.length} open report${reports.length === 1 ? "" : "s"}, newest first.\n§7Members report players with §f-report <player> <reason>§7.` : "§aNo open reports.\n§7Members report players with §f-report <player> <reason>§7.", buttons);
 }
 
@@ -341,7 +341,7 @@ function openReport(player, id) {
         openReportList(player);
       },
     ],
-    [BACK, undefined, () => openReportList(player)],
+    [BACK, "textures/items/arrow", () => openReportList(player)],
   );
   menu(
     player,
@@ -367,7 +367,7 @@ function openRolesMenu(player) {
   for (const r of customRoles()) {
     buttons.push([`${r.color}[${r.name}]§r\n§8${LEVEL_NAMES[r.level]} access · ${(counts[r.id] ?? []).length} online`, undefined, () => openCustomRole(player, r.id)]);
   }
-  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const ladder = allRoles()
     .filter((r) => !r.custom)
     .map((r) => `${r.color}${r.name}§7: ${r.desc}`)
@@ -391,7 +391,7 @@ function openGiveRole(player, onlyRole) {
   const targets = world.getPlayers().filter((p) => p.id !== player.id && permLevel(p) < permLevel(player));
   const roles = onlyRole ? allRoles().filter((r) => r.id === onlyRole) : givableRoles(player);
   if (!targets.length || !roles.length) {
-    return menu(player, "Give a role", "§7Nobody online is below your role.", [[BACK, undefined, () => openRolesMenu(player)]]);
+    return menu(player, "Give a role", "§7Nobody online is below your role.", [[BACK, "textures/items/arrow", () => openRolesMenu(player)]]);
   }
   const form = new ModalFormData()
     .title("Give a role")
@@ -456,7 +456,7 @@ function openCustomRole(player, id) {
       ],
     );
   }
-  buttons.push([BACK, undefined, () => openRolesMenu(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openRolesMenu(player)]);
   menu(player, `Role: ${r.name}`, `${r.color}§l[${r.name}]§r\n§7Access: §f${LEVEL_NAMES[r.level]}\n§7Online with it: §f${who.join(", ") || "nobody"}${can ? "" : "\n\n§8You can only change roles with less access than yours."}`, buttons);
 }
 
@@ -493,6 +493,7 @@ function statusLine(p) {
     ...(getMute(p) ? ["§emuted§8"] : []),
     ...(isFrozen(p) ? ["§bfrozen§8"] : []),
     ...(jailOf(p) ? ["§5sky jail§8"] : []),
+    ...(p.hasTag(WL_FLY) ? ["§bsurvival flying§8"] : []),
     ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})§8`] : []),
   ].join(" · ");
 }
@@ -502,7 +503,7 @@ function openPlayerList(player) {
   const all = world.getPlayers().sort((a, b) => a.name.localeCompare(b.name));
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = all.map((p) => [`${p.id === player.id ? "§2" : ""}${p.name}\n§8${statusLine(p)}`, undefined, () => openPlayerPage(player, p.id)]);
-  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Players", `§7${all.length} online. Tap a player for their options.`, buttons);
 }
 
@@ -530,20 +531,21 @@ function openPlayerPage(player, id) {
   ];
   if (punish) {
     buttons.push(
-      ["§6Kick", undefined, () => openKickForm(player, id)],
-      ["§cBan", undefined, () => openBanForm(player, id)],
+      ["§6Kick", "textures/items/iron_boots", () => openKickForm(player, id)],
+      ["§cBan", "textures/blocks/barrier", () => openBanForm(player, id)],
     );
-    if (MUTE_SUPPORTED) buttons.push(muted ? ["§aUnmute", undefined, () => doUnmute(player, id)] : ["§eMute", undefined, () => openMuteForm(player, id)]);
-    buttons.push(frozen ? ["§aUnfreeze", undefined, () => doFreeze(player, id, false)] : ["§bFreeze", undefined, () => doFreeze(player, id, true)]);
-    buttons.push(jailOf(t) ? ["§aBring back from sky jail", undefined, () => doRelease(player, id)] : ["§5Sky jail\n§8Send to 0, 1000, 0", undefined, () => openSkyJailForm(player, id)]);
+    if (MUTE_SUPPORTED) buttons.push(muted ? ["§aUnmute", "textures/blocks/noteblock", () => doUnmute(player, id)] : ["§eMute", "textures/blocks/noteblock", () => openMuteForm(player, id)]);
+    buttons.push(frozen ? ["§aUnfreeze", "textures/items/blaze_powder", () => doFreeze(player, id, false)] : ["§bFreeze", "textures/blocks/ice", () => doFreeze(player, id, true)]);
+    buttons.push(jailOf(t) ? ["§aBring back from sky jail", "textures/items/ender_pearl", () => doRelease(player, id)] : ["§5Sky jail\n§8Send to 0, 1000, 0", "textures/items/feather", () => openSkyJailForm(player, id)]);
   }
-  if (vls.length) buttons.push(["Clear flags", undefined, () => { const x = online(id); if (x) { clearViolations(x); tell(player, `§aCleared ${x.name}'s flags`); } openPlayerPage(player, id); }]);
+  if (vls.length) buttons.push(["Clear flags", "textures/items/bucket_milk", () => { const x = online(id); if (x) { clearViolations(x); tell(player, `§aCleared ${x.name}'s flags`); } openPlayerPage(player, id); }]);
   if (adminOk) {
-    buttons.push(["Gamemode\n§8" + gameModeOf(t), undefined, () => openGamemode(player, id)]);
-    if (!self) buttons.push([`Whitelist\n§8${wl ? (wl === "full" ? "every check" : "fly + gamemode") : "off"}`, undefined, () => openWhitelist(player, id)]);
-    if (!self) buttons.push(["§4Wipe ender chest", undefined, () => openWipeConfirm(player, id)]);
+    buttons.push(["Gamemode\n§8" + gameModeOf(t), "textures/blocks/grass_side_carried", () => openGamemode(player, id)]);
+    buttons.push([`Survival flying\n§8${t.hasTag(WL_FLY) ? "§aon" : "off"}`, "textures/items/elytra", () => toggleSurvivalFly(player, id)]);
+    if (!self) buttons.push([`Whitelist\n§8${wl ? (wl === "full" ? "every check" : "fly + gamemode") : "off"}`, "textures/items/book_enchanted", () => openWhitelist(player, id)]);
+    if (!self) buttons.push(["§4Wipe ender chest", "textures/items/bucket_lava", () => openWipeConfirm(player, id)]);
   }
-  buttons.push([BACK, undefined, () => openPlayerList(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openPlayerList(player)]);
   const body = [
     `§f§l${t.name}§r`,
     `§7Role: ${roleOf(t).color}${roleOf(t).name}`,
@@ -690,6 +692,22 @@ function adminTarget(player, id) {
   return t;
 }
 
+const MODE_ICONS = {
+  survival: "textures/blocks/grass_side_carried",
+  creative: "textures/blocks/diamond_block",
+  adventure: "textures/items/iron_sword",
+  spectator: "textures/items/ender_eye",
+};
+
+/** Survival flying on/off: runs /ability (needs Education Edition on in the world). @param {Player} player @param {string} id */
+function toggleSurvivalFly(player, id) {
+  const t = adminTarget(player, id);
+  if (!t) return openPlayerList(player);
+  const res = setSurvivalFly(t, !t.hasTag(WL_FLY), player.name);
+  tell(player, res.ok ? `§a${res.message}` : `§c${res.message}`);
+  openPlayerPage(player, id);
+}
+
 /** @param {Player} player @param {string} id */
 function openGamemode(player, id) {
   const t = adminTarget(player, id);
@@ -702,12 +720,12 @@ function openGamemode(player, id) {
     `Gamemode: ${t.name}`,
     `§7Now: §f${gameModeOf(t)}\n\n§7Creative and spectator ${auto ? "whitelist them for §efly + gamemode§7 automatically, so the anti-cheat doesn't punish them. Setting them back to survival or adventure removes it." : "are allowed: they're staff or already whitelisted."}`,
     [
-      ...modes.map(([label, mode]) => /** @type {[string, string | undefined, () => void]} */ ([`${label}${auto && (mode === "creative" || mode === "spectator") ? "\n§8+ auto whitelist" : ""}`, undefined, () => {
+      ...modes.map(([label, mode]) => /** @type {[string, string | undefined, () => void]} */ ([`${label}${auto && (mode === "creative" || mode === "spectator") ? "\n§8+ auto whitelist" : ""}`, MODE_ICONS[mode], () => {
         const x = adminTarget(player, id);
         if (x) setGameModeFor(x, mode, player.name);
         openPlayerPage(player, id);
       }])),
-      [BACK, undefined, () => openPlayerPage(player, id)],
+      [BACK, "textures/items/arrow", () => openPlayerPage(player, id)],
     ],
   );
 }
@@ -735,10 +753,10 @@ function openWhitelist(player, id) {
       "§8A whitelist never gives staff powers. Admins are alerted every time.",
     ].join("\n"),
     [
-      ["§eAuto\n§8fly + gamemode only", undefined, set("auto")],
-      ["§cFull\n§8every check (careful!)", undefined, () => menu(player, "Full whitelist?", `§c§lEvery§r§c anti-cheat check will skip ${t.name}.§r\n§7Hacked items, nuker, killaura, reach, fly, speed and spam won't be stopped for them.\n\n§7Only do this for someone you completely trust.`, [["§c§lYes, whitelist every check", undefined, set("full")], ["Cancel", undefined, () => openWhitelist(player, id)]])],
-      ["§aOff\n§8normal checks", undefined, set("off")],
-      [BACK, undefined, () => openPlayerPage(player, id)],
+      ["§eAuto\n§8fly + gamemode only", "textures/items/feather", set("auto")],
+      ["§cFull\n§8every check (careful!)", "textures/items/totem", () => menu(player, "Full whitelist?", `§c§lEvery§r§c anti-cheat check will skip ${t.name}.§r\n§7Hacked items, nuker, killaura, reach, fly, speed and spam won't be stopped for them.\n\n§7Only do this for someone you completely trust.`, [["§c§lYes, whitelist every check", undefined, set("full")], ["Cancel", undefined, () => openWhitelist(player, id)]])],
+      ["§aOff\n§8normal checks", "textures/blocks/barrier", set("off")],
+      [BACK, "textures/items/arrow", () => openPlayerPage(player, id)],
     ],
   );
 }
@@ -750,7 +768,7 @@ function openWipeConfirm(player, id) {
   menu(player, "Wipe ender chest?", `§c§lThis deletes everything in ${t.name}'s ender chest.§r\n§7It can't be undone: the items are gone for good.\n\n§7Tip: view their ender chest first and take anything you want to keep.`, [
     [
       "§4§lYes, wipe it",
-      undefined,
+      "textures/items/bucket_lava",
       () => {
         const x = adminTarget(player, id);
         if (x) {
@@ -778,7 +796,7 @@ function openNerd(player) {
     ["§c§lYes, reset everything", undefined, () => { if (!isNerd(player)) return; resetNerd(); alertAdmins(`§e${player.name}§7 reset all Nerd Settings to defaults`); openNerd(player); }],
     ["Cancel", undefined, () => openNerd(player)],
   ])]);
-  buttons.push([BACK, undefined, () => openSettingsMenu(player)]);
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Nerd Settings", "§7For the nerds: change every number and message.\n§7Each setting shows its default. Changes apply right away and are saved in the world.\n§8Only the Owner and Co-Owners can open this.", buttons);
 }
 
@@ -846,7 +864,7 @@ function openLockdown(player) {
         openSettingsMenu(player);
       },
     ],
-    [BACK, undefined, () => openSettingsMenu(player)],
+    [BACK, "textures/items/arrow", () => openSettingsMenu(player)],
   ]);
 }
 

@@ -5,7 +5,7 @@ export const system={currentTick:0,
   runInterval(f,n){const it={f,n,id:intervals.length+1};intervals.push(it);return it.id}, clearRun(id){const k=intervals.findIndex(i=>i.id===id);if(k>=0)intervals.splice(k,1)}, sendScriptEvent(id,message){queued.push(()=>this.afterEvents.scriptEventReceive.fire({id,message}))}, run(f){queued.push(f)}, runTimeout(f){queued.push(f)},
   beforeEvents:Object.assign({startup:ev()}, process.env.MOCK_BETA?{watchdogTerminate:ev()}:{}), afterEvents:{scriptEventReceive:ev()},
   step(){this.currentTick++;for(const i of [...intervals])if(this.currentTick%i.n===0)i.f();const q=queued;queued=[];q.forEach(f=>f())}};
-export const commands=[]; export const kickFails=new Set();
+export const commands=[]; export const kickFails=new Set(); export const mockFlags={noAbility:false};
 const props=new Map();
 const blocks=new Map(); export function setBlock(x,y,z,id){blocks.set(`${x},${y},${z}`,id)}
 export function mkBlock(x,y,z,dim){const id=blocks.get(`${x},${y},${z}`)??(y<64?"minecraft:stone":"minecraft:air");
@@ -19,7 +19,7 @@ const dimension={id:"minecraft:overworld",getBlock:(l)=>mkBlock(l.x,l.y,l.z,dime
     addTag(t){this.tags.add(t)},hasTag(t){return this.tags.has(t)},getTags(){return [...this.tags]},removeTag(t){return this.tags.delete(t)},triggerEvent(n){this.events=[...(this.events??[]),n]},teleport(loc){this.location={...loc}},remove(){this.isValid=false;entities.splice(entities.indexOf(this),1)},
     get owner(){return owner},getComponent(c){if(c==="minecraft:inventory")return{container:inv};if(c==="minecraft:tameable")return{tame(p){owner=p;return true},get isTamed(){return !!owner},get tamedToPlayer(){return owner}};return undefined}};
     entities.push(e);return e},
-  runCommand(c){ if(readOnly) throw new Error("read-only"); commands.push(c); const m=c.match(/^kick "([^"]+)"/); if(m&&kickFails.has(m[1])) return {successCount:0}; return {successCount:1}}};
+  runCommand(c){ if(readOnly) throw new Error("read-only"); if(/^ability /.test(c)&&mockFlags.noAbility) throw new Error("Unknown command: ability. Please check that the command exists"); commands.push(c); const m=c.match(/^kick "([^"]+)"/); if(m&&kickFails.has(m[1])) return {successCount:0}; return {successCount:1}}};
 export const players=[];
 const guard=(name)=>{ if(readOnly) throw new Error(`${name} not allowed in read-only mode`); };
 export const world={sendMessage(m){for(const p of players)p.sendMessage(m)},

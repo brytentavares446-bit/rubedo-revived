@@ -29,6 +29,8 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
   flagged!"** / *"If this was a mistake, contact the Admins immediately!"*, and the
   action bar shows the reason the whole time. **Bring back** (or `-unskyjail`)
   returns them exactly where they were.
+  **Survival flying** (Players menu, admins and up): fly without creative; needs
+  Education Edition turned on in the world. Every button on a player's page has a picture.
   **Nerd Settings** (Owner and Co-Owners only): change almost everything from
   `config.js` in game: join grace, violations before punishment, mute and ban lengths,
   speed/reach/CPS limits, anti-spam, the sky jail title and other screens, roles in
@@ -332,6 +334,7 @@ Tap a player for their options. You only see the ones you're allowed to use on t
 | Kick, Ban, Mute, Freeze | Staff and up, on players below them | Same rules as the commands. Mute needs the beta build |
 | **Sky jail** / Bring back | Staff and up, on players below them | Sends them to 0, 1000, 0 with a reason, far from your builds. They can't move or die up there, and stay after rejoining. Bring back returns them where they were |
 | Clear flags | Staff and up | Resets their violation levels |
+| **Survival flying** | Admins and up | Lets them fly in survival (double-tap jump) without creative, and the fly check skips them. Minecraft only allows this with `/ability`, which needs **Education Edition** turned on in the world's settings; without it, Rubedo tells you so and nothing changes |
 | **Gamemode** | Admins and up | Survival, Creative, Adventure, Spectator. Creative/spectator **whitelist them automatically** (fly + gamemode) until they're set back to survival or adventure |
 | **Whitelist** | Admins and up | Auto, Full (asks first) or Off |
 | **Wipe ender chest** | Admins and up | Asks first. Also on the chest GUI's ender chest page |

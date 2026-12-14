@@ -1,4 +1,4 @@
-import { system, world, makePlayer, leave, commands, kickFails, setBlock, setReadOnly } from "@minecraft/server";
+import { system, world, makePlayer, leave, commands, kickFails, setBlock, setReadOnly, mockFlags } from "@minecraft/server";
 import { shown, responses } from "@minecraft/server-ui";
 import { STAFF_TAG, VERSION } from "../scripts/config.js";
 import { ItemStack } from "@minecraft/server";
@@ -1149,6 +1149,35 @@ if (!BETA_MODE) {
   const before=shown.length; responses.push({selection:ni}); cmd("gui",adm); await tick(5);
   expect(!shown.slice(before).some(s=>s.title==="Nerd Settings"), "admins can't open it");
   leave(adm);
+}
+
+// ── player menu pictures + survival flying
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const fl=makePlayer("Flyboy"); join(fl); run(1);
+  const pIdx=btn((await via(op,0))[0],"Players");
+  const li=btn((await via(op,pIdx))[1],"Flyboy");
+  const page=(await via(op,pIdx,li))[2];
+  expect(page.buttons.every(b=>b.icon && b.icon.startsWith("textures/")), "every button on a player's page has a picture: "+page.buttons.filter(b=>!b.icon).map(b=>b.text).join(","));
+  const sf=btn(page,"Survival flying");
+  expect(sf>=0 && page.buttons[sf].icon==="textures/items/elytra", "Survival flying button (elytra)");
+  // world without Education Edition: /ability doesn't exist
+  mockFlags.noAbility=true; commands.length=0;
+  await via(op,pIdx,li,sf);
+  expect(!fl.hasTag("rubedo:wl:fly") && op.msgs.some(m=>m.includes("Education Edition")), "without Education Edition it explains why it can't (and changes nothing)");
+  mockFlags.noAbility=false;
+  await via(op,pIdx,li,sf);
+  expect(fl.hasTag("rubedo:wl:fly") && commands.includes('ability "Flyboy" mayfly true') && fl.msgs.some(m=>m.includes("double-tap jump")), "with it: /ability mayfly true, and they're told to double-tap jump");
+  expect(exemptFn(fl,"fly") && !exemptFn(fl,"gamemode") && !exemptFn(fl,"speed"), "the fly check skips them; gamemode and speed are still checked");
+  const again=(await via(op,pIdx,li))[2];
+  expect(again.body!==undefined && (await via(op,pIdx))[1].buttons[li].text.includes("survival flying"), "the status line says survival flying");
+  await via(op,pIdx,li,btn(again,"Survival flying"));
+  expect(!fl.hasTag("rubedo:wl:fly") && commands.includes('ability "Flyboy" mayfly false') && !exemptFn(fl,"fly"), "turning it off: mayfly false and normal fly checks");
+  const sp=(await via(staff,btn((await via(staff,0))[0],"Players"),btn((await via(staff,btn((await via(staff,0))[0],"Players")))[1],"Flyboy")))[2];
+  expect(sp && btn(sp,"Survival flying")<0, "staff can't give survival flying (admins and up)");
+  leave(fl);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

@@ -1,7 +1,7 @@
 import { world, system, GameMode } from "@minecraft/server";
 import { PREFIX } from "../config.js";
 import { Table } from "../core/db.js";
-import { WL_FULL, WL_AUTO, WL_GM, whitelistOf, alertAdmins, permLevel, LEVEL } from "../core/utils.js";
+import { WL_FULL, WL_AUTO, WL_GM, WL_FLY, whitelistOf, alertAdmins, permLevel, LEVEL } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -121,6 +121,31 @@ export function wipeEnderChest(target, by) {
   alertAdmins(`§e${by}§c wiped §f${target.name}§c's ender chest (${n} stack${n === 1 ? "" : "s"})`);
   console.warn(`[Rubedo] ${by} wiped ${target.name}'s ender chest (${n} stacks)`);
   return n;
+}
+
+/**
+ * Let a player fly in survival (double-tap jump), or stop it. Minecraft only
+ * allows this with the /ability command, which exists only when the world
+ * has Education Edition turned on. The fly check skips them while it's on.
+ * @param {Player} target @param {boolean} on @param {string} by
+ * @returns {{ok: boolean, message: string}}
+ */
+export function setSurvivalFly(target, on, by) {
+  try {
+    world.getDimension("overworld").runCommand(`ability "${target.name}" mayfly ${on}`);
+  } catch (e) {
+    console.warn(`[Rubedo] /ability failed: ${e}`);
+    return {
+      ok: false,
+      message: "Survival flying needs Education Edition turned on in this world's settings (Minecraft only allows /ability there). Use Gamemode → Creative instead.",
+    };
+  }
+  if (on) target.addTag(WL_FLY);
+  else target.removeTag(WL_FLY);
+  target.sendMessage(`${PREFIX} ${on ? "§aYou can fly in survival now: double-tap jump" : "§7Survival flying was turned off"} §8(by ${by})`);
+  alertAdmins(`§e${by}§7 turned survival flying ${on ? "§aON" : "§cOFF"}§7 for §f${target.name}`);
+  console.warn(`[Rubedo] ${by} turned survival flying ${on ? "on" : "off"} for ${target.name}`);
+  return { ok: true, message: `Survival flying ${on ? "on" : "off"} for ${target.name}` };
 }
 
 // The automatic whitelist ends when they go back to survival/adventure, however that happens.
