@@ -8,6 +8,14 @@ Rubedo Revived keeps Rubedo's modules, the chest GUI (player heads → inventori
 screen, regions and moderation tools, plus the Smelly API extras it shipped with
 (`-ping`, `-database`, `-itemdb`, watchdog protection).
 
+## 💬 Discord: suggestions and bug reports
+
+Join the Discord: **https://discord.gg/XXj2pdAUfh**
+
+* Suggest new features and vote on what comes next
+* Report bugs: say what happened, which file (Stable or Beta) and your Minecraft version
+* Get help setting up Rubedo on your World, Realm or Server
+
 ## What's new
 
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
