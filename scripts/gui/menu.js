@@ -953,7 +953,7 @@ function openAdminLog(player, only, back) {
     ])]);
   }
   for (const e of all.slice(0, 100)) {
-    buttons.push([`§e${e.by}§7 ${e.action}${e.target ? ` §f${e.target}` : ""}\n§8${formatMs(Date.now() - e.at)} ago${e.detail ? ` · ${e.detail}` : ""}`, undefined, () => openLogEntry(player, e, () => openAdminLog(player, only, back))]);
+    buttons.push([`§e${e.by}§7 ${e.action}${e.target ? ` §f${e.target}` : ""}\n§8${formatMs(Date.now() - e.at)} ago${e.detail ? ` · ${e.detail}` : ""}`, undefined, () => openLogEntry(player, e, () => openAdminLog(player, only, back), only)]);
   }
   buttons.push([BACK, "textures/items/arrow", goBack]);
   const body = only
@@ -962,10 +962,15 @@ function openAdminLog(player, only, back) {
   menu(player, only ? `Admin actions: ${only}` : "Admin Log", body, buttons);
 }
 
-/** @param {Player} player @param {import("../core/adminlog.js").LogEntry} e @param {() => void} back */
-function openLogEntry(player, e, back) {
+/**
+ * One Admin Log entry. "Everything X did" is only shown in the full log: when the
+ * list is already X's actions, it would just be the same as « Back.
+ * @param {Player} player @param {import("../core/adminlog.js").LogEntry} e @param {() => void} back @param {string} [only]
+ */
+function openLogEntry(player, e, back, only) {
   /** @type {[string, string | undefined, () => void][]} */
-  const buttons = [[`Everything ${e.by} did`, "textures/items/book_written", () => openAdminLog(player, e.by, () => openLogEntry(player, e, back))]];
+  const buttons = [];
+  if (!only || only.toLowerCase() !== e.by.toLowerCase()) buttons.push([`Everything ${e.by} did`, "textures/items/book_written", () => openAdminLog(player, e.by, () => openLogEntry(player, e, back, only))]);
   const target = e.target && world.getPlayers().find((p) => p.name === e.target);
   if (target) buttons.push([`${e.target}'s page`, headIcon(target.id), () => openPlayerPage(player, target.id)]);
   buttons.push([BACK, "textures/items/arrow", back]);

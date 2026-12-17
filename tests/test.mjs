@@ -1417,6 +1417,11 @@ if (!BETA_MODE) {
     expect(oa>=0 && op2.buttons[oa].text.includes("did as Owner"), "…and for the Owner: did as Owner"); }
   const al=(await via(op,pIdx,ai,aa))[3];
   expect(al.title==="Admin actions: Abuser" && al.buttons.filter(b=>String(b.text).includes("Abuser")).length===4, "…listing only what they did");
+  const ent=(await via(op,pIdx,ai,aa,0))[4];
+  expect(ent && ent.title==="Admin Log" && btn(ent,"Everything Abuser did")<0 && btn(ent,"Back")>=0, "an entry opened from their own list has no 'Everything Abuser did' (it'd be the same as Back)");
+  { const fi=btn((await via(op))[0],"Admin Log"); const full=(await via(op,fi))[1]; const ei=full.buttons.findIndex(b=>String(b.text).includes("Abuser"));
+    const e2=(await via(op,fi,ei))[2];
+    expect(btn(e2,"Everything Abuser did")>=0, "…but from the full Admin Log it's still there"); }
   // only the Owner clears it
   const ol=(await via(op,btn((await via(op))[0],"Admin Log")))[1];
   expect(ol.buttons[0].text.includes("Clear the Admin Log"), "the Owner can clear it (top button)");
