@@ -356,7 +356,10 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
   to remove it.
 * Staff get *"Steve mined 4 Diamond Ore at 120, -58, 340"*. A whole vein is **one
   alert**. Mining **50 or more of one ore within an hour** adds *"(50 in the last hour,
-  keep an eye on them!)"*, and the find is marked **(!)** in the history.
+  keep an eye on them!)"*, and the find is marked **(!)** in the history. Once someone
+  goes over, **every** alert for that ore keeps the warning until they leave (e.g.
+  *"(51 since joining, keep an eye on them!)"*). Under the limit, the alert is just
+  *"Steve mined 4 Diamond Ore at …"* with no warning.
   Staff's own mining isn't tracked; members never see alerts.
 * **History**: the newest 100 finds, newest first, each with the ore's picture. When a new
   find comes in, the oldest is removed. **Clear history** is at the top (asks first).

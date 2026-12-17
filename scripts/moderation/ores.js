@@ -12,8 +12,8 @@ import { addOres } from "./history.js";
 | Real anti-x-ray (hiding ores) isn't possible for add-ons without changing
 | the world, so instead staff are told who finds a lot of ores. A whole vein
 | is one alert, not one per block. If someone mines a lot of one ore quickly
-| (50 in an hour by default), the alert says "keep an eye on them". Nothing in
-| the world is changed.
+| (50 in an hour by default), the alert says "keep an eye on them", and keeps
+| saying it on every alert until they leave. Nothing in the world is changed.
 |
 | Settings "ores": { on, list } where list holds ore IDs like
 | "minecraft:diamond_ore" (the deepslate version counts too).
@@ -23,7 +23,7 @@ import { addOres } from "./history.js";
 export const MAX_HISTORY = 100;
 export const DEFAULT_ORES = ["minecraft:diamond_ore", "minecraft:ancient_debris"];
 
-/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, recent: number, watch: boolean}} OreFind */
+/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, recent: number, watch: boolean, note?: string}} OreFind */
 
 /** @returns {{on: boolean, list: string[]}} */
 function state() {
@@ -103,6 +103,10 @@ export function clearOreHistory() {
 const open = new Map();
 /** playerId:ore -> [time, amount] of each vein (for "N in the last hour") */
 const recent = new Map();
+/** playerId:ore -> amount mined since joining */
+const session = new Map();
+/** playerId:ore keys that went over the limit: every alert warns until they leave */
+const watched = new Set();
 
 /** @param {Player} player @param {string} ore @param {{x: number, y: number, z: number}} loc @param {string} dim */
 export function oreBroken(player, ore, loc, dim) {
@@ -131,10 +135,15 @@ function close(key) {
   recent.set(key, list);
   const name = v.name;
   const inWindow = list.reduce((a, [, n]) => a + n, 0);
-  const watch = inWindow >= ORE_ALERTS.watchAmount;
+  const total = (session.get(key) ?? 0) + v.count;
+  session.set(key, total);
+  if (inWindow >= ORE_ALERTS.watchAmount) watched.add(key);
+  // Once over the limit, every alert warns until they leave.
+  const watch = watched.has(key);
   const span = ORE_ALERTS.windowMinutes === 60 ? "the last hour" : `the last ${ORE_ALERTS.windowMinutes} min`;
-  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${watch ? ` §c(${inWindow} in ${span}, keep an eye on them!)` : ""}`);
-  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, recent: inWindow, watch });
+  const why = inWindow >= ORE_ALERTS.watchAmount ? `${inWindow} in ${span}` : `${total} since joining`;
+  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${watch ? ` §c(${why}, keep an eye on them!)` : ""}`);
+  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, recent: inWindow, watch, note: watch ? why : undefined });
   addOres(v.playerId, name, oreName(v.ore), v.count);
 }
 
@@ -154,4 +163,7 @@ system.runInterval(() => {
 
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
   for (const key of [...open.keys()]) if (key.startsWith(`${playerId}:`)) close(key);
+  // They left: the warning and their counts start fresh next time.
+  for (const m of [recent, session]) for (const key of [...m.keys()]) if (key.startsWith(`${playerId}:`)) m.delete(key);
+  for (const key of [...watched]) if (key.startsWith(`${playerId}:`)) watched.delete(key);
 });

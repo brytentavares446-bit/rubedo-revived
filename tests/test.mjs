@@ -1224,13 +1224,19 @@ if (!BETA_MODE) {
   run(200);
   const warn=staff.msgs.slice(sm3).filter(m=>m.includes("⛏"));
   expect(warn.length===1 && warn[0].includes("46 Diamond Ore") && warn[0].includes("(50 in the last hour, keep an eye on them!)"), "4 + 46 = 50 diamonds in an hour: keep an eye on them! — "+warn[0]);
+  // keeps warning on every alert until they leave, even after the hour
+  { const realNow=Date.now; Date.now=()=>realNow()+2*3600_000;
+    const sm4=staff.msgs.length; mine(dig,"minecraft:diamond_ore",500,-50,500); run(200);
+    const w2=staff.msgs.slice(sm4).filter(m=>m.includes("⛏"));
+    expect(w2.length===1 && w2[0].includes("1 Diamond Ore") && w2[0].includes("(51 since joining, keep an eye on them!)"), "2 hours later, 1 more diamond: still warns (51 since joining) — "+w2[0]);
+    Date.now=realNow; }
   // the Ore Alerts page: clear at the top, history with ore pictures
   f=await via(op,oi);
   const page=f[1];
-  expect(page.buttons[2].text.includes("Clear history (3)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
+  expect(page.buttons[2].text.includes("Clear history (4)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
   expect(page.buttons[3].text.includes("(!)") && !page.buttons[5].text.includes("(!)"), "finds that should be watched are marked (!)");
-  const fd=(await via(op,oi,3))[2];
-  expect(fd.body.includes("50") && fd.body.includes("keep an eye on them"), "tapping it explains: 50 Diamond Ore in the 60 minutes before");
+  const fd=(await via(op,oi,4))[2];
+  expect(fd.body.includes("50 in the last hour") && fd.body.includes("Keep an eye on them!"), "tapping it explains: 50 in the last hour, keep an eye on them");
   // which ores: add by typing, tap to remove
   const wl=(await via(op,oi,1))[2];
   expect(wl.title==="Which ores" && btn(wl,"Iron Ore")>=0 && wl.buttons[btn(wl,"Iron Ore")].icon==="textures/blocks/iron_ore", "Which ores lists them with pictures");

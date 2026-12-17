@@ -856,7 +856,8 @@ function openOreFind(player, f) {
     `§7Mined: §f${f.count} ${oreName(f.ore)}`,
     `§7Where: §f${f.x}, ${f.y}, ${f.z} §8(${f.dim.replace("minecraft:", "")})`,
     `§7When: §f${formatMs(Date.now() - f.at)} ago`,
-    `§7${oreName(f.ore)} mined in the ${ORE_ALERTS.windowMinutes} minutes before: ${f.watch ? "§c" : "§f"}${f.recent}${f.watch ? " §c(keep an eye on them!)" : ""}`,
+    `§7${oreName(f.ore)} mined in the ${ORE_ALERTS.windowMinutes} minutes before: §f${f.recent}`,
+    ...(f.watch ? [`§c§lKeep an eye on them!§r§c (${f.note ?? `over ${ORE_ALERTS.watchAmount}`})`] : []),
   ].join("\n"), buttons);
 }
 
