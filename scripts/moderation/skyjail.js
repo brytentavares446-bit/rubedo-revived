@@ -2,6 +2,7 @@ import { world, system, InputPermissionCategory } from "@minecraft/server";
 import { PREFIX, MESSAGES, fill } from "../config.js";
 import { Table } from "../core/db.js";
 import { alertStaff, isValid, setHeld } from "../core/utils.js";
+import { addPunishment } from "./history.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -86,6 +87,7 @@ export function skyJail(target, reason, by) {
   /** @type {JailRecord} */
   const rec = { name: target.name, reason, by, date: Date.now(), from: old?.from ?? { x, y, z, dimension: target.dimension.id } };
   db_skyjail.set(target.id, rec);
+  addPunishment(target, "sky jail", by, reason);
   toSky(target);
   hold(target, true);
   showTitle(target);

@@ -1,6 +1,7 @@
 import { world, system, Player, InputPermissionCategory } from "@minecraft/server";
 import { db_freezes } from "../core/db.js";
 import { isValid } from "../core/utils.js";
+import { addPunishment } from "./history.js";
 
 /**
  * Freeze. Original Rubedo teleported the player back every second; now we
@@ -8,6 +9,7 @@ import { isValid } from "../core/utils.js";
  * @param {Player} player
  */
 export function freeze(player, reason = "No Reason", by = "Rubedo") {
+  addPunishment(player, "freeze", by, reason);
   const { x, y, z } = player.location;
   db_freezes.set(player.id, {
     key: player.id,

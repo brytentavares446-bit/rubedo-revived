@@ -1,6 +1,7 @@
 import { Player } from "@minecraft/server";
 import { BETA } from "../core/beta.js";
 import { db_mutes } from "../core/db.js";
+import { addPunishment } from "./history.js";
 
 /**
  * Mutes. Blocking chat needs world.beforeEvents.chatSend (beta API). The
@@ -11,6 +12,7 @@ export const MUTE_SUPPORTED = BETA.chat;
 
 /** @param {Player} player @param {number|null} lengthMs */
 export function mute(player, lengthMs, reason = "No Reason", by = "Rubedo") {
+  addPunishment(player, "mute", by, reason);
   db_mutes.set(player.id, {
     key: player.id,
     player: player.name,

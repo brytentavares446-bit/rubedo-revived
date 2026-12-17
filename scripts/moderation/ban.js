@@ -4,6 +4,7 @@ import { db_bans, db_settings } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
 import { kick, setPunishHandler, alertStaff, moduleConfig } from "../core/utils.js";
 import { mute, MUTE_SUPPORTED } from "./mute.js";
+import { addPunishment } from "./history.js";
 
 /**
  * Ban a player. Port of Rubedo's Ban model.
@@ -11,6 +12,7 @@ import { mute, MUTE_SUPPORTED } from "./mute.js";
  * @param {number|null} lengthMs null = forever
  */
 export function ban(player, lengthMs = null, reason = "No Reason", by = "Rubedo Anti Cheat") {
+  addPunishment(player, lengthMs ? `ban (${formatMs(lengthMs)})` : "ban (forever)", by, reason);
   const data = {
     key: player.id,
     player: player.name,
@@ -104,6 +106,7 @@ setPunishHandler((player, module) => {
     player.sendMessage(`§cYou have been muted for ${formatMs(ms)} (${module === "spam" ? "spamming" : "chat filter"}).`);
     alertStaff(`§e${player.name}§c was muted for ${formatMs(ms)} (${module})`);
   } else if (cfg.action === "kick") {
+    addPunishment(player, "kick", "Rubedo Anti Cheat", `Hacking: ${module}`);
     kick(player, [MESSAGES.autoKickTitle, fill(MESSAGES.autoKickReason, { check: module, player: player.name })]);
     alertStaff(`§c${player.name} was kicked for ${module}`);
   }

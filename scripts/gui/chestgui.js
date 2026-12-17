@@ -15,6 +15,7 @@ import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { openSettingsMenu } from "./menu.js";
 import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
+import { addPunishment } from "../moderation/history.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -1095,6 +1096,7 @@ function doKick(viewer, playerId, reason) {
   const target = punishTarget(viewer, playerId);
   if (!target) return;
   const name = target.name;
+  addPunishment(target, "kick", viewer.name, reason);
   kick(target, [`§cYou have been kicked by §f${viewer.name}`, `§7Reason: §f${reason}`], () =>
     viewer.sendMessage(`${PREFIX} §cCouldn't kick ${name} (the world host can't be kicked)`),
   );

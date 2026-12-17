@@ -19,6 +19,7 @@ import { fileReport, openReports, clearReports } from "./moderation/report.js";
 import { reportDuplicate } from "./core/instance.js";
 import { setWhitelist, whitelistBlocked, listWhitelist, WL_KINDS } from "./moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf, jailed } from "./moderation/skyjail.js";
+import { addPunishment } from "./moderation/history.js";
 import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
 import { getSlowMode, setSlowMode } from "./moderation/spam.js";
@@ -486,6 +487,7 @@ export const COMMANDS = [
         targets.forEach((t) => {
           const name = t.name;
           console.warn(`[Rubedo] ${by} kicked ${name}: ${why}`);
+          addPunishment(t, "kick", by, why);
           kick(t, [`§cYou have been kicked by §f${by}`, `§7Reason: §f${why}`], () =>
             reply(origin, `§cCouldn't kick ${name} (the world host can't be kicked)`),
           );

@@ -1,0 +1,153 @@
+import { world, system } from "@minecraft/server";
+import { ORE_ALERTS } from "../config.js";
+import { db_settings } from "../core/db.js";
+import { alertStaff, isStaff } from "../core/utils.js";
+import { addOres } from "./history.js";
+/** @typedef {import("@minecraft/server").Player} Player */
+
+/*
+|--------------------------------------------------------------------------
+| Ore Alerts (off by default)
+|--------------------------------------------------------------------------
+| Real anti-x-ray (hiding ores) isn't possible for add-ons without changing
+| the world, so instead staff are told who finds a lot of ores. A whole vein
+| is one alert, not one per block. If someone finds many veins quickly the
+| alert says so. Nothing in the world is changed.
+|
+| Settings "ores": { on, list } where list holds ore IDs like
+| "minecraft:diamond_ore" (the deepslate version counts too).
+| Settings "ores.history": the newest MAX_HISTORY finds, newest first.
+*/
+
+export const MAX_HISTORY = 100;
+export const DEFAULT_ORES = ["minecraft:diamond_ore", "minecraft:ancient_debris"];
+
+/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, veins: number}} OreFind */
+
+/** @returns {{on: boolean, list: string[]}} */
+function state() {
+  const v = db_settings.get("ores");
+  return { on: !!v?.on, list: Array.isArray(v?.list) ? v.list : [...DEFAULT_ORES] };
+}
+
+export function oreAlertsOn() {
+  return state().on;
+}
+/** @param {boolean} on */
+export function setOreAlerts(on) {
+  db_settings.set("ores", { ...state(), on });
+}
+export function trackedOres() {
+  return state().list;
+}
+
+/** "iron_ore" / "Iron Ore" → "minecraft:iron_ore" @param {string} text */
+export function normalizeOre(text) {
+  const t = String(text).trim().toLowerCase().replace(/\s+/g, "_");
+  return t.includes(":") ? t : `minecraft:${t}`;
+}
+
+/** Add an ore by its ID. Returns an error or undefined. @param {string} text */
+export function addOre(text) {
+  const id = normalizeOre(text);
+  if (!/^[a-z0-9_.-]+:[a-z0-9_.-]+$/.test(id)) return `"${text}" isn't a block ID. Type it like iron_ore`;
+  const s = state();
+  if (s.list.includes(id)) return `${id} is already on the list`;
+  if (s.list.length >= 30) return "That's a lot of ores! Remove some first (30 max)";
+  db_settings.set("ores", { ...s, list: [...s.list, id] });
+  return undefined;
+}
+/** @param {string} id */
+export function removeOre(id) {
+  const s = state();
+  db_settings.set("ores", { ...s, list: s.list.filter((x) => x !== id) });
+}
+export function resetOres() {
+  db_settings.set("ores", { ...state(), list: [...DEFAULT_ORES] });
+}
+
+/** "minecraft:deepslate_diamond_ore" → the tracked "minecraft:diamond_ore", or undefined. @param {string} typeId */
+export function trackedOreFor(typeId) {
+  const list = trackedOres();
+  if (list.includes(typeId)) return typeId;
+  const plain = typeId.replace(/^([^:]+:)deepslate_/, "$1");
+  return list.includes(plain) ? plain : undefined;
+}
+
+/** "minecraft:ancient_debris" → "Ancient Debris" @param {string} id */
+export function oreName(id) {
+  return id.replace(/^[^:]+:/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// ── History ──────────────────────────────────────────────────────────
+
+/** @returns {OreFind[]} newest first */
+export function oreHistory() {
+  const v = db_settings.get("ores.history");
+  return Array.isArray(v) ? v : [];
+}
+/** Newest first; the oldest drops off past MAX_HISTORY. @param {OreFind} find */
+function remember(find) {
+  db_settings.set("ores.history", [find, ...oreHistory()].slice(0, MAX_HISTORY));
+}
+export function clearOreHistory() {
+  const n = oreHistory().length;
+  db_settings.delete("ores.history");
+  return n;
+}
+
+// ── Veins ────────────────────────────────────────────────────────────
+
+/** @type {Map<string, {player: Player, playerId: string, name: string, ore: string, count: number, x: number, y: number, z: number, dim: string, last: number}>} */
+const open = new Map();
+/** playerId:ore -> times veins were found (for "N veins in M minutes") */
+const recent = new Map();
+
+/** @param {Player} player @param {string} ore @param {{x: number, y: number, z: number}} loc @param {string} dim */
+export function oreBroken(player, ore, loc, dim) {
+  const key = `${player.id}:${ore}`;
+  const now = system.currentTick;
+  const v = open.get(key);
+  if (v && v.dim === dim && Math.hypot(v.x - loc.x, v.y - loc.y, v.z - loc.z) <= 8) {
+    v.count++;
+    v.last = now;
+    return;
+  }
+  if (v) close(key);
+  open.set(key, { player, playerId: player.id, name: player.name, ore, count: 1, x: Math.floor(loc.x), y: Math.floor(loc.y), z: Math.floor(loc.z), dim, last: now });
+}
+
+/** A vein is done: alert staff and remember it. @param {string} key */
+function close(key) {
+  const v = open.get(key);
+  open.delete(key);
+  if (!v) return;
+  const nowMs = Date.now();
+  const windowMs = ORE_ALERTS.windowMinutes * 60_000;
+  const times = (recent.get(key) ?? []).filter((t) => nowMs - t < windowMs);
+  times.push(nowMs);
+  recent.set(key, times);
+  const name = v.name;
+  const sus = times.length >= ORE_ALERTS.suspiciousVeins;
+  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${sus ? ` §c(${times.length} veins in ${ORE_ALERTS.windowMinutes} min, check them)` : ""}`);
+  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, veins: times.length });
+  addOres(v.playerId, name, oreName(v.ore), v.count);
+}
+
+world.afterEvents.playerBreakBlock.subscribe(({ player, brokenBlockPermutation, block, dimension }) => {
+  if (!oreAlertsOn() || isStaff(player)) return;
+  const ore = trackedOreFor(brokenBlockPermutation.type.id);
+  if (!ore) return;
+  oreBroken(player, ore, block.location, dimension.id);
+});
+
+// Close veins nobody has mined for a few seconds.
+system.runInterval(() => {
+  if (!open.size) return;
+  const now = system.currentTick;
+  for (const [key, v] of open) if (now - v.last >= ORE_ALERTS.veinSeconds * 20) close(key);
+}, 20);
+
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  for (const key of [...open.keys()]) if (key.startsWith(`${playerId}:`)) close(key);
+});

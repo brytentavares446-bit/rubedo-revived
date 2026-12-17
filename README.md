@@ -24,6 +24,14 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 
 ## What's new
 
+* **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
+  when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
+  340"*), one alert per vein, and *"(5 veins in 10 min, check them)"* when someone
+  finds a lot quickly. Pick the ores yourself (type them, like `iron_ore`; deepslate
+  counts too). A history of the newest 100 finds, with the clear button at the top and
+  a teleport button for each find. **Player History**: everyone who has joined, with
+  last seen, joins, ores mined, flags, punishments and reports. Both are in the UI;
+  staff can look, Admins and up can change and clear. See [Ore Alerts and Player History](#ore-alerts-and-player-history).
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
   inventory or ender chest, kick, ban, mute, freeze, clear flags, change their
@@ -101,7 +109,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.14.0-beta.mcaddon` | `RubedoRevived-v2.14.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.15.0-beta.mcaddon` | `RubedoRevived-v2.15.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.70** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -192,7 +200,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.14.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.15.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -298,6 +306,8 @@ button menu from the original Rubedo. Staff only.
 | **Chat** | Slow mode (beta build) |
 | **Reports** | Player reports, newest first. Open one to see who, why and when, view their inventory, or dismiss it |
 | **Roles** | Your role, give roles, make/edit/delete custom roles (see [Roles](#roles)) |
+| **Ore Alerts** | On/off (off by default), which ores, the history of finds (see [Ore Alerts](#ore-alerts-and-player-history)) |
+| **Player History** | Everyone who has joined: last seen, ores mined, flags, punishments |
 | **Nerd Settings** | **Owner and Co-Owners only.** Change almost every setting from `config.js` in game (see [Nerd Settings](#nerd-settings)) |
 | **Players** | Everyone online with their status. Tap one: view inventory / ender chest, kick, ban, mute, freeze, clear flags, and for **Admins and up**: gamemode, whitelist, wipe ender chest (see [Players](#players-and-the-anti-cheat-whitelist)) |
 | **Lockdown** | Admins only. Same as `-lockdown` |
@@ -330,6 +340,37 @@ Each page has **Reset this page to defaults**, and there's **Reset ALL Nerd Sett
 (asks first). Careful: very loose numbers let cheaters through, and very strict ones
 catch normal players. The permission tag names (`Op`, `Staff`…) can only be changed in
 `config.js`, because changing them in game would strip everyone's roles.
+
+## Ore Alerts and Player History
+
+**Why not anti-x-ray?** Real anti-x-ray hides ores from a player's screen, and
+add-ons can't do that: Minecraft decides what the client sees. The add-on tricks
+(swapping ores for fake blocks) change your world and cause lag and bugs. So Rubedo
+tells staff who finds a lot of ores instead, and changes nothing in the world.
+
+**Ore Alerts** (Rubedo Settings → Ore Alerts, **off by default**):
+
+* **Ore alerts: ON / OFF** is the first button (Admins and up).
+* **Which ores**: diamond and ancient debris by default. **+ Add an ore** by typing its
+  ID, like `iron_ore` (not case sensitive; the deepslate version counts too). Tap an ore
+  to remove it.
+* Staff get *"Steve mined 4 Diamond Ore at 120, -58, 340"*. A whole vein is **one
+  alert**. Finding many veins of one ore quickly adds *"(5 veins in 10 min, check them)"*.
+  Staff's own mining isn't tracked; members never see alerts.
+* **History**: the newest 100 finds, newest first, each with the ore's picture. When a new
+  find comes in, the oldest is removed. **Clear history** is at the top (asks first).
+  Tap a find to **teleport there**, see the player's history or open their player page.
+* The numbers (when a vein ends, how many veins is suspicious) are in **Nerd Settings →
+  Ore Alerts**.
+
+**Player History** (Rubedo Settings → Player History, and a **History** button on each
+player's page in Players): everyone who has joined, most recently seen first. Tap one to see
+online now / last seen, first joined, number of joins, ores mined, how often each check
+flagged them, reports against them, and their last 10 punishments (bans, kicks, mutes,
+freezes, sky jail, and who gave them). **Clear all** is at the top of the list and **Clear
+this player's history** at the top of a player's page (both ask first, Admins and up;
+bans and roles aren't touched). It keeps the last 300 players and saves about once a
+minute, so it doesn't cause lag.
 
 ## Players and the anti-cheat whitelist
 

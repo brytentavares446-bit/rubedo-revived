@@ -72,7 +72,7 @@ const realNow=Date.now; Date.now=()=>realNow()+5000; run(101); Date.now=realNow;
 expect(!kicked("Eve"), "temp ban expires");
 // host can't be kicked -> ban lifted
 const host=makePlayer("Host"); kickFails.add("Host"); join(host); cmd("ban",staff,[host]); run(2);
-expect(!world.getDynamicPropertyIds().some(k=>k.includes("id-Host")), "ban removed when kick fails (world host)");
+expect(!world.getDynamicPropertyIds().some(k=>k.startsWith("rubedo:bans:") && k.includes("id-Host")), "ban removed when kick fails (world host)");
 
 // ── freeze
 cmd("freeze",staff,[bob],"suspicious"); run(1);
@@ -768,8 +768,8 @@ if (!BETA_MODE) {
   // -gui opens the settings form, not the chest
   let f=await viaMenu(staff);
   const main=f[0];
-  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===7, "-gui opens Rubedo Settings (a button list)");
-  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Chest GUI");
+  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===9, "-gui opens Rubedo Settings (a button list)");
+  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Ore Alerts") && main.buttons[7].text.includes("Player History") && main.buttons[8].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Ore Alerts, Player History, Chest GUI");
   expect(main.buttons.every(b=>!b.icon || b.icon.startsWith("textures/")), "buttons have texture icons");
   expect(main.buttons[1].icon==="textures/items/nether_star", "Banned Items uses the nether star here too");
   expect(!main.buttons.some(b=>/Lockdown|Appeal/.test(b.text)), "staff don't see admin-only buttons");
@@ -860,7 +860,7 @@ if (!BETA_MODE) {
     expect(getSlowMode()===0, "slow mode back off");
   } else expect(f[1] && !f[1].modal && f[1].body.includes("beta build"), "Chat: explains slow mode needs the beta build");
   // chest GUI button
-  f=await viaMenu(staff,6);
+  f=await viaMenu(staff,8);
   expect(f[1] && f[1].buttons.length===54, "Chest GUI button opens the chest GUI");
   cmd("reports",op,"clear"); run(1);
   leave(rep); leave(ben); leave(bnd);
@@ -1178,6 +1178,93 @@ if (!BETA_MODE) {
   const sp=(await via(staff,btn((await via(staff,0))[0],"Players"),btn((await via(staff,btn((await via(staff,0))[0],"Players")))[1],"Flyboy")))[2];
   expect(sp && btn(sp,"Survival flying")<0, "staff can't give survival flying (admins and up)");
   leave(fl);
+}
+
+// ── Ore Alerts + Player History
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const ores=await import("../scripts/moderation/ores.js");
+  const hist=await import("../scripts/moderation/history.js");
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const mine=(p,id,x,y,z)=>world.afterEvents.playerBreakBlock.fire({player:p,brokenBlockPermutation:{type:{id}},block:{location:{x,y,z}},dimension:{id:"minecraft:overworld"}});
+  const dig=makePlayer("Digger"); join(dig); run(1);
+  // off by default: nothing happens
+  const sm=staff.msgs.length;
+  mine(dig,"minecraft:diamond_ore",10,-50,10); run(200);
+  expect(!ores.oreAlertsOn() && !staff.msgs.slice(sm).some(m=>m.includes("⛏")) && ores.oreHistory().length===0, "Ore Alerts are off by default");
+  // main menu: Ore Alerts with a real ore picture, Player History with a head
+  const mm=(await via(op))[0];
+  const oi=btn(mm,"Ore Alerts"), hi=btn(mm,"Player History");
+  expect(mm.buttons[oi].icon==="textures/blocks/diamond_ore" && mm.buttons[hi].icon==="textures/ui/rubedo_player_head", "main menu: Ore Alerts (diamond ore picture) and Player History (player head)");
+  // turn on from the menu (first button)
+  let f=await via(op,oi);
+  expect(f[1].buttons[0].text.includes("OFF"), "the on/off switch is the first button");
+  await via(op,oi,0);
+  expect(ores.oreAlertsOn(), "tap it: Ore Alerts on");
+  // a vein of 4 (one deepslate) = one alert
+  const sm2=staff.msgs.length;
+  mine(dig,"minecraft:diamond_ore",10,-50,10); mine(dig,"minecraft:diamond_ore",11,-50,10); mine(dig,"minecraft:deepslate_diamond_ore",11,-51,10); mine(dig,"minecraft:diamond_ore",12,-50,11); run(5);
+  expect(!staff.msgs.slice(sm2).some(m=>m.includes("⛏")), "no alert while they're still mining the vein");
+  run(8*20+20);
+  const al=staff.msgs.slice(sm2).filter(m=>m.includes("⛏"));
+  expect(al.length===1 && al[0].includes("Digger") && al[0].includes("4 Diamond Ore") && al[0].includes("10, -50, 10"), "one alert for the whole vein: Digger mined 4 Diamond Ore at 10, -50, 10");
+  expect(!dig.msgs.some(m=>m.includes("⛏")), "the miner doesn't see it");
+  // iron isn't tracked until added; typed in any case
+  mine(dig,"minecraft:iron_ore",30,10,30); run(200);
+  expect(ores.oreHistory().length===1, "untracked ores (iron) are ignored");
+  expect(ores.addOre("IRON_ORE")===undefined && ores.trackedOres().includes("minecraft:iron_ore"), "add an ore by typing it (not case sensitive): IRON_ORE → iron_ore");
+  expect(ores.addOre("bad ore!!")!==undefined, "nonsense is refused");
+  mine(dig,"minecraft:deepslate_iron_ore",31,-10,31); run(200);
+  expect(ores.oreHistory()[0].ore==="minecraft:iron_ore" && ores.oreHistory()[0].count===1, "the deepslate version counts too");
+  // suspicious: 5 veins quickly
+  const sm3=staff.msgs.length;
+  for(let v=0;v<4;v++){ mine(dig,"minecraft:diamond_ore",100+v*50,-50,100); run(200); }
+  expect(staff.msgs.slice(sm3).filter(m=>m.includes("⛏")).at(-1).includes("5 veins in 10 min, check them"), "5 diamond veins in 10 minutes: (check them)");
+  // the Ore Alerts page: clear at the top, history with ore pictures
+  f=await via(op,oi);
+  const page=f[1];
+  expect(page.buttons[2].text.includes("Clear history (6)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
+  expect(page.buttons[3].text.includes("(!)"), "suspicious finds are marked (!)");
+  // which ores: add by typing, tap to remove
+  const wl=(await via(op,oi,1))[2];
+  expect(wl.title==="Which ores" && btn(wl,"Iron Ore")>=0 && wl.buttons[btn(wl,"Iron Ore")].icon==="textures/blocks/iron_ore", "Which ores lists them with pictures");
+  await via(op,oi,1,btn(wl,"Iron Ore"));
+  expect(!ores.trackedOres().includes("minecraft:iron_ore"), "tap an ore to remove it");
+  await via(op,oi,1,0,{formValues:["Emerald_Ore"]});
+  expect(ores.trackedOres().includes("minecraft:emerald_ore"), "+ Add an ore: typed emerald_ore");
+  // history rolls at 100
+  for(let i=0;i<110;i++){ mine(dig,"minecraft:diamond_ore",1000+i*50,-50,0); run(170); } run(200);
+  expect(ores.oreHistory().length===100 && ores.oreHistory()[0].x===1000+109*50, "history keeps the newest 100 (the oldest drop off one by one)");
+  // staff can view but not change
+  const sp=(await via(staff,btn((await via(staff))[0],"Ore Alerts")))[1];
+  expect(!sp.buttons[0].text.includes("Ore alerts:") && !sp.buttons.some(b=>b.text.includes("Clear history")), "staff can look, but not switch, change ores or clear");
+  // clear (asks first)
+  await via(op,oi,2,1); expect(ores.oreHistory().length===100, "Cancel keeps the history");
+  await via(op,oi,2,0); expect(ores.oreHistory().length===0, "Yes clears it");
+  // Player History
+  dig.titles=dig.titles; cmd("kick",op,[dig],"Testing"); run(3);
+  hist.flushHistory();
+  const r=hist.historyOf(dig.id);
+  expect(r && r.joins>=1 && r.ores["Diamond Ore"]>=100 && r.ores["Iron Ore"]===1 && r.punishments[0]?.type==="kick" && r.punishments[0].reason==="Testing", "Player History: joins, ores mined and punishments are recorded");
+  const hl=(await via(op,hi))[1];
+  expect(hl.title==="Player History" && hl.buttons[0].text.includes("Clear all player history") && hl.buttons.some(b=>b.text.includes("Digger") && b.icon==="textures/ui/rubedo_player_head"), "Player History list: Clear all on top, players with a head picture");
+  const di=btn(hl,"Digger");
+  const hp=(await via(op,hi,di))[2];
+  expect(hp.body.includes("Online now") && hp.body.includes("First joined") && hp.body.includes("Diamond Ore") && hp.body.includes("kick") && hp.body.includes("Testing") && hp.buttons[0].text.includes("Clear this player's history"), "a player's history: last seen, ores, punishments; Clear at the top");
+  const fl=makePlayer("Flaggy"); join(fl); run(1);
+  const { flag } = await import("../scripts/core/utils.js"); flag(fl,"fly","test"); flag(fl,"fly","test"); run(1); hist.flushHistory();
+  expect(hist.historyOf(fl.id).flags.fly===2, "flags are counted too");
+  // History button on a player's page (Players menu)
+  const pIdx=btn((await via(op))[0],"Players");
+  const pp=(await via(op,pIdx,btn((await via(op,pIdx))[1],"Flaggy")))[2];
+  expect(btn(pp,"History")>=0, "a player's page in Players has a History button");
+  await via(op,hi,btn((await via(op,hi))[1],"Flaggy"),0,0);
+  expect(!hist.historyOf(fl.id), "Clear this player's history (asks first)");
+  leave(fl);
+  leave(dig); run(1);
+  const gone=(await via(op,hi,btn((await via(op,hi))[1],"Digger")))[2];
+  expect(gone && gone.body.includes("Last seen") && !gone.body.includes("Online now") && (await via(op,hi))[1].buttons.some(b=>b.text.includes("Digger") && b.text.includes("ago")), "after leaving: Last seen … ago");
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

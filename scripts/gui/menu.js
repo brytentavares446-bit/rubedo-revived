@@ -18,6 +18,9 @@ import { canPunish } from "../moderation/staff.js";
 import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurvivalFly, WL_KINDS } from "../moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
+import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory } from "../moderation/history.js";
+import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY } from "../moderation/ores.js";
+import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
 import { permLevel, customRoles } from "../core/utils.js";
@@ -99,6 +102,8 @@ export function openSettingsMenu(player) {
     );
   }
   buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/ui/rubedo_earth", () => openPlayerList(player)]);
+  buttons.push([`Ore Alerts\n§8${oreAlertsOn() ? "§aon" : "off"} · ${oreHistory().length} finds`, "textures/blocks/diamond_ore", () => openOreAlerts(player)]);
+  buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_player_head", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
@@ -528,6 +533,7 @@ function openPlayerPage(player, id) {
   const buttons = [
     ["View inventory", "textures/blocks/chest_front", () => openInventory(player, id)],
     ["View ender chest", "textures/blocks/ender_chest_front", () => openEnder(player, id)],
+    ["History\n§8Ores, flags, punishments", "textures/ui/rubedo_player_head", () => openHistoryOf(player, id, () => openPlayerPage(player, id))],
   ];
   if (punish) {
     buttons.push(
@@ -587,6 +593,7 @@ function openKickForm(player, id) {
     if (!t) return openPlayerList(player);
     const why = reasonFrom(res.formValues ?? [], 0);
     const name = t.name;
+    addPunishment(t, "kick", player.name, why);
     kick(t, [`§cYou have been kicked by §f${player.name}`, `§7Reason: §f${why}`], () => tell(player, `§cCouldn't kick ${name} (the world host can't be kicked)`));
     alertStaff(`§e${player.name} §6kicked §e${name}§6. Reason: "${why}"`);
     console.warn(`[Rubedo] ${player.name} kicked ${name} (menu): ${why}`);
@@ -780,6 +787,169 @@ function openWipeConfirm(player, id) {
     ],
     ["Cancel", undefined, () => openPlayerPage(player, id)],
   ]);
+}
+
+// ── Ore Alerts ───────────────────────────────────────────────────────
+
+/** A picture for an ore ID. @param {string} id */
+function oreIcon(id) {
+  const n = id.replace(/^[^:]+:/, "").replace(/^deepslate_/, "");
+  const map = /** @type {Record<string, string>} */ ({ ancient_debris: "ancient_debris_side", nether_quartz_ore: "quartz_ore" });
+  const known = ["diamond_ore", "emerald_ore", "gold_ore", "iron_ore", "lapis_ore", "redstone_ore", "coal_ore", "copper_ore", "quartz_ore", "nether_gold_ore", "ancient_debris_side"];
+  const tex = map[n] ?? n;
+  return known.includes(tex) ? `textures/blocks/${tex}` : "textures/items/iron_pickaxe";
+}
+
+/** @param {Player} player */
+function openOreAlerts(player) {
+  const on = oreAlertsOn();
+  const admin = isAdmin(player);
+  const finds = oreHistory();
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (admin) {
+    buttons.push(
+      [on ? "§aOre alerts: ON\n§8Tap to turn off" : "§cOre alerts: OFF\n§8Tap to turn on", "textures/items/redstone_dust", () => {
+        if (!isAdmin(player)) return;
+        setOreAlerts(!on);
+        alertAdmins(`§e${player.name}§7 turned Ore Alerts ${!on ? "§aON" : "§cOFF"}`);
+        openOreAlerts(player);
+      }],
+      [`Which ores\n§8${trackedOres().map(oreName).join(", ") || "none"}`, "textures/items/iron_pickaxe", () => openOreList(player)],
+    );
+    if (finds.length) buttons.push([`§cClear history (${finds.length})`, "textures/items/bucket_lava", () => menu(player, "Clear ore history?", `§7Delete all ${finds.length} ore finds from the history? This can't be undone.`, [
+      ["§c§lYes, clear it", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; clearOreHistory(); alertAdmins(`§e${player.name}§7 cleared the ore history`); openOreAlerts(player); }],
+      ["Cancel", "textures/items/arrow", () => openOreAlerts(player)],
+    ])]);
+  }
+  for (const f of finds) {
+    buttons.push([`§f${f.player}§7: ${f.count} ${oreName(f.ore)}${f.veins >= 5 ? " §c(!)" : ""}\n§8${formatMs(Date.now() - f.at)} ago · ${f.x}, ${f.y}, ${f.z}`, oreIcon(f.ore), () => openOreFind(player, f)]);
+  }
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
+  const body = [
+    `§7Ore Alerts are ${on ? "§aON" : "§cOFF"}§7.`,
+    "§7Staff get a message when someone mines a vein of a tracked ore. A whole vein is one alert. Nothing in the world is changed.",
+    `§7History: the newest ${MAX_HISTORY} finds; the oldest is removed when a new one comes in.`,
+    ...(admin ? [] : ["", "§8Only Admins and up can change these settings."]),
+  ].join("\n");
+  menu(player, "Ore Alerts", body, buttons);
+}
+
+/** @param {Player} player @param {import("../moderation/ores.js").OreFind} f */
+function openOreFind(player, f) {
+  const online = world.getPlayers().find((p) => p.id === f.playerId);
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [
+    ["Teleport there\n§8Have a look yourself", "textures/items/ender_pearl", () => {
+      try {
+        player.teleport({ x: f.x + 0.5, y: f.y + 1, z: f.z + 0.5 }, { dimension: world.getDimension(f.dim) });
+      } catch {
+        tell(player, "§cCouldn't teleport there");
+      }
+    }],
+    ["Their history", "textures/ui/rubedo_player_head", () => openHistoryOf(player, f.playerId, () => openOreFind(player, f))],
+  ];
+  if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, online.id)]);
+  buttons.push([BACK, "textures/items/arrow", () => openOreAlerts(player)]);
+  menu(player, `${f.player}: ${oreName(f.ore)}`, [
+    `§7Player: §f${f.player} ${online ? "§a(online)" : "§8(offline)"}`,
+    `§7Mined: §f${f.count} ${oreName(f.ore)}`,
+    `§7Where: §f${f.x}, ${f.y}, ${f.z} §8(${f.dim.replace("minecraft:", "")})`,
+    `§7When: §f${formatMs(Date.now() - f.at)} ago`,
+    `§7Veins of this ore in a short time: ${f.veins >= 5 ? "§c" : "§f"}${f.veins}`,
+  ].join("\n"), buttons);
+}
+
+/** @param {Player} player */
+function openOreList(player) {
+  if (!isAdmin(player)) return openOreAlerts(player);
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [["§2+ Add an ore\n§8Type it, like iron_ore", "textures/items/iron_pickaxe", () => {
+    const form = new ModalFormData().title("Add an ore").textField("Block ID, like iron_ore or emerald_ore (not case sensitive). The deepslate version counts too.", "iron_ore");
+    showForm(player, form, (res) => {
+      const text = String(res.formValues?.[0] ?? "").trim();
+      if (text) {
+        const e = addOre(text);
+        if (e) tell(player, `§c${e}`);
+        else alertAdmins(`§e${player.name}§7 added §f${oreName(text.toLowerCase())}§7 to Ore Alerts`);
+      }
+      openOreList(player);
+    });
+  }]];
+  for (const id of trackedOres()) {
+    buttons.push([`${oreName(id)}\n§8Tap to remove`, oreIcon(id), () => {
+      removeOre(id);
+      alertAdmins(`§e${player.name}§7 removed §f${oreName(id)}§7 from Ore Alerts`);
+      openOreList(player);
+    }]);
+  }
+  buttons.push(["§6Reset to diamond + ancient debris", "textures/items/redstone_dust", () => { resetOres(); openOreList(player); }]);
+  buttons.push([BACK, "textures/items/arrow", () => openOreAlerts(player)]);
+  menu(player, "Which ores", "§7Ores that trigger an alert. Tap one to remove it.", buttons);
+}
+
+// ── Player History ───────────────────────────────────────────────────
+
+/** "online now" / "2h ago" @param {import("../moderation/history.js").HistoryRecord} r */
+function seen(r) {
+  return world.getPlayers().some((p) => p.id === r.id) ? "§aonline now" : `${formatMs(Date.now() - r.last)} ago`;
+}
+/** @param {Record<string, number>} m */
+const total = (m) => Object.values(m ?? {}).reduce((a, b) => a + b, 0);
+
+/** @param {Player} player */
+function openHistoryList(player) {
+  const all = allHistory();
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (isAdmin(player) && all.length) {
+    buttons.push([`§cClear all player history (${all.length})`, "textures/items/bucket_lava", () => menu(player, "Clear all player history?", "§7Forget the history of every player (joins, ores, flags, punishments)? Bans, roles and reports aren't touched. This can't be undone.", [
+      ["§c§lYes, clear everything", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; const n = clearAllHistory(); alertAdmins(`§e${player.name}§7 cleared the history of ${n} players`); openHistoryList(player); }],
+      ["Cancel", "textures/items/arrow", () => openHistoryList(player)],
+    ])]);
+  }
+  for (const r of all.slice(0, 100)) {
+    buttons.push([`${r.name}\n§8${seen(r)}§8 · ${total(r.ores)} ores · ${r.punishments.length} punishments`, "textures/ui/rubedo_player_head", () => openHistoryOf(player, r.id, () => openHistoryList(player))]);
+  }
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
+  menu(player, "Player History", `§7${all.length} player${all.length === 1 ? "" : "s"}, most recently seen first.${all.length > 100 ? " §8(showing the newest 100)" : ""}`, buttons);
+}
+
+/** @param {Player} player @param {string} id @param {() => void} back */
+function openHistoryOf(player, id, back) {
+  flushHistory();
+  const r = historyOf(id);
+  if (!r) {
+    tell(player, "§7No history for that player yet");
+    return back();
+  }
+  const online = world.getPlayers().find((p) => p.id === id);
+  const role = online ? roleOf(online) : undefined;
+  const ores = Object.entries(r.ores ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`);
+  const flags = Object.entries(r.flags ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`);
+  const reports = reportsList().filter((x) => x.targetId === id).length;
+  const body = [
+    `§f§l${r.name}§r${role ? ` §8(${role.color}${role.name}§8)` : ""}`,
+    online ? "§aOnline now" : `§7Last seen: §f${formatMs(Date.now() - r.last)} ago`,
+    `§7First joined: §f${formatMs(Date.now() - r.first)} ago §8· §7Joins: §f${r.joins}`,
+    `§7Ores mined: §f${ores.join(", ") || "none"}`,
+    `§7Flags: ${flags.length ? `§c${flags.join(", ")}` : "§anone"}`,
+    `§7Reports against them: §f${reports}`,
+    "",
+    `§7Punishments${r.punishments.length ? ` (last ${r.punishments.length})` : ""}:`,
+    ...(r.punishments.length ? r.punishments.map((p) => `§8• §f${p.type}§7 by ${p.by}${p.reason ? `: ${p.reason}` : ""} §8(${formatMs(Date.now() - p.at)} ago)`) : ["§anone"]),
+  ].join("\n");
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (isAdmin(player)) {
+    buttons.push(["§cClear this player's history", "textures/items/bucket_lava", () => menu(player, "Clear history?", `§7Forget ${r.name}'s history? Bans and roles aren't touched.`, [
+      ["§c§lYes, clear it", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; clearHistoryOf(id); alertAdmins(`§e${player.name}§7 cleared §f${r.name}§7's history`); back(); }],
+      ["Cancel", "textures/items/arrow", () => openHistoryOf(player, id, back)],
+    ])]);
+  }
+  if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, id)]);
+  buttons.push([BACK, "textures/items/arrow", back]);
+  menu(player, `History: ${r.name}`, body, buttons);
 }
 
 // ── Nerd Settings (Owner and Co-Owners) ──────────────────────────────

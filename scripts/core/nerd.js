@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -36,6 +36,7 @@ export const NERD_PAGES = [
   ["spam", "Anti-spam", "How much chat counts as spam"],
   ["messages", "Messages and titles", "Sky jail title, kick, ban and lockdown screens"],
   ["general", "General", "Roles in chat, command prefix, operators, GUI"],
+  ["ores", "Ore Alerts", "When a vein ends, and what counts as suspicious"],
 ];
 
 /** @param {string} t */
@@ -89,6 +90,10 @@ const SETTINGS = [
   { key: "msg.banTitle", page: "messages", label: "Ban screen title", kind: "text", obj: MESSAGES, prop: "banTitle", maxLen: 80 },
   { key: "msg.lockdownTitle", page: "messages", label: "Lockdown screen title", kind: "text", obj: MESSAGES, prop: "lockdownTitle", maxLen: 80 },
   { key: "msg.lockdownText", page: "messages", label: "Lockdown screen text ({by})", kind: "text", obj: MESSAGES, prop: "lockdownText", maxLen: 120 },
+  // Ore Alerts
+  { key: "ores.veinSeconds", page: "ores", label: "A vein ends after this many seconds of not mining it", kind: "int", obj: ORE_ALERTS, prop: "veinSeconds", min: 2, max: 60 },
+  { key: "ores.suspiciousVeins", page: "ores", label: "Veins of one ore that count as suspicious", kind: "int", obj: ORE_ALERTS, prop: "suspiciousVeins", min: 2, max: 30 },
+  { key: "ores.windowMinutes", page: "ores", label: "…within this many minutes", kind: "int", obj: ORE_ALERTS, prop: "windowMinutes", min: 1, max: 120 },
   // General
   { key: "general.showRolesInChat", page: "general", label: "Show roles in chat ([Owner] <Steve>)", kind: "bool", obj: LIVE, prop: "showRolesInChat" },
   {

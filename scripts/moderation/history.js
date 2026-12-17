@@ -1,0 +1,149 @@
+import { world, system } from "@minecraft/server";
+import { Table } from "../core/db.js";
+import { setFlagListener } from "../core/utils.js";
+/** @typedef {import("@minecraft/server").Player} Player */
+
+/*
+|--------------------------------------------------------------------------
+| Player History
+|--------------------------------------------------------------------------
+| A small record per player who has ever joined: first and last seen, how
+| many times they joined, ores mined, how often each check flagged them and
+| the punishments they got. Shown in Rubedo Settings → Player History.
+|
+| Light on the game: counters are added up in memory and written about once
+| a minute (and when the player leaves). Only the last MAX_PLAYERS players
+| are kept; the ones not seen for the longest are dropped.
+*/
+
+export const MAX_PLAYERS = 300;
+const MAX_PUNISHMENTS = 10;
+
+const db_history = new Table("history");
+
+/**
+ * @typedef {{type: string, by: string, reason: string, at: number}} Punishment
+ * @typedef {{id: string, name: string, first: number, last: number, joins: number,
+ *   ores: Record<string, number>, flags: Record<string, number>, punishments: Punishment[]}} HistoryRecord
+ */
+
+/** @type {Map<string, HistoryRecord>} records waiting to be written */
+const dirty = new Map();
+
+/** @param {string} id @returns {HistoryRecord | undefined} */
+export function historyOf(id) {
+  return dirty.get(id) ?? db_history.get(id);
+}
+
+/** @param {string} id @param {string} name */
+function load(id, name) {
+  const r = historyOf(id);
+  if (r) {
+    if (name && r.name !== name) r.name = name;
+    r.ores ??= {};
+    r.flags ??= {};
+    r.punishments ??= [];
+    return r;
+  }
+  const now = Date.now();
+  return { id, name, first: now, last: now, joins: 0, ores: {}, flags: {}, punishments: [] };
+}
+
+/** @param {HistoryRecord} r */
+function mark(r) {
+  dirty.set(r.id, r);
+}
+
+/** Write everything waiting. */
+export function flushHistory() {
+  if (!dirty.size) return;
+  for (const r of dirty.values()) db_history.set(r.id, r);
+  dirty.clear();
+  trim();
+}
+
+/** Keep only the MAX_PLAYERS most recently seen players. */
+function trim() {
+  const keys = db_history.keys();
+  if (keys.length <= MAX_PLAYERS) return;
+  const rows = keys.map((k) => ({ k, last: db_history.get(k)?.last ?? 0 })).sort((a, b) => b.last - a.last);
+  for (const { k } of rows.slice(MAX_PLAYERS)) db_history.delete(k);
+}
+
+/** Everyone, most recently seen first. @returns {HistoryRecord[]} */
+export function allHistory() {
+  flushHistory();
+  return /** @type {HistoryRecord[]} */ (db_history.values()).sort((a, b) => b.last - a.last);
+}
+
+/** @param {string} id @param {string} name @param {string} ore @param {number} n */
+export function addOres(id, name, ore, n) {
+  const r = load(id, name);
+  r.ores[ore] = (r.ores[ore] ?? 0) + n;
+  mark(r);
+}
+
+/** @param {Player} p @param {string} check */
+export function addFlag(p, check) {
+  const r = load(p.id, p.name);
+  r.flags[check] = (r.flags[check] ?? 0) + 1;
+  mark(r);
+}
+
+/**
+ * Remember a punishment (ban, kick, mute, freeze, sky jail).
+ * @param {Player} p @param {string} type @param {string} by @param {string} reason
+ */
+export function addPunishment(p, type, by, reason) {
+  const r = load(p.id, p.name);
+  r.punishments.unshift({ type, by, reason: String(reason ?? "").slice(0, 60), at: Date.now() });
+  r.punishments = r.punishments.slice(0, MAX_PUNISHMENTS);
+  mark(r);
+  flushHistory();
+}
+
+/** Forget one player. @param {string} id */
+export function clearHistoryOf(id) {
+  dirty.delete(id);
+  return db_history.delete(id);
+}
+
+/** Forget everyone. Online players start fresh. */
+export function clearAllHistory() {
+  dirty.clear();
+  const n = db_history.clear();
+  const now = Date.now();
+  for (const p of world.getPlayers()) mark({ id: p.id, name: p.name, first: now, last: now, joins: 1, ores: {}, flags: {}, punishments: [] });
+  return n;
+}
+
+setFlagListener((p, check) => addFlag(p, check));
+
+world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+  if (!initialSpawn) return;
+  const r = load(player.id, player.name);
+  r.joins += 1;
+  r.last = Date.now();
+  mark(r);
+});
+
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  const r = historyOf(playerId);
+  if (!r) return;
+  r.last = Date.now();
+  mark(r);
+  flushHistory();
+});
+
+// Online players are "seen now"; write about once a minute.
+system.runInterval(() => {
+  const now = Date.now();
+  for (const p of world.getPlayers()) {
+    const r = historyOf(p.id);
+    if (r) {
+      r.last = now;
+      mark(r);
+    }
+  }
+  flushHistory();
+}, 1200);

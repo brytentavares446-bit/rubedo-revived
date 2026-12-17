@@ -6,7 +6,7 @@
 | Every module can be turned on/off in-game with /rubedo:module.
 */
 
-export const VERSION = "2.14.0";
+export const VERSION = "2.15.0";
 
 /**
  * Two levels, both plain tags so you can manage them with /tag too:
@@ -297,6 +297,14 @@ export const LIVE = {
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };
+
+/**
+ * Ore Alerts (Rubedo Settings → Ore Alerts; off by default).
+ *   veinSeconds: a vein is finished when nothing was mined from it this long
+ *   suspiciousVeins / windowMinutes: this many veins of one ore in that many
+ *     minutes adds "(check them)" to the alert
+ */
+export const ORE_ALERTS = { veinSeconds: 8, suspiciousVeins: 5, windowMinutes: 10 };
 
 /**
  * Texts players see. Fill-ins: {player} {reason} {by} {check}.

@@ -269,6 +269,13 @@ export function clearViolations(player) {
   else violations.clear();
 }
 
+/** @type {((player: Player, module: string) => void) | undefined} */
+let flagListener;
+/** Called for every flag (Player History counts them). @param {(player: Player, module: string) => void} fn */
+export function setFlagListener(fn) {
+  flagListener = fn;
+}
+
 /**
  * Record a failed check. Safe to call from before-events (side effects are deferred).
  * @param {Player} player
@@ -278,6 +285,9 @@ export function clearViolations(player) {
 export function flag(player, module, detail, weight = 1) {
   const vls = violations.get(player.id) ?? {};
   vls[module] = (vls[module] ?? 0) + weight;
+  try {
+    flagListener?.(player, module);
+  } catch {}
   violations.set(player.id, vls);
   const vl = vls[module];
 
