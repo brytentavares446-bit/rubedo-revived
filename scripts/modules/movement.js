@@ -1,6 +1,6 @@
 import { world, system, Player } from "@minecraft/server";
 import { MODULES, MOVEMENT as M, LIVE } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, effectLevel, teleportedByRubedo, skipNotice } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, effectLevel, teleportedByRubedo, skipNotice, isValid } from "../core/utils.js";
 import { isFrozen } from "../moderation/freeze.js";
 
 /**
@@ -15,6 +15,7 @@ import { isFrozen } from "../moderation/freeze.js";
  *          claiming to be on the ground over air (NoFall / ground spoof),
  *          blinking / short teleports
  *   speed: horizontal speed averaged over 5 ticks
+ *   nofall: landing from a big fall without Minecraft hurting you (fly)
  *   jesus: standing or walking on top of water or lava
  *   phase: moving while your body is inside full solid blocks (noclip),
  *          MOVEMENT.phaseTicks ticks in a row, or walking straight through one
@@ -30,7 +31,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 const states = new Map();
@@ -147,6 +148,44 @@ function onLiquid(player) {
   } catch {
     return false;
   }
+}
+
+/** Blocks that soften or stop fall damage */
+const SOFT_LANDING = /slime|hay_block|bed|honey|powder_snow|web|scaffolding|water|bubble|vine|ladder|sweet_berry/;
+
+/** Fall damage they should take from this fall (Feather Falling, Protection, Resistance, Jump Boost). @param {Player} player @param {number} fell */
+function fallDamage(player, fell) {
+  let dmg = fell - 3 - effectLevel(player, "jump_boost");
+  let epf = 0;
+  try {
+    const eq = player.getComponent("minecraft:equippable");
+    for (const slot of ["Head", "Chest", "Legs", "Feet"]) {
+      const ench = eq?.getEquipment(/** @type {any} */ (slot))?.getComponent("minecraft:enchantable");
+      epf += ench?.getEnchantment("protection")?.level ?? 0;
+      if (slot === "Feet") epf += 3 * (ench?.getEnchantment("feather_falling")?.level ?? 0);
+    }
+  } catch {}
+  dmg *= 1 - Math.min(20, epf) * 0.04;
+  dmg *= 1 - Math.min(1, 0.2 * effectLevel(player, "resistance"));
+  return dmg;
+}
+
+/**
+ * They landed from a big fall: if Minecraft doesn't hurt them within half a
+ * second, it's NoFall. They're flagged and get the damage they skipped.
+ * @param {Player} player @param {number} fell @param {number} landed
+ */
+function expectFallDamage(player, fell, landed) {
+  const dmg = fallDamage(player, fell);
+  if (dmg < 2) return; // so little a real fall might not hurt (armor, rounding)
+  system.runTimeout(() => {
+    try {
+      const s = states.get(player.id);
+      if (!s || !isValid(player) || (s.lastFallHurt ?? -1e9) >= landed - 2 || gameModeOf(player) !== "survival" && gameModeOf(player) !== "adventure") return;
+      flag(player, "fly", `nofall: fell ${fell.toFixed(1)} blocks and took no damage`, 2);
+      player.applyDamage(Math.floor(dmg), { cause: /** @type {any} */ ("fall") });
+    } catch {}
+  }, 10);
 }
 
 /** @param {Player} player */
@@ -358,6 +397,17 @@ function check(player) {
     } else s.speedBuf = Math.max(0, s.speedBuf - 0.25);
   }
 
+  // NoFall: a big fall that didn't hurt. Tracks the highest point since they
+  // last really touched a block; on landing, Minecraft must hurt them.
+  if (inWater || gliding || climbing || recentLaunch || now - s.lastPearl < 100 || now < s.bounceUntil ||
+    effectLevel(player, "levitation") > 0 || effectLevel(player, "slow_falling") > 0) s.fallPeak = undefined;
+  else if (!touchingGround(player)) s.fallPeak = Math.max(s.fallPeak ?? loc.y, loc.y);
+  else if (s.fallPeak !== undefined) {
+    const fell = s.fallPeak - loc.y;
+    s.fallPeak = undefined;
+    if (flyOn && fell >= M.noFallBlocks && !SOFT_LANDING.test(belowId + " " + feetId)) expectFallDamage(player, fell, now);
+  }
+
   // Jesus: on top of water or lava without sinking (not swimming in it,
   // nothing solid under the feet: lily pads, Frost Walker ice and boats are fine)
   if (moduleOn("jesus") && !exempt(player, "jesus") && !inWater && !gliding && dy > -0.1 && onLiquid(player)) {
@@ -432,8 +482,11 @@ world.afterEvents.playerSpawn.subscribe(({ player }) => {
   s.ignoreUntil = system.currentTick + 40;
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => states.delete(playerId));
-world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
-  if (hurtEntity.typeId === "minecraft:player") getState(/** @type {Player} */ (hurtEntity)).lastHurt = system.currentTick;
+world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
+  if (hurtEntity.typeId !== "minecraft:player") return;
+  const s = getState(/** @type {Player} */ (hurtEntity));
+  s.lastHurt = system.currentTick;
+  if (String(damageSource?.cause) === "fall") s.lastFallHurt = system.currentTick;
 });
 /**
  * A block placed or pushed by a piston right next to a player could end up

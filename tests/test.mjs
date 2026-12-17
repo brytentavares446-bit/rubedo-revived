@@ -1460,7 +1460,7 @@ if (!BETA_MODE) {
   const ores=await import("../scripts/moderation/ores.js");
   const mine=(p,id,x,y,z)=>world.afterEvents.playerBreakBlock.fire({player:p,brokenBlockPermutation:{type:{id}},block:{location:{x,y,z}},dimension:{id:"minecraft:overworld"}});
   ores.setOreAlerts(true);
-  const sm=makePlayer("Aastrip"); join(sm); run(1);
+  const sm=makePlayer("Aastrip"); run(1);
   const pIdx=btn((await via(op))[0],"Players");
   const li=btn((await via(op,pIdx))[1],"Aastrip");
   const pg=(await via(op,pIdx,li))[2];
@@ -1853,7 +1853,7 @@ if (!BETA_MODE) {
   const b3=place(sc,20000,63,20002); run(2);
   expect(b3.typeId==="minecraft:air" && gv(sc).place>=1 && logs.some(l=>l.includes("Scaffolder failed place [BETA] (scaffold: placed a block") && l.includes("away from where they look")), "scaffold: blocks placed without looking at them are removed and flagged");
   // legit: looking at the block you place
-  const lg=makePlayer("Builder"); join(lg); lg.location={x:21000.5,y:64,z:21000.5}; run(2);
+  const lg=makePlayer("Builder"); lg.location={x:21000.5,y:64,z:21000.5}; run(2);
   for(let i=0;i<8;i++){ const t={x:21000,y:63,z:21000+i}; lookAt(lg,t); place(lg,t.x,t.y,t.z); lg.location={...lg.location,z:lg.location.z+1}; run(5); }
   expect(!gv(lg).place, "normal bridging (looking at the block, 4 a second) is fine");
   // silent rotation: the head turns to the block only for the tick it's placed
@@ -1996,7 +1996,7 @@ if (!BETA_MODE) {
   run(4,()=>{ar.location={...ar.location,x:ar.location.x+0.5}});
   expect(!logs.some(l=>l.includes("CornerCutter failed")), "walking around a log, cutting its corner, isn't phase");
   // lag: frozen, then catching up past the log isn't counted
-  const lg=makePlayer("LaggyPast"); join(lg); lg.location={x:29028.5,y:64,z:29031.0}; run(45);
+  const lg=makePlayer("LaggyPast"); lg.location={x:29028.5,y:64,z:29031.0}; run(45);
   run(4,()=>{lg.location={...lg.location,z:lg.location.z+0.25}}); run(4); lg.location={...lg.location,x:29029.25,z:29034.0}; run(2);
   expect(!logs.some(l=>l.includes("LaggyPast failed phase")), "a lag catch-up near a log isn't phase");
   for(const p of [nc,wk,st,vd,wt,ar,lg]) leave(p);
@@ -2040,6 +2040,22 @@ if (!BETA_MODE) {
   setBlock(37100,64,37101,"minecraft:stone"); const n2=hitZ(ok); run(5);
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
+}
+// ── NoFall
+{
+  const fall=(p,{hurt=false,from=75}={})=>{ const bx=Math.floor(p.location.x), bz=Math.floor(p.location.z); setBlock(bx,from-1,bz,"minecraft:stone"); p.location={x:p.location.x,y:from,z:p.location.z}; join(p); run(45); setBlock(bx,from-1,bz,"minecraft:air"); p.isOnGround=false; run(1);
+    for(let y=from-1;y>=64;y--){ run(1,()=>{p.location={...p.location,y:Math.max(64,y)}; if(y===64){ p.isOnGround=true; if(hurt) world.afterEvents.entityHurt.fire({hurtEntity:p,damageSource:{cause:"fall"},damage:8}); }}); }
+    run(15); };
+  const nf=makePlayer("NoFaller"); nf.location={x:38000.5,y:64,z:38000.5}; fall(nf);
+  expect(logs.some(l=>l.includes("NoFaller failed fly [BETA] (nofall: fell 11.0 blocks and took no damage)")) && nf.dmg?.some(d=>d.n===8 && d.cause==="fall"), "NoFall: an 11-block fall with no damage is flagged [BETA] and they get the damage they skipped");
+  const lg=makePlayer("RealFaller"); lg.location={x:38010.5,y:64,z:38000.5}; fall(lg,{hurt:true});
+  const sm=makePlayer("ShortFaller"); sm.location={x:38020.5,y:64,z:38000.5}; fall(sm,{from:70});
+  setBlock(38030,63,38000,"minecraft:hay_block"); const hb=makePlayer("HayLander"); hb.location={x:38030.5,y:64,z:38000.5}; fall(hb);
+  const ff=makePlayer("FeatherBoots"); ff.location={x:38040.5,y:64,z:38000.5};
+  ff.equip={Feet:{typeId:"minecraft:diamond_boots",getComponent:(c)=>c==="minecraft:enchantable"?{getEnchantment:(e)=>e==="feather_falling"?{level:4}:undefined}:undefined}}; fall(ff,{from:73});
+  expect(!logs.some(l=>/(RealFaller|ShortFaller|HayLander) failed/.test(l)), "a real fall (hurt), a short fall and landing on hay aren't NoFall");
+  expect(ff.dmg?.length===1 && ff.dmg[0].n===3, "Feather Falling IV boots: the skipped damage is reduced like a real fall (9 blocks → 3)");
+  for(const p of [nf,lg,sm,hb,ff]) leave(p);
 }
 // ── Chest stealer / chest aura (Rubedo Settings only)
 {
@@ -2120,7 +2136,7 @@ if (!BETA_MODE) {
   const phaseBtn=mv?.buttons[[10,11,12][cats[0].modules.indexOf("phase")]];
   expect(phaseBtn && lab(phaseBtn).includes("Phase §e[BETA]") && lab(phaseBtn).includes("may have"), "chest GUI: Phase says [BETA] and that it may have bugs");
   const flyBtn=mv?.buttons[10];
-  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports is new"), "chest GUI: Fly isn't [BETA], but its long-teleport part is explained");
+  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports and NoFall are new"), "chest GUI: Fly isn't [BETA], but its long-teleport and NoFall parts are explained");
 }
 // ── PvP false flags: respawn, hills, heads, lag, reach, grass
 {
@@ -2148,7 +2164,7 @@ if (!BETA_MODE) {
   expect(!failed("HeadStander"), "standing on another player's head isn't ground spoof");
   entities.splice(entities.indexOf(under),1);
   // 4. lag: walking, frozen for 10 ticks, then catching up
-  const lg=makePlayer("LaggyWalker"); join(lg); lg.location={x:40000.5,y:64,z:40000.5}; run(45);
+  const lg=makePlayer("LaggyWalker"); lg.location={x:40000.5,y:64,z:40000.5}; run(45);
   run(10,()=>{lg.location={...lg.location,z:lg.location.z+0.28}}); run(10); lg.location={...lg.location,z:lg.location.z+5.5}; run(1);
   run(10,()=>{lg.location={...lg.location,z:lg.location.z+0.28}});
   expect(!failed("LaggyWalker"), "lag: a player who froze while walking can catch up (no blink or speed)");

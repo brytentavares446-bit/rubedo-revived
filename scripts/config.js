@@ -212,6 +212,7 @@ export const MOVEMENT = {
   maxTickDistance: 4,
   phaseTicks: 3, // ticks moving inside solid blocks before it counts as phase
   jesusTicks: 10, // ticks standing on top of water or lava before it counts as Jesus
+  noFallBlocks: 8, // falls at least this high must hurt, or it's NoFall
 };
 
 /** Combat tuning */
@@ -272,7 +273,7 @@ export const CHEST_STEAL = { maxLookAngle: 75, maxOpensPerSecond: 3, maxStacksPe
  * alerts, so a false flag gets reported as beta feedback. `true` = the whole
  * check; otherwise only the part whose alert detail starts with `detail`.
  * Remove an entry once the check has proven itself.
- * @type {Record<string, true | {part: string, detail: string}>}
+ * @type {Record<string, true | {part: string, detail: string | string[]}>}
  */
 export const BETA_CHECKS = {
   phase: true,
@@ -282,12 +283,12 @@ export const BETA_CHECKS = {
   place: { part: "Scaffold", detail: "scaffold:" },
   fastBreak: true,
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
-  fly: { part: "Long teleports", detail: "teleported " },
+  fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
 export function isBetaFlag(module, detail) {
   const b = BETA_CHECKS[module];
-  return b === true || (!!b && detail.startsWith(b.detail));
+  return b === true || (!!b && [b.detail].flat().some((d) => detail.startsWith(d)));
 }
 /** Lines explaining a check's beta status (empty when it's stable). @param {string} module */
 export function betaNote(module) {
@@ -295,7 +296,7 @@ export function betaNote(module) {
   if (!b) return [];
   return b === true
     ? ["§e[BETA] This check is new and may have", "§ebugs. Report false flags on Discord."]
-    : [`§e[BETA] ${b.part} is new and may have`, "§ebugs. Report false flags on Discord."];
+    : [`§e[BETA] ${b.part} ${b.part.includes(" and ") ? "are" : "is"} new and may have`, "§ebugs. Report false flags on Discord."];
 }
 
 /** Blocks that may be broken quickly (original VAILD_BLOCK_TAGS) */
