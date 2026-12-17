@@ -300,6 +300,21 @@ export function setFlagListener(fn) {
 }
 
 /**
+ * "at 120.4, -58.0, 340.7 (overworld) · 16:38:09 UTC · tick 123456" for Beta testing.
+ * @param {Player} player
+ */
+function flagWhere(player) {
+  try {
+    const { x, y, z } = player.location;
+    const dim = player.dimension.id.replace("minecraft:", "");
+    const t = new Date().toISOString().slice(11, 19);
+    return `at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)} (${dim}) · ${t} UTC · tick ${system.currentTick}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Record a failed check. Safe to call from before-events (side effects are deferred).
  * @param {Player} player
  * @param {keyof typeof MODULES} module
@@ -314,7 +329,9 @@ export function flag(player, module, detail, weight = 1) {
   violations.set(player.id, vls);
   const vl = vls[module];
 
-  const line = `${player.name} failed ${module} (${detail}) VL ${vl.toFixed(1)}`;
+  // Beta testing: exactly where and when, to track down bugs
+  const where = LIVE.alertsToEveryone ? flagWhere(player) : "";
+  const line = `${player.name} failed ${module} (${detail}) VL ${vl.toFixed(1)}${where ? ` ${where}` : ""}`;
   console.warn(`[Rubedo] ${line}`);
   flagLog.push({ time: new Date().toISOString(), line });
   if (flagLog.length > 100) flagLog.shift();
@@ -328,7 +345,7 @@ export function flag(player, module, detail, weight = 1) {
   const punish = cfg && cfg.action && cfg.action !== "none" && cfg.vl && vl >= cfg.vl;
 
   system.run(() => {
-    if (alert) alertCheck(`§e${player.name}§7 failed §c${module}§7 (${detail}) §8VL ${vl.toFixed(1)}`);
+    if (alert) alertCheck(`§e${player.name}§7 failed §c${module}§7 (${detail}) §8VL ${vl.toFixed(2)}${where ? `\n  §8${where}` : ""}`);
     if (punish && isValid(player)) {
       vls[module] = 0;
       punishHandler(player, module);

@@ -98,7 +98,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   are checked too. So you can `/function rubedo/deop` yourself (you stay an operator)
   and test your own anti-cheat. Turning it off undoes both. While it's on, the
   self-check warns *"Beta testing is ON"* (Staff see it when they join), so nobody
-  forgets. Staff and higher are still never checked.
+  forgets. Staff and higher are still never checked. Each alert also says **exactly
+  where and when**: *"at 120.4, -58.0, 340.7 (overworld) · 16:38:09 UTC · tick 123456"*,
+  in chat and in the server log, so a bug can be found again.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are

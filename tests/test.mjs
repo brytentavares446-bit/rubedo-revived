@@ -1649,6 +1649,8 @@ if (!BETA_MODE) {
     expect(!tester.msgs.some(m=>m.includes("failed §creach")) && !watcher.msgs.some(m=>m.includes("failed §creach")), "off by default: Members don't see anti-cheat alerts");
     LIVE.alertsToEveryone=true; flag(tester,"reach","test 2",0.1); run(25);
     expect(tester.msgs.some(m=>m.includes("Tester§7 failed §creach")) && watcher.msgs.some(m=>m.includes("Tester§7 failed §creach")) && staff.msgs.some(m=>m.includes("test 2")), "on: everyone sees anti-cheat alerts, Members too");
+    expect(tester.msgs.some(m=>m.includes("failed §creach") && /at -?\d+\.\d, -?\d+\.\d, -?\d+\.\d \(overworld\) · \d\d:\d\d:\d\d UTC · tick \d+/.test(m)), "beta testing: the alert says exactly where (x, y, z, dimension) and when (time, tick)");
+    expect(logs.some(l=>l.includes("Tester failed reach") && l.includes("UTC · tick")), "the server log has it too");
     const { runChecks: rc, summary: sm2 } = await import("../scripts/core/selfcheck.js");
     const c2=rc(); const bt=c2.find(x=>x.name==="Beta testing");
     expect(bt && bt.status==="warn" && bt.fix.includes("Nerd Settings") && sm2(c2).includes("problem"), "while it's on, the self-check warns: Beta testing is ON");
