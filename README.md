@@ -34,9 +34,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   staff can look, Admins and up can change and clear. See [Ore Alerts and Player History](#ore-alerts-and-player-history).
   Inventory and ender chest pages opened from Rubedo Settings → Players have
   **« Back to Rubedo Settings**, so you don't end up in the chest GUI's menus.
-  **Player Status** in the chest GUI's main menu (middle column, above Chat): every
-  online player with their own head, role, gamemode, flags and status; click one to
-  open their options in Rubedo Settings. **Watching for admin abuse:** whitelisting
+  **Watching for admin abuse:** whitelisting
   (anti-cheat, mining alerts, survival flying), role changes, custom roles, gamemode
   changes and ender chest wipes now alert **Staff and every higher role**, not just admins.
   **Admin Log** (Rubedo Settings): everything staff did is **saved**, so staff who were
@@ -409,8 +407,7 @@ whitelisting a friend at 3 a.m.).
   ore history or player history. Things the anti-cheat does by itself aren't in it (they're
   in each player's history).
 * **Per person:** Staff and higher have an **Admin actions** button on their page in
-  Players (and in Player History), and the chest GUI's **Player Status** shows
-  *Admin actions: N (last: …)* when you hover their head.
+  Players (and in Player History), showing only what they did.
 * It keeps the **newest 200** entries (the oldest drop off by themselves).
 * **Only the Owner can clear it**, so nobody can delete what they did. Clearing it is
   itself logged.

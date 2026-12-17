@@ -1348,7 +1348,7 @@ if (!BETA_MODE) {
   ores.setOreAlerts(false); leave(sm);
 }
 
-// ── chest GUI Player Status (slot 13) + whitelist alerts reach staff
+// ── chest GUI main menu unchanged + whitelist alerts reach staff
 {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
   const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
@@ -1358,17 +1358,7 @@ if (!BETA_MODE) {
   cmd("freeze",op,[ab],"test"); run(1);
   let g=await fromMenu(op);
   const mm=g[0];
-  expect(/^\d+$/.test(mm.buttons[13].icon) && !mm.buttons[13].icon.startsWith("textures/"), "the Player Status button is a book item (3D like the others), not a flat picture");
-  expect(label(mm.buttons[13]).includes("Player Status") && label(mm.buttons[20]).includes("Inventory Viewer") && label(mm.buttons[22]).includes("Chat") && label(mm.buttons[31]).includes("Banned Players"), "main menu: Player Status at slot 13, in the middle column above Chat (Inventory Viewer unchanged)");
-  g=await fromMenu(op,13);
-  const sp=g[1];
-  const ai=sp.buttons.findIndex(b=>label(b).includes("§eAbby§r"));
-  expect(sp && ai>=0 && sp.buttons[ai].icon===headIcon(ab.id), "Player Status: one head per player, with their own head picture");
-  expect(label(sp.buttons[ai]).includes("Role:") && label(sp.buttons[ai]).includes("Gamemode:") && label(sp.buttons[ai]).includes("frozen"), "hovering shows their role, gamemode, flags and status (frozen)");
-  g=await fromMenu(op,13,ai);
-  expect(g[2] && g[2].title==="Abby" && g[2].buttons.some(b=>String(b.text).includes("Kick")), "clicking a head opens their page in Rubedo Settings");
-  g=await fromMenu(op,13,45);
-  expect(label(g[2].buttons[13]).includes("Player Status"), "« Main menu goes back");
+  expect(!label(mm.buttons[13]).includes("Player Status") && label(mm.buttons[20]).includes("Inventory Viewer") && label(mm.buttons[22]).includes("Chat"), "no Player Status in the chest GUI (it's in Rubedo Settings → Players)");
   cmd("unfreeze",op,[ab]); run(1);
   // whitelisting alerts Staff and every higher role
   const s0=staff.msgs.length;
@@ -1427,11 +1417,6 @@ if (!BETA_MODE) {
     expect(oa>=0 && op2.buttons[oa].text.includes("did as Owner"), "…and for the Owner: did as Owner"); }
   const al=(await via(op,pIdx,ai,aa))[3];
   expect(al.title==="Admin actions: Abuser" && al.buttons.filter(b=>String(b.text).includes("Abuser")).length===4, "…listing only what they did");
-  // chest Player Status shows it on hover
-  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
-  const k=shown.length; responses.push({selection:13}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(5);
-  const st=shown[k+1]; const sb=st.buttons.find(b=>label(b).includes("§eAbuser§r"));
-  expect(sb && label(sb).replace(/§./g,"").includes("Admin actions: 4 (last: wiped ender chest)"), "chest Player Status: Admin actions: 4 (last: …) on hover");
   // only the Owner clears it
   const ol=(await via(op,btn((await via(op))[0],"Admin Log")))[1];
   expect(ol.buttons[0].text.includes("Clear the Admin Log"), "the Owner can clear it (top button)");
