@@ -26,8 +26,8 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
-  340"*), one alert per vein, and *"(5 veins in 10 min, check them)"* when someone
-  finds a lot quickly. Pick the ores yourself (type them, like `iron_ore`; deepslate
+  340"*), one alert per vein, and *"(50 in the last hour, keep an eye on them!)"* when
+  someone mines 50 or more of one ore within an hour. Pick the ores yourself (type them, like `iron_ore`; deepslate
   counts too). A history of the newest 100 finds, with the clear button at the top and
   a teleport button for each find. **Player History**: everyone who has joined, with
   last seen, joins, ores mined, flags, punishments and reports. Both are in the UI;
@@ -355,16 +355,19 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
   ID, like `iron_ore` (not case sensitive; the deepslate version counts too). Tap an ore
   to remove it.
 * Staff get *"Steve mined 4 Diamond Ore at 120, -58, 340"*. A whole vein is **one
-  alert**. Finding many veins of one ore quickly adds *"(5 veins in 10 min, check them)"*.
+  alert**. Mining **50 or more of one ore within an hour** adds *"(50 in the last hour,
+  keep an eye on them!)"*, and the find is marked **(!)** in the history.
   Staff's own mining isn't tracked; members never see alerts.
 * **History**: the newest 100 finds, newest first, each with the ore's picture. When a new
   find comes in, the oldest is removed. **Clear history** is at the top (asks first).
   Tap a find to **teleport there**, see the player's history or open their player page.
-* The numbers (when a vein ends, how many veins is suspicious) are in **Nerd Settings →
-  Ore Alerts**.
+* The numbers (when a vein ends, the 50 and the hour) are in **Nerd Settings → Ore Alerts**.
 
 **Player History** (Rubedo Settings → Player History, and a **History** button on each
-player's page in Players): everyone who has joined, most recently seen first. Tap one to see
+player's page in Players): everyone who has joined, most recently seen first. Each player
+gets one of **8 different heads**, picked at random on their first join and kept, so it's
+easier to tell players apart (real skins can't be shown: Minecraft doesn't give add-ons
+access to them). Tap one to see
 online now / last seen, first joined, number of joins, ores mined, how often each check
 flagged them, reports against them, and their last 10 punishments (bans, kicks, mutes,
 freezes, sky jail, and who gave them). **Clear all** is at the top of the list and **Clear

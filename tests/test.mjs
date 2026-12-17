@@ -1196,7 +1196,7 @@ if (!BETA_MODE) {
   // main menu: Ore Alerts with a real ore picture, Player History with a head
   const mm=(await via(op))[0];
   const oi=btn(mm,"Ore Alerts"), hi=btn(mm,"Player History");
-  expect(mm.buttons[oi].icon==="textures/blocks/diamond_ore" && mm.buttons[hi].icon==="textures/ui/rubedo_player_head", "main menu: Ore Alerts (diamond ore picture) and Player History (player head)");
+  expect(mm.buttons[oi].icon==="textures/blocks/diamond_ore" && mm.buttons[hi].icon==="textures/ui/rubedo_head_1", "main menu: Ore Alerts (diamond ore picture) and Player History (player head)");
   // turn on from the menu (first button)
   let f=await via(op,oi);
   expect(f[1].buttons[0].text.includes("OFF"), "the on/off switch is the first button");
@@ -1217,15 +1217,20 @@ if (!BETA_MODE) {
   expect(ores.addOre("bad ore!!")!==undefined, "nonsense is refused");
   mine(dig,"minecraft:deepslate_iron_ore",31,-10,31); run(200);
   expect(ores.oreHistory()[0].ore==="minecraft:iron_ore" && ores.oreHistory()[0].count===1, "the deepslate version counts too");
-  // suspicious: 5 veins quickly
+  // 50+ of one ore within an hour: keep an eye on them
+  expect(!staff.msgs.slice(sm2).some(m=>m.includes("keep an eye")), "4 diamonds: no warning");
   const sm3=staff.msgs.length;
-  for(let v=0;v<4;v++){ mine(dig,"minecraft:diamond_ore",100+v*50,-50,100); run(200); }
-  expect(staff.msgs.slice(sm3).filter(m=>m.includes("⛏")).at(-1).includes("5 veins in 10 min, check them"), "5 diamond veins in 10 minutes: (check them)");
+  let n46=0; for(let x=0;x<4&&n46<46;x++) for(let y=0;y<4&&n46<46;y++) for(let z=0;z<3&&n46<46;z++){ mine(dig,"minecraft:diamond_ore",100+x,-50+y,100+z); n46++; }
+  run(200);
+  const warn=staff.msgs.slice(sm3).filter(m=>m.includes("⛏"));
+  expect(warn.length===1 && warn[0].includes("46 Diamond Ore") && warn[0].includes("(50 in the last hour, keep an eye on them!)"), "4 + 46 = 50 diamonds in an hour: keep an eye on them! — "+warn[0]);
   // the Ore Alerts page: clear at the top, history with ore pictures
   f=await via(op,oi);
   const page=f[1];
-  expect(page.buttons[2].text.includes("Clear history (6)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
-  expect(page.buttons[3].text.includes("(!)"), "suspicious finds are marked (!)");
+  expect(page.buttons[2].text.includes("Clear history (3)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
+  expect(page.buttons[3].text.includes("(!)") && !page.buttons[5].text.includes("(!)"), "finds that should be watched are marked (!)");
+  const fd=(await via(op,oi,3))[2];
+  expect(fd.body.includes("50") && fd.body.includes("keep an eye on them"), "tapping it explains: 50 Diamond Ore in the 60 minutes before");
   // which ores: add by typing, tap to remove
   const wl=(await via(op,oi,1))[2];
   expect(wl.title==="Which ores" && btn(wl,"Iron Ore")>=0 && wl.buttons[btn(wl,"Iron Ore")].icon==="textures/blocks/iron_ore", "Which ores lists them with pictures");
@@ -1248,7 +1253,13 @@ if (!BETA_MODE) {
   const r=hist.historyOf(dig.id);
   expect(r && r.joins>=1 && r.ores["Diamond Ore"]>=100 && r.ores["Iron Ore"]===1 && r.punishments[0]?.type==="kick" && r.punishments[0].reason==="Testing", "Player History: joins, ores mined and punishments are recorded");
   const hl=(await via(op,hi))[1];
-  expect(hl.title==="Player History" && hl.buttons[0].text.includes("Clear all player history") && hl.buttons.some(b=>b.text.includes("Digger") && b.icon==="textures/ui/rubedo_player_head"), "Player History list: Clear all on top, players with a head picture");
+  expect(hl.title==="Player History" && hl.buttons[0].text.includes("Clear all player history") && hl.buttons.some(b=>b.text.includes("Digger") && /rubedo_head_[1-8]$/.test(b.icon)), "Player History list: Clear all on top, players with a head picture");
+  const heads=new Set(hl.buttons.filter(b=>b.icon?.startsWith("textures/ui/rubedo_head_")).map(b=>b.icon));
+  expect(heads.size>=3 && hl.buttons.every(b=>!b.icon || /rubedo_head_[1-8]$|bucket_lava|arrow/.test(b.icon)), `players get different heads (${heads.size} different ones here)`);
+  const dh=hl.buttons[btn(hl,"Digger")].icon;
+  expect(hist.historyOf(dig.id).head>=1 && hist.historyOf(dig.id).head<=8 && dh===`textures/ui/rubedo_head_${hist.historyOf(dig.id).head}`, "each player's head is saved, so it stays the same");
+  const pl2=(await via(op,btn((await via(op))[0],"Players")))[1];
+  expect(pl2.buttons[btn(pl2,"Digger")].icon===dh, "the Players list shows the same head");
   const di=btn(hl,"Digger");
   const hp=(await via(op,hi,di))[2];
   expect(hp.body.includes("Online now") && hp.body.includes("First joined") && hp.body.includes("Diamond Ore") && hp.body.includes("kick") && hp.body.includes("Testing") && hp.buttons[0].text.includes("Clear this player's history"), "a player's history: last seen, ores, punishments; Clear at the top");

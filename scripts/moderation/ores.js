@@ -11,8 +11,9 @@ import { addOres } from "./history.js";
 |--------------------------------------------------------------------------
 | Real anti-x-ray (hiding ores) isn't possible for add-ons without changing
 | the world, so instead staff are told who finds a lot of ores. A whole vein
-| is one alert, not one per block. If someone finds many veins quickly the
-| alert says so. Nothing in the world is changed.
+| is one alert, not one per block. If someone mines a lot of one ore quickly
+| (50 in an hour by default), the alert says "keep an eye on them". Nothing in
+| the world is changed.
 |
 | Settings "ores": { on, list } where list holds ore IDs like
 | "minecraft:diamond_ore" (the deepslate version counts too).
@@ -22,7 +23,7 @@ import { addOres } from "./history.js";
 export const MAX_HISTORY = 100;
 export const DEFAULT_ORES = ["minecraft:diamond_ore", "minecraft:ancient_debris"];
 
-/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, veins: number}} OreFind */
+/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, recent: number, watch: boolean}} OreFind */
 
 /** @returns {{on: boolean, list: string[]}} */
 function state() {
@@ -100,7 +101,7 @@ export function clearOreHistory() {
 
 /** @type {Map<string, {player: Player, playerId: string, name: string, ore: string, count: number, x: number, y: number, z: number, dim: string, last: number}>} */
 const open = new Map();
-/** playerId:ore -> times veins were found (for "N veins in M minutes") */
+/** playerId:ore -> [time, amount] of each vein (for "N in the last hour") */
 const recent = new Map();
 
 /** @param {Player} player @param {string} ore @param {{x: number, y: number, z: number}} loc @param {string} dim */
@@ -124,13 +125,16 @@ function close(key) {
   if (!v) return;
   const nowMs = Date.now();
   const windowMs = ORE_ALERTS.windowMinutes * 60_000;
-  const times = (recent.get(key) ?? []).filter((t) => nowMs - t < windowMs);
-  times.push(nowMs);
-  recent.set(key, times);
+  /** @type {[number, number][]} */
+  const list = (recent.get(key) ?? []).filter(([t]) => nowMs - t < windowMs);
+  list.push([nowMs, v.count]);
+  recent.set(key, list);
   const name = v.name;
-  const sus = times.length >= ORE_ALERTS.suspiciousVeins;
-  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${sus ? ` §c(${times.length} veins in ${ORE_ALERTS.windowMinutes} min, check them)` : ""}`);
-  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, veins: times.length });
+  const inWindow = list.reduce((a, [, n]) => a + n, 0);
+  const watch = inWindow >= ORE_ALERTS.watchAmount;
+  const span = ORE_ALERTS.windowMinutes === 60 ? "the last hour" : `the last ${ORE_ALERTS.windowMinutes} min`;
+  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${watch ? ` §c(${inWindow} in ${span}, keep an eye on them!)` : ""}`);
+  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, recent: inWindow, watch });
   addOres(v.playerId, name, oreName(v.ore), v.count);
 }
 

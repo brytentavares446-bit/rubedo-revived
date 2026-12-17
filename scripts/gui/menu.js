@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData, FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES } from "../config.js";
+import { PREFIX, VERSION, MODULES, ORE_ALERTS } from "../config.js";
 import { isStaff, isAdmin, moduleOn, alertAdmins, moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "../core/utils.js";
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
@@ -18,7 +18,7 @@ import { canPunish } from "../moderation/staff.js";
 import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurvivalFly, WL_KINDS } from "../moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
-import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory } from "../moderation/history.js";
+import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY } from "../core/utils.js";
@@ -103,7 +103,7 @@ export function openSettingsMenu(player) {
   }
   buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/ui/rubedo_earth", () => openPlayerList(player)]);
   buttons.push([`Ore Alerts\n§8${oreAlertsOn() ? "§aon" : "off"} · ${oreHistory().length} finds`, "textures/blocks/diamond_ore", () => openOreAlerts(player)]);
-  buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_player_head", () => openHistoryList(player)]);
+  buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
@@ -507,7 +507,7 @@ function statusLine(p) {
 function openPlayerList(player) {
   const all = world.getPlayers().sort((a, b) => a.name.localeCompare(b.name));
   /** @type {[string, string | undefined, () => void][]} */
-  const buttons = all.map((p) => [`${p.id === player.id ? "§2" : ""}${p.name}\n§8${statusLine(p)}`, undefined, () => openPlayerPage(player, p.id)]);
+  const buttons = all.map((p) => [`${p.id === player.id ? "§2" : ""}${p.name}\n§8${statusLine(p)}`, headIcon(p.id), () => openPlayerPage(player, p.id)]);
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Players", `§7${all.length} online. Tap a player for their options.`, buttons);
 }
@@ -533,7 +533,7 @@ function openPlayerPage(player, id) {
   const buttons = [
     ["View inventory", "textures/blocks/chest_front", () => openInventory(player, id)],
     ["View ender chest", "textures/blocks/ender_chest_front", () => openEnder(player, id)],
-    ["History\n§8Ores, flags, punishments", "textures/ui/rubedo_player_head", () => openHistoryOf(player, id, () => openPlayerPage(player, id))],
+    ["History\n§8Ores, flags, punishments", headIcon(id), () => openHistoryOf(player, id, () => openPlayerPage(player, id))],
   ];
   if (punish) {
     buttons.push(
@@ -823,7 +823,7 @@ function openOreAlerts(player) {
     ])]);
   }
   for (const f of finds) {
-    buttons.push([`§f${f.player}§7: ${f.count} ${oreName(f.ore)}${f.veins >= 5 ? " §c(!)" : ""}\n§8${formatMs(Date.now() - f.at)} ago · ${f.x}, ${f.y}, ${f.z}`, oreIcon(f.ore), () => openOreFind(player, f)]);
+    buttons.push([`§f${f.player}§7: ${f.count} ${oreName(f.ore)}${f.watch ? " §c(!)" : ""}\n§8${formatMs(Date.now() - f.at)} ago · ${f.x}, ${f.y}, ${f.z}`, oreIcon(f.ore), () => openOreFind(player, f)]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const body = [
@@ -847,7 +847,7 @@ function openOreFind(player, f) {
         tell(player, "§cCouldn't teleport there");
       }
     }],
-    ["Their history", "textures/ui/rubedo_player_head", () => openHistoryOf(player, f.playerId, () => openOreFind(player, f))],
+    ["Their history", headIcon(f.playerId), () => openHistoryOf(player, f.playerId, () => openOreFind(player, f))],
   ];
   if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, online.id)]);
   buttons.push([BACK, "textures/items/arrow", () => openOreAlerts(player)]);
@@ -856,7 +856,7 @@ function openOreFind(player, f) {
     `§7Mined: §f${f.count} ${oreName(f.ore)}`,
     `§7Where: §f${f.x}, ${f.y}, ${f.z} §8(${f.dim.replace("minecraft:", "")})`,
     `§7When: §f${formatMs(Date.now() - f.at)} ago`,
-    `§7Veins of this ore in a short time: ${f.veins >= 5 ? "§c" : "§f"}${f.veins}`,
+    `§7${oreName(f.ore)} mined in the ${ORE_ALERTS.windowMinutes} minutes before: ${f.watch ? "§c" : "§f"}${f.recent}${f.watch ? " §c(keep an eye on them!)" : ""}`,
   ].join("\n"), buttons);
 }
 
@@ -909,7 +909,7 @@ function openHistoryList(player) {
     ])]);
   }
   for (const r of all.slice(0, 100)) {
-    buttons.push([`${r.name}\n§8${seen(r)}§8 · ${total(r.ores)} ores · ${r.punishments.length} punishments`, "textures/ui/rubedo_player_head", () => openHistoryOf(player, r.id, () => openHistoryList(player))]);
+    buttons.push([`${r.name}\n§8${seen(r)}§8 · ${total(r.ores)} ores · ${r.punishments.length} punishments`, headIcon(r.id), () => openHistoryOf(player, r.id, () => openHistoryList(player))]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Player History", `§7${all.length} player${all.length === 1 ? "" : "s"}, most recently seen first.${all.length > 100 ? " §8(showing the newest 100)" : ""}`, buttons);

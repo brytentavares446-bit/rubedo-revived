@@ -36,7 +36,7 @@ export const NERD_PAGES = [
   ["spam", "Anti-spam", "How much chat counts as spam"],
   ["messages", "Messages and titles", "Sky jail title, kick, ban and lockdown screens"],
   ["general", "General", "Roles in chat, command prefix, operators, GUI"],
-  ["ores", "Ore Alerts", "When a vein ends, and what counts as suspicious"],
+  ["ores", "Ore Alerts", "When a vein ends, and when to keep an eye on someone"],
 ];
 
 /** @param {string} t */
@@ -92,8 +92,8 @@ const SETTINGS = [
   { key: "msg.lockdownText", page: "messages", label: "Lockdown screen text ({by})", kind: "text", obj: MESSAGES, prop: "lockdownText", maxLen: 120 },
   // Ore Alerts
   { key: "ores.veinSeconds", page: "ores", label: "A vein ends after this many seconds of not mining it", kind: "int", obj: ORE_ALERTS, prop: "veinSeconds", min: 2, max: 60 },
-  { key: "ores.suspiciousVeins", page: "ores", label: "Veins of one ore that count as suspicious", kind: "int", obj: ORE_ALERTS, prop: "suspiciousVeins", min: 2, max: 30 },
-  { key: "ores.windowMinutes", page: "ores", label: "…within this many minutes", kind: "int", obj: ORE_ALERTS, prop: "windowMinutes", min: 1, max: 120 },
+  { key: "ores.watchAmount", page: "ores", label: "\"Keep an eye on them\" after mining this many of one ore", kind: "int", obj: ORE_ALERTS, prop: "watchAmount", min: 5, max: 300 },
+  { key: "ores.windowMinutes", page: "ores", label: "…within this many minutes", kind: "int", obj: ORE_ALERTS, prop: "windowMinutes", min: 5, max: 240 },
   // General
   { key: "general.showRolesInChat", page: "general", label: "Show roles in chat ([Owner] <Steve>)", kind: "bool", obj: LIVE, prop: "showRolesInChat" },
   {

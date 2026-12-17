@@ -24,11 +24,30 @@ const db_history = new Table("history");
 /**
  * @typedef {{type: string, by: string, reason: string, at: number}} Punishment
  * @typedef {{id: string, name: string, first: number, last: number, joins: number,
- *   ores: Record<string, number>, flags: Record<string, number>, punishments: Punishment[]}} HistoryRecord
+ *   ores: Record<string, number>, flags: Record<string, number>, punishments: Punishment[], head?: number}} HistoryRecord
  */
 
 /** @type {Map<string, HistoryRecord>} records waiting to be written */
 const dirty = new Map();
+
+/** How many head pictures there are (textures/ui/rubedo_head_1..8) */
+export const HEADS = 8;
+const randomHead = () => 1 + Math.floor(Math.random() * HEADS);
+
+/**
+ * The head picture for a player: picked at random when they first join and kept,
+ * so the same player always has the same head.
+ * @param {string} id
+ */
+export function headIcon(id) {
+  let n = historyOf(id)?.head;
+  if (!n) {
+    n = 1;
+    for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 9973;
+    n = 1 + (n % HEADS);
+  }
+  return `textures/ui/rubedo_head_${n}`;
+}
 
 /** @param {string} id @returns {HistoryRecord | undefined} */
 export function historyOf(id) {
@@ -43,10 +62,14 @@ function load(id, name) {
     r.ores ??= {};
     r.flags ??= {};
     r.punishments ??= [];
+    if (!r.head) {
+      r.head = randomHead();
+      mark(r);
+    }
     return r;
   }
   const now = Date.now();
-  return { id, name, first: now, last: now, joins: 0, ores: {}, flags: {}, punishments: [] };
+  return { id, name, first: now, last: now, joins: 0, ores: {}, flags: {}, punishments: [], head: randomHead() };
 }
 
 /** @param {HistoryRecord} r */
@@ -113,7 +136,7 @@ export function clearAllHistory() {
   dirty.clear();
   const n = db_history.clear();
   const now = Date.now();
-  for (const p of world.getPlayers()) mark({ id: p.id, name: p.name, first: now, last: now, joins: 1, ores: {}, flags: {}, punishments: [] });
+  for (const p of world.getPlayers()) mark({ id: p.id, name: p.name, first: now, last: now, joins: 1, ores: {}, flags: {}, punishments: [], head: randomHead() });
   return n;
 }
 

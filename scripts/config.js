@@ -301,10 +301,10 @@ export const LIVE = {
 /**
  * Ore Alerts (Rubedo Settings → Ore Alerts; off by default).
  *   veinSeconds: a vein is finished when nothing was mined from it this long
- *   suspiciousVeins / windowMinutes: this many veins of one ore in that many
- *     minutes adds "(check them)" to the alert
+ *   watchAmount / windowMinutes: someone who mines this many of one ore within
+ *     that many minutes gets "keep an eye on them" in the alert (50 in 1 hour)
  */
-export const ORE_ALERTS = { veinSeconds: 8, suspiciousVeins: 5, windowMinutes: 10 };
+export const ORE_ALERTS = { veinSeconds: 8, watchAmount: 50, windowMinutes: 60 };
 
 /**
  * Texts players see. Fill-ins: {player} {reason} {by} {check}.
