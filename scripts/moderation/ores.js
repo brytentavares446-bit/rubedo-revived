@@ -181,6 +181,6 @@ export function setOreWhitelist(target, on, by) {
   if (on) target.addTag(WL_ORES);
   else target.removeTag(WL_ORES);
   for (const key of [...open.keys()]) if (key.startsWith(`${target.id}:`)) open.delete(key);
-  alertAdmins(`§e${by}§7 ${on ? "§awhitelisted" : "§cun-whitelisted"}§7 §f${target.name}§7 for Ore Alerts`);
+  alertStaff(`§e${by}§7 ${on ? "§awhitelisted" : "§cun-whitelisted"}§7 §f${target.name}§7 for Ore Alerts`);
   console.warn(`[Rubedo] ${by} ${on ? "whitelisted" : "un-whitelisted"} ${target.name} for Ore Alerts`);
 }

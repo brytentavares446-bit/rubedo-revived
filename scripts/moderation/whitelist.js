@@ -1,7 +1,7 @@
 import { world, system, GameMode } from "@minecraft/server";
 import { PREFIX } from "../config.js";
 import { Table } from "../core/db.js";
-import { WL_FULL, WL_AUTO, WL_GM, WL_FLY, whitelistOf, alertAdmins, permLevel, LEVEL } from "../core/utils.js";
+import { WL_FULL, WL_AUTO, WL_GM, WL_FLY, whitelistOf, alertStaff, permLevel, LEVEL } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -14,8 +14,8 @@ import { WL_FULL, WL_AUTO, WL_GM, WL_FLY, whitelistOf, alertAdmins, permLevel, L
 |         back to survival or adventure.
 |   full: every anti-cheat check skips this player. Manual only.
 |
-| It never gives staff powers. Only Admins and up can change it, and admins
-| are alerted every time. The tags are the truth (they survive rejoins);
+| It never gives staff powers. Only Admins and up can change it, and Staff and
+| every higher role are alerted every time. The tags are the truth (they survive rejoins);
 | the table only remembers names so -whitelist can list offline players.
 */
 
@@ -53,14 +53,14 @@ export function setWhitelist(target, kind, by) {
   if (kind === "off") {
     db_whitelist.delete(target.id);
     target.sendMessage(`${PREFIX} §7You're no longer whitelisted from the anti-cheat`);
-    alertAdmins(`§e${by}§7 removed §f${target.name}§7 from the anti-cheat whitelist`);
+    alertStaff(`§e${by}§7 removed §f${target.name}§7 from the anti-cheat whitelist`);
     console.warn(`[Rubedo] ${by} un-whitelisted ${target.name}`);
     return;
   }
   target.addTag(kind === "full" ? WL_FULL : WL_AUTO);
   db_whitelist.set(target.id, { name: target.name, kind, by, date: Date.now() });
   target.sendMessage(`${PREFIX} §aYou're whitelisted from the anti-cheat (${WL_KINDS[kind]}) by ${by}`);
-  alertAdmins(`§e${by}§7 whitelisted §f${target.name}§7: ${kind === "full" ? "§c§lEVERY CHECK" : "§efly + gamemode"}`);
+  alertStaff(`§e${by}§7 whitelisted §f${target.name}§7: ${kind === "full" ? "§c§lEVERY CHECK" : "§efly + gamemode"}`);
   console.warn(`[Rubedo] ${by} whitelisted ${target.name} (${kind})`);
 }
 
@@ -101,7 +101,7 @@ export function setGameModeFor(target, mode, by) {
   if (!free) target.removeTag(WL_GM);
   target.setGameMode(MODES[mode]);
   target.sendMessage(`${PREFIX} §7Your gamemode was set to §f${mode}§7 by ${by}`);
-  alertAdmins(`§e${by}§7 set §f${target.name}§7 to §f${mode}${free && target.hasTag(WL_GM) ? " §8(whitelisted: fly + gamemode until survival)" : ""}`);
+  alertStaff(`§e${by}§7 set §f${target.name}§7 to §f${mode}${free && target.hasTag(WL_GM) ? " §8(whitelisted: fly + gamemode until survival)" : ""}`);
   console.warn(`[Rubedo] ${by} set ${target.name} to ${mode}`);
 }
 
@@ -118,7 +118,7 @@ export function wipeEnderChest(target, by) {
   let n = 0;
   for (let i = 0; i < chest.size; i++) if (chest.getItem(i)) n++;
   chest.clearAll();
-  alertAdmins(`§e${by}§c wiped §f${target.name}§c's ender chest (${n} stack${n === 1 ? "" : "s"})`);
+  alertStaff(`§e${by}§c wiped §f${target.name}§c's ender chest (${n} stack${n === 1 ? "" : "s"})`);
   console.warn(`[Rubedo] ${by} wiped ${target.name}'s ender chest (${n} stacks)`);
   return n;
 }
@@ -143,7 +143,7 @@ export function setSurvivalFly(target, on, by) {
   if (on) target.addTag(WL_FLY);
   else target.removeTag(WL_FLY);
   target.sendMessage(`${PREFIX} ${on ? "§aYou can fly in survival now: double-tap jump" : "§7Survival flying was turned off"} §8(by ${by})`);
-  alertAdmins(`§e${by}§7 turned survival flying ${on ? "§aON" : "§cOFF"}§7 for §f${target.name}`);
+  alertStaff(`§e${by}§7 turned survival flying ${on ? "§aON" : "§cOFF"}§7 for §f${target.name}`);
   console.warn(`[Rubedo] ${by} turned survival flying ${on ? "on" : "off"} for ${target.name}`);
   return { ok: true, message: `Survival flying ${on ? "on" : "off"} for ${target.name}` };
 }
@@ -152,7 +152,7 @@ export function setSurvivalFly(target, on, by) {
 world.afterEvents.playerGameModeChange.subscribe(({ player, toGameMode }) => {
   if ((toGameMode === GameMode.Survival || toGameMode === GameMode.Adventure) && player.hasTag(WL_GM)) {
     player.removeTag(WL_GM);
-    alertAdmins(`§f${player.name}§7 is back in ${String(toGameMode).toLowerCase()}: automatic whitelist removed`);
+    alertStaff(`§f${player.name}§7 is back in ${String(toGameMode).toLowerCase()}: automatic whitelist removed`);
   }
 });
 

@@ -34,6 +34,11 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   staff can look, Admins and up can change and clear. See [Ore Alerts and Player History](#ore-alerts-and-player-history).
   Inventory and ender chest pages opened from Rubedo Settings → Players have
   **« Back to Rubedo Settings**, so you don't end up in the chest GUI's menus.
+  **Player Status** in the chest GUI's main menu (middle column, above Chat): every
+  online player with their own head, role, gamemode, flags and status; click one to
+  open their options in Rubedo Settings. **Watching for admin abuse:** whitelisting
+  (anti-cheat, mining alerts, survival flying), role changes, custom roles, gamemode
+  changes and ender chest wipes now alert **Staff and every higher role**, not just admins.
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
   inventory or ender chest, kick, ban, mute, freeze, clear flags, change their
@@ -417,9 +422,9 @@ Tap a player for their options. You only see the ones you're allowed to use on t
 
 * A **fully** whitelisted player could use **hacked items, nuker or killaura** and
   Rubedo would do nothing. Only give it to people you completely trust, like builders.
-* Only **Admins and up** can whitelist, and only players below them. **Admins are
-  alerted** every time someone is whitelisted or removed, so nobody can quietly
-  whitelist a friend.
+* Only **Admins and up** can whitelist, and only players below them. **Staff and every
+  higher role are alerted** every time someone is whitelisted or removed, so nobody can
+  quietly whitelist a friend.
 * A whitelist **never gives staff powers**: whitelisted players still can't use staff
   commands or the GUI.
 * It stays on (also after leaving or a restart) until you turn it off:

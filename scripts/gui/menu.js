@@ -517,7 +517,7 @@ function openPlayerList(player) {
 const online = (id) => world.getPlayers().find((p) => p.id === id);
 
 /** One player's options. @param {Player} player @param {string} id */
-function openPlayerPage(player, id) {
+export function openPlayerPage(player, id) {
   const t = online(id);
   if (!t) {
     tell(player, "§cThat player left");

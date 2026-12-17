@@ -13,9 +13,13 @@ import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } 
 import { db_settings, db_bans } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
-import { openSettingsMenu } from "./menu.js";
+import { openSettingsMenu, openPlayerPage } from "./menu.js";
 import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
-import { addPunishment } from "../moderation/history.js";
+import { addPunishment, headIcon } from "../moderation/history.js";
+import { getMute } from "../moderation/mute.js";
+import { isFrozen } from "../moderation/freeze.js";
+import { jailOf } from "../moderation/skyjail.js";
+import { whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -70,6 +74,61 @@ function playerHead(target, extra) {
       ...extra,
     ],
   };
+}
+
+/**
+ * Player Status page: one head per online player (their own head picture, as
+ * in the UI) with their status. Clicking one opens their page in Rubedo Settings.
+ * @param {Player} viewer @returns {Page}
+ */
+function statusPage(viewer, pageNo = 0) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (const s of BORDER) slots[s] = { name: "§r", icon: GLASS() };
+  const all = world.getPlayers().sort((a, b) => a.name.localeCompare(b.name));
+  const pages = Math.max(1, Math.ceil(all.length / INNER.length));
+  const page = Math.min(pageNo, pages - 1);
+  all.slice(page * INNER.length, (page + 1) * INNER.length).forEach((p, i) => {
+    const vls = Object.entries(getViolations(p)).filter(([, v]) => v >= 1).map(([k, v]) => `§c${k} ${v.toFixed(0)}`);
+    const role = roleOf(p);
+    const wl = whitelistOf(p);
+    const mute = getMute(p);
+    const status = [
+      ...(mute ? [`§emuted${mute.expire ? ` (${formatMs(mute.expire - Date.now())} left)` : ""}`] : []),
+      ...(isFrozen(p) ? ["§bfrozen"] : []),
+      ...(jailOf(p) ? [`§5sky jail (${jailOf(p)?.reason})`] : []),
+      ...(wl ? [`§6whitelisted: ${wl === "full" ? "every check" : "fly + gamemode"}`] : []),
+      ...(p.hasTag(WL_FLY) ? ["§bsurvival flying"] : []),
+      ...(p.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!"] : []),
+    ];
+    const id = p.id;
+    slots[INNER[i]] = {
+      name: `§e${p.name}`,
+      icon: headIcon(p.id),
+      lore: [
+        `§7Role: ${role.color}${role.name}`,
+        `§7Gamemode: §f${gameModeOf(p)}`,
+        `§7Flags: ${vls.length ? vls.join("§7, ") : "§anone"}`,
+        ...(status.length ? ["", ...status] : ["", "§aNothing special"]),
+        "",
+        "§eClick for their options",
+        "§7(opens Rubedo Settings)",
+      ],
+      action: () => openPlayerPage(viewer, id),
+    };
+  });
+  slots[4] = { name: `§b§lPlayer Status §r§7(${all.length} online)`, icon: "textures/ui/rubedo_head_1", lore: ["§7Hover a head for their status,", "§7click it for their options.", `§7Page ${page + 1}/${pages}`] };
+  slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openStatus(viewer, page - 1) };
+  if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openStatus(viewer, page + 1) };
+  slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openStatus(viewer, page) };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `${TITLE} §8- Player Status`, slots };
+}
+
+/** @param {Player} viewer */
+function openStatus(viewer, page = 0) {
+  show(viewer, statusPage(viewer, page));
 }
 
 /** Players page: one head per online player. @param {Player} viewer @returns {Page} */
@@ -196,6 +255,12 @@ function menuPage(viewer) {
     icon: icon("minecraft:player_head", "minecraft:chest"),
     lore: [`§7${world.getPlayers().length} players online`, "§7See their inventory, armor and", "§7offhand; take and give items", "", "§eClick to open"],
     action: () => openPlayers(viewer),
+  };
+  slots[13] = {
+    name: "§b§lPlayer Status",
+    icon: "textures/ui/rubedo_head_1",
+    lore: [`§7${world.getPlayers().length} players online`, "§7Everyone's role, gamemode, flags", "§7and status at a glance", "", "§eClick to open"],
+    action: () => openStatus(viewer),
   };
   slots[24] = {
     name: "§a§lAnti-Cheat Settings",

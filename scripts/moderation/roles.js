@@ -1,7 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX } from "../config.js";
 import { db_settings } from "../core/db.js";
-import { LEVEL, CUSTOM_ROLE_TAG, permLevel, customRoles, saveCustomRoles, customRoleOf, ownerRecord, alertAdmins } from "../core/utils.js";
+import { LEVEL, CUSTOM_ROLE_TAG, permLevel, customRoles, saveCustomRoles, customRoleOf, ownerRecord, alertStaff } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("../core/utils.js").CustomRole} CustomRole */
 
@@ -116,7 +116,7 @@ export function setRole(target, role, by) {
   }
   const r = roleOf(target);
   target.sendMessage(`${PREFIX} §aYour role is now ${r.color}${r.name}§a (given by ${by})`);
-  alertAdmins(`§e${by}§7 gave §f${target.name}§7 the role ${r.color}${r.name}`);
+  alertStaff(`§e${by}§7 gave §f${target.name}§7 the role ${r.color}${r.name}`);
   console.warn(`[Rubedo] ${by} gave ${target.name} the role ${r.name}`);
 }
 
@@ -158,7 +158,7 @@ export function createRole(actor, name, color, level) {
   /** @type {CustomRole} */
   const role = { id, name: clean, color: col, level: lvl };
   saveCustomRoles([...customRoles(), role]);
-  alertAdmins(`§e${actor?.name ?? "Console"}§7 made the role ${col}[${clean}]§7 (${LEVEL_NAMES[lvl]} access)`);
+  alertStaff(`§e${actor?.name ?? "Console"}§7 made the role ${col}[${clean}]§7 (${LEVEL_NAMES[lvl]} access)`);
   return { ...role, custom: true, desc: "" };
 }
 
@@ -176,7 +176,7 @@ export function editRole(actor, id, change) {
   if (level >= mine) return `You can only give roles less access than yours (${LEVEL_NAMES[mine]})`;
   const color = change.color && COLORS.some(([, c]) => c === change.color) ? change.color : role.color;
   saveCustomRoles(list.map((r) => (r.id === id ? { ...r, color, level } : r)));
-  alertAdmins(`§e${actor?.name ?? "Console"}§7 changed the role ${color}[${role.name}]§7: ${LEVEL_NAMES[level]} access`);
+  alertStaff(`§e${actor?.name ?? "Console"}§7 changed the role ${color}[${role.name}]§7: ${LEVEL_NAMES[level]} access`);
   return undefined;
 }
 
@@ -191,7 +191,7 @@ export function deleteRole(actor, id) {
   if (actor && role.level >= permLevel(actor)) return "You can only delete roles with less access than yours";
   saveCustomRoles(list.filter((r) => r.id !== id));
   for (const p of world.getPlayers()) if (p.hasTag(CUSTOM_ROLE_TAG + id)) p.removeTag(CUSTOM_ROLE_TAG + id);
-  alertAdmins(`§e${actor?.name ?? "Console"}§7 deleted the role §f[${role.name}]`);
+  alertStaff(`§e${actor?.name ?? "Console"}§7 deleted the role §f[${role.name}]`);
   return undefined;
 }
 

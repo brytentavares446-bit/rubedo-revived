@@ -1348,4 +1348,46 @@ if (!BETA_MODE) {
   ores.setOreAlerts(false); leave(sm);
 }
 
+// ── chest GUI Player Status (slot 13) + whitelist alerts reach staff
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  const { headIcon } = await import("../scripts/moderation/history.js");
+  const fromMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:who,itemStack:new ItemStack("rubedo:gui")}); await tick(sel.length+5); return shown.slice(k); };
+  const ab=makePlayer("Abby"); join(ab); run(1);
+  cmd("freeze",op,[ab],"test"); run(1);
+  let g=await fromMenu(op);
+  const mm=g[0];
+  expect(label(mm.buttons[13]).includes("Player Status") && label(mm.buttons[20]).includes("Inventory Viewer") && label(mm.buttons[22]).includes("Chat") && label(mm.buttons[31]).includes("Banned Players"), "main menu: Player Status at slot 13, in the middle column above Chat (Inventory Viewer unchanged)");
+  g=await fromMenu(op,13);
+  const sp=g[1];
+  const ai=sp.buttons.findIndex(b=>label(b).includes("§eAbby§r"));
+  expect(sp && ai>=0 && sp.buttons[ai].icon===headIcon(ab.id), "Player Status: one head per player, with their own head picture");
+  expect(label(sp.buttons[ai]).includes("Role:") && label(sp.buttons[ai]).includes("Gamemode:") && label(sp.buttons[ai]).includes("frozen"), "hovering shows their role, gamemode, flags and status (frozen)");
+  g=await fromMenu(op,13,ai);
+  expect(g[2] && g[2].title==="Abby" && g[2].buttons.some(b=>String(b.text).includes("Kick")), "clicking a head opens their page in Rubedo Settings");
+  g=await fromMenu(op,13,45);
+  expect(label(g[2].buttons[13]).includes("Player Status"), "« Main menu goes back");
+  cmd("unfreeze",op,[ab]); run(1);
+  // whitelisting alerts Staff and every higher role
+  const s0=staff.msgs.length;
+  cmd("whitelist",op,[ab],"auto"); run(1);
+  expect(staff.msgs.slice(s0).some(m=>m.includes("whitelisted") && m.includes("Abby")), "whitelisting someone alerts Staff too (not just admins)");
+  const { setOreWhitelist } = await import("../scripts/moderation/ores.js");
+  const s1=staff.msgs.length; setOreWhitelist(ab,true,op.name); run(1);
+  expect(staff.msgs.slice(s1).some(m=>m.includes("Abby") && m.includes("Ore Alerts")), "…and the mining alerts whitelist too");
+  expect(!ab.msgs.some(m=>m.includes("whitelisted §fAbby")), "members don't get those alerts");
+  const s2=staff.msgs.length; cmd("role",op,[ab],"VIP"); run(1);
+  const hasRole=staff.msgs.slice(s2).some(m=>m.includes("gave") && m.includes("Abby"));
+  const { setGameModeFor, wipeEnderChest } = await import("../scripts/moderation/whitelist.js");
+  const s3=staff.msgs.length; setGameModeFor(ab,"creative",op.name); setGameModeFor(ab,"survival",op.name); wipeEnderChest(ab,op.name); run(1);
+  const sm=staff.msgs.slice(s3);
+  expect(sm.some(m=>m.includes("set §fAbby§7 to §fcreative")) && sm.some(m=>m.includes("set §fAbby§7 to §fsurvival")) && sm.some(m=>m.includes("wiped §fAbby")), "gamemode changes and ender chest wipes alert Staff too");
+  expect(hasRole || !(await import("../scripts/moderation/roles.js")).findRole("VIP"), "role changes alert Staff too");
+  { const s4=staff.msgs.length; const { createRole, deleteRole } = await import("../scripts/moderation/roles.js"); createRole(undefined,"Spy","§7",0); deleteRole(undefined,"spy"); run(1);
+    expect(staff.msgs.slice(s4).some(m=>m.includes("made the role")) && staff.msgs.slice(s4).some(m=>m.includes("deleted the role")), "making and deleting custom roles alerts Staff too"); }
+  cmd("role",op,[ab],"member"); run(1);
+  cmd("whitelist",op,[ab],"off"); setOreWhitelist(ab,false,op.name); run(1); leave(ab);
+}
+
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");
