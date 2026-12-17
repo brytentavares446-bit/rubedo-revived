@@ -49,6 +49,10 @@ system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:op2});
 expect(op2.hasTag("Op"), "/function rubedo/op works for anyone allowed to run it");
 system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:op2});
 expect(!op2.hasTag("Op") && !op2.hasTag(STAFF_TAG), "/function rubedo/deop removes it");
+{ const cr=makePlayer("CreativeTester",{playerPermissionLevel:2}); join(cr); system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:cr}); cr.gm="Creative"; run(2);
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:cr}); run(30);
+  expect(cr.gm==="Survival" && cr.msgs.some(m=>m.includes("Switched you to survival")) && !logs.some(l=>l.includes("CreativeTester failed gamemode")) && !cr.hasTag("Op"), "/function rubedo/deop in creative puts you in survival first (no gamemode ban)");
+  leave(cr); }
 cmd("op",op,[op2]); run(1);
 leave(op2); cmd("deop",op,"optwo"); run(1);
 const op2b=makePlayer("OpTwo",{playerPermissionLevel:2}); op2b.addTag(STAFF_TAG); join(op2b);

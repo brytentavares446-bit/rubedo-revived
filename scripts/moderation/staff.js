@@ -1,4 +1,4 @@
-import { world, system, Player, CustomCommandSource } from "@minecraft/server";
+import { world, system, Player, CustomCommandSource, GameMode } from "@minecraft/server";
 import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX } from "../config.js";
 import { Table } from "../core/db.js";
 import { isAdmin, isStaff, isTrusted, isOperator, permLevel, LEVEL, CUSTOM_ROLE_TAG } from "../core/utils.js";
@@ -194,5 +194,16 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
     if (!isUnlocked()) return tellLocked(player);
     makeAdmin(player);
   }
-  else deop(player.name, `${player.name} (function)`);
+  else {
+    // Testing as a normal player: creative or spectator would get them banned
+    // by the gamemode check, so put them in survival first
+    try {
+      const gm = player.getGameMode();
+      if (gm === GameMode.Creative || gm === GameMode.Spectator) {
+        player.setGameMode(GameMode.Survival);
+        player.sendMessage(`${PREFIX} §eSwitched you to survival, so the gamemode check doesn't ban you.`);
+      }
+    } catch {}
+    deop(player.name, `${player.name} (function)`);
+  }
 });

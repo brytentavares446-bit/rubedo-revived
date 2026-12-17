@@ -42,7 +42,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 3. **No other** anti-cheat or movement add-ons in the world.
 4. **On a server:** `correct-player-movement=false` (so the hack isn't hidden by Minecraft's own correction) and `content-log-console-output-enabled=true` (so Rubedo's lines are in the log) in `server.properties`. A single-player world doesn't need this.
 5. Turn on **Beta testing** (Rubedo Settings → Nerd Settings → General): you see every alert with the exact place and time.
-6. Test as a **Member**: run `/function rubedo/deop` and check with `/rubedo:role`. Staff and higher are never checked.
+6. Test as a **Member**: run `/function rubedo/deop` and check with `/rubedo:role`. Staff and higher are never checked. If you're in creative or spectator, it puts you in survival first, so the gamemode check doesn't ban you.
 7. Wait **30 seconds** after joining: new players aren't checked right away (join grace).
 
 **What to send**
