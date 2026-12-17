@@ -1358,6 +1358,7 @@ if (!BETA_MODE) {
   cmd("freeze",op,[ab],"test"); run(1);
   let g=await fromMenu(op);
   const mm=g[0];
+  expect(/^\d+$/.test(mm.buttons[13].icon) && !mm.buttons[13].icon.startsWith("textures/"), "the Player Status button is a book item (3D like the others), not a flat picture");
   expect(label(mm.buttons[13]).includes("Player Status") && label(mm.buttons[20]).includes("Inventory Viewer") && label(mm.buttons[22]).includes("Chat") && label(mm.buttons[31]).includes("Banned Players"), "main menu: Player Status at slot 13, in the middle column above Chat (Inventory Viewer unchanged)");
   g=await fromMenu(op,13);
   const sp=g[1];

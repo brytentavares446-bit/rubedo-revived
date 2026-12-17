@@ -119,7 +119,7 @@ function statusPage(viewer, pageNo = 0) {
       action: () => openPlayerPage(viewer, id),
     };
   });
-  slots[4] = { name: `§b§lPlayer Status §r§7(${all.length} online)`, icon: "textures/ui/rubedo_head_1", lore: ["§7Hover a head for their status,", "§7click it for their options.", `§7Page ${page + 1}/${pages}`] };
+  slots[4] = { name: `§b§lPlayer Status §r§7(${all.length} online)`, icon: icon("minecraft:book"), lore: ["§7Hover a head for their status,", "§7click it for their options.", `§7Page ${page + 1}/${pages}`] };
   slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
   if (page > 0) slots[47] = { name: "§e« Previous page", icon: icon("minecraft:paper"), action: () => openStatus(viewer, page - 1) };
   if (page < pages - 1) slots[51] = { name: "§eNext page »", icon: icon("minecraft:paper"), action: () => openStatus(viewer, page + 1) };
@@ -260,7 +260,7 @@ function menuPage(viewer) {
   };
   slots[13] = {
     name: "§b§lPlayer Status",
-    icon: "textures/ui/rubedo_head_1",
+    icon: icon("minecraft:book"),
     lore: [`§7${world.getPlayers().length} players online`, "§7Everyone's role, gamemode, flags", "§7and status at a glance", "", "§eClick to open"],
     action: () => openStatus(viewer),
   };
