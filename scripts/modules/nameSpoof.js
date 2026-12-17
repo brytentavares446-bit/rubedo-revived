@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import { kick, moduleOn, moduleConfig, alertStaff } from "../core/utils.js";
+import { kick, moduleOn, moduleConfig, alertCheck } from "../core/utils.js";
 import { ban } from "../moderation/ban.js";
 import { toMs } from "../core/time.js";
 
@@ -31,11 +31,11 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     console.warn(`[Rubedo] Name spoof: '${gamertag}' (${why}), action ${action}`);
     if (action === "ban") {
       ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: nameSpoof (${why})`);
-      alertStaff(`§c${gamertag} was banned for nameSpoof §7(${why})`);
+      alertCheck(`§c${gamertag} was banned for nameSpoof §7(${why})`);
     } else if (action === "kick") {
       kick(player, ["§cYou have been kicked!", `§aReason: §f'${gamertag}' is Invalid`, "§fThis Server requires you to have a valid gamertag!"]);
-      alertStaff(`§c${gamertag} was kicked for nameSpoof §7(${why})`);
-    } else alertStaff(`§e${gamertag}§7 failed §cnameSpoof§7 (${why}) §8(no punishment set)`);
+      alertCheck(`§c${gamertag} was kicked for nameSpoof §7(${why})`);
+    } else alertCheck(`§e${gamertag}§7 failed §cnameSpoof§7 (${why}) §8(no punishment set)`);
   };
   if (gamertag === TOOLBOX_NAME) return fail("Toolbox spoof name");
   if (!VALID_GAMERTAG.test(gamertag)) return fail("invalid gamertag");

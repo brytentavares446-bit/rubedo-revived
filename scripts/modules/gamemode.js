@@ -1,5 +1,5 @@
 import { world, system, GameMode } from "@minecraft/server";
-import { flag, exempt, moduleOn, isValid, isJoining, alertStaff } from "../core/utils.js";
+import { flag, exempt, moduleOn, isValid, isJoining, alertCheck } from "../core/utils.js";
 
 /**
  * Minecraft Bedrock Anti Gamemode
@@ -62,7 +62,7 @@ system.runInterval(() => {
     if (stillJoining(player)) {
       player.sendMessage(`§7You joined in §f${mode}§7, so Rubedo's anti-cheat put you in §fsurvival§7.`);
       console.warn(`[Rubedo] ${player.name} joined in ${mode}: set to survival`);
-      alertStaff(`§e${player.name}§7 joined in §f${mode}§7 and was set to §fsurvival§7 (no punishment)`);
+      alertCheck(`§e${player.name}§7 joined in §f${mode}§7 and was set to §fsurvival§7 (no punishment)`);
     } else flag(player, "gamemode", `was in ${mode}`, 1);
   }
 }, 20);

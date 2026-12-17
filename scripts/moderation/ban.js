@@ -2,7 +2,7 @@ import { world, system, Player } from "@minecraft/server";
 import { APPEAL_LINK, MESSAGES, fill } from "../config.js";
 import { db_bans, db_settings } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
-import { kick, setPunishHandler, alertStaff, moduleConfig } from "../core/utils.js";
+import { kick, setPunishHandler, alertStaff, alertCheck, moduleConfig } from "../core/utils.js";
 import { mute, getMute, MUTE_SUPPORTED } from "./mute.js";
 import { addPunishment, addSpamMute } from "./history.js";
 import { spamMuteMinutes } from "./spam.js";
@@ -100,7 +100,7 @@ setPunishHandler((player, module) => {
   const cfg = moduleConfig(module);
   if (cfg.action === "ban") {
     ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: ${module}`);
-    alertStaff(`§c${player.name} was banned for ${module}`);
+    alertCheck(`§c${player.name} was banned for ${module}`);
   } else if (cfg.action === "mute" && MUTE_SUPPORTED && module === "spam") {
     // Spam mutes get longer each time (SPAM.muteSteps). Already muted (the
     // rest of the same burst): don't count it again.
@@ -115,15 +115,15 @@ setPunishHandler((player, module) => {
         ? `§cYou have been muted for ${len} for spamming (spam mute #${n}). Next time: ${next ? formatMs(next * 60000) : "forever"}.`
         : `§cYou have been muted forever for spamming (spam mute #${n}). Only an Admin can unmute you.`,
     );
-    alertStaff(`§e${player.name}§c was muted for ${len} (spam #${n})`);
+    alertCheck(`§e${player.name}§c was muted for ${len} (spam #${n})`);
   } else if (cfg.action === "mute" && MUTE_SUPPORTED) {
     const ms = toMs(cfg.muteMinutes, "minutes");
     mute(player, ms, `Auto mute: ${module}`, "Rubedo Anti Cheat");
     player.sendMessage(`§cYou have been muted for ${formatMs(ms)} (${module === "spam" ? "spamming" : "chat filter"}).`);
-    alertStaff(`§e${player.name}§c was muted for ${formatMs(ms)} (${module})`);
+    alertCheck(`§e${player.name}§c was muted for ${formatMs(ms)} (${module})`);
   } else if (cfg.action === "kick") {
     addPunishment(player, "kick", "Rubedo Anti Cheat", `Hacking: ${module}`);
     kick(player, [MESSAGES.autoKickTitle, fill(MESSAGES.autoKickReason, { check: module, player: player.name })]);
-    alertStaff(`§c${player.name} was kicked for ${module}`);
+    alertCheck(`§c${player.name} was kicked for ${module}`);
   }
 });

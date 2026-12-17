@@ -232,6 +232,17 @@ export function alertStaff(msg) {
   for (const p of world.getPlayers()) if (isStaff(p)) p.sendMessage(`${PREFIX} ${msg}`);
 }
 
+/**
+ * An anti-cheat alert (a flag or an automatic punishment): Staff and up, or
+ * everyone while "Beta testing: show anti-cheat alerts to everyone" is on
+ * (Nerd Settings → General), so testers with the Member role can see them.
+ * @param {string} msg
+ */
+export function alertCheck(msg) {
+  if (!LIVE.alertsToEveryone) return alertStaff(msg);
+  for (const p of world.getPlayers()) p.sendMessage(`${PREFIX} ${msg}`);
+}
+
 /** Wildcard match: "minecraft:*_spawn_egg" */
 export function wildcard(pattern, text) {
   if (!pattern.includes("*")) return pattern === text;
@@ -316,7 +327,7 @@ export function flag(player, module, detail, weight = 1) {
   const punish = cfg && cfg.action && cfg.action !== "none" && cfg.vl && vl >= cfg.vl;
 
   system.run(() => {
-    if (alert) alertStaff(`§e${player.name}§7 failed §c${module}§7 (${detail}) §8VL ${vl.toFixed(1)}`);
+    if (alert) alertCheck(`§e${player.name}§7 failed §c${module}§7 (${detail}) §8VL ${vl.toFixed(1)}`);
     if (punish && isValid(player)) {
       vls[module] = 0;
       punishHandler(player, module);

@@ -1641,6 +1641,16 @@ if (!BETA_MODE) {
   LIVE.checkOperators=true;
   expect(!exempt(opM,"fly") && !exempt(opM,"spam") && exempt(opS,"fly"), "checking operators on: an operator with the Member role is checked, Staff still skipped");
   LIVE.checkOperators=false; LIVE.deopMembers=true;
+  // Beta testing: anti-cheat alerts to everyone (off by default)
+  {
+    const { flag } = await import("../scripts/core/utils.js");
+    const tester=makePlayer("Tester"); join(tester); const watcher=makePlayer("Watcher"); join(watcher); run(2);
+    flag(tester,"reach","test 1",0.1); run(25);
+    expect(!tester.msgs.some(m=>m.includes("failed §creach")) && !watcher.msgs.some(m=>m.includes("failed §creach")), "off by default: Members don't see anti-cheat alerts");
+    LIVE.alertsToEveryone=true; flag(tester,"reach","test 2",0.1); run(25);
+    expect(tester.msgs.some(m=>m.includes("Tester§7 failed §creach")) && watcher.msgs.some(m=>m.includes("Tester§7 failed §creach")) && staff.msgs.some(m=>m.includes("test 2")), "on: everyone sees anti-cheat alerts, Members too");
+    LIVE.alertsToEveryone=false; leave(tester); leave(watcher);
+  }
   const AL=await import("../scripts/core/adminlog.js");
   expect(AL.adminLog().some(e=>e.by==="Rubedo" && e.action==="removed operator" && e.target==="OpGuy") && AL.adminLog().some(e=>e.action==="couldn't remove operator" && e.target==="HostGuy"), "automatic operator removals are saved in the Admin Log (by Rubedo)");
   // Rubedo Settings → Operators (Admins and up)
