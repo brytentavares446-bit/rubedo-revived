@@ -1436,6 +1436,17 @@ if (!BETA_MODE) {
   // rolls at 200
   for(let i=0;i<210;i++) log.logAction("Owner","test "+i);
   expect(log.adminLog().length===200 && log.adminLog()[0].action==="test 209", "keeps the newest 200");
+  // clearing histories and Ore Alerts changes are logged too
+  { log.clearAdminLog(); const ores=await import("../scripts/moderation/ores.js");
+    const oi=btn((await via(op))[0],"Ore Alerts");
+    await via(op,oi,0); await via(op,oi,0);
+    ores.setOreAlerts(true); world.afterEvents.playerBreakBlock.fire({player:vic3,brokenBlockPermutation:{type:{id:"minecraft:diamond_ore"}},block:{location:{x:1,y:1,z:1}},dimension:{id:"minecraft:overworld"}}); run(200);
+    await via(op,oi,2,0);
+    const hi=btn((await via(op))[0],"Player History");
+    await via(op,hi,0,0);
+    const acts=log.adminLog().map(e=>e.action);
+    expect(acts.includes("Ore Alerts on") && acts.includes("Ore Alerts off") && acts.includes("cleared the ore history") && acts.includes("cleared ALL player history"), "Ore Alerts on/off and clearing the ore or player history go in the Admin Log: "+acts.join(" | "));
+    ores.setOreAlerts(false); }
   log.clearAdminLog(); cmd("role",op,[vic3],"member"); run(1); leave(vic3); leave(adm);
 }
 

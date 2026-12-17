@@ -405,7 +405,8 @@ whitelisting a friend at 3 a.m.).
 * **What's saved:** bans, unbans, kicks, mutes, unmutes, freezes, sky jail and bringing
   back, anti-cheat whitelists, mining alerts whitelists, survival flying, gamemode
   changes, ender chest wipes, roles (given, made, changed, deleted), lockdown, Auto Mod
-  and Nerd Settings changes. Things the anti-cheat does by itself aren't in it (they're
+  and Nerd Settings changes, Ore Alerts on/off and ore list changes, and clearing the
+  ore history or player history. Things the anti-cheat does by itself aren't in it (they're
   in each player's history).
 * **Per person:** Staff and higher have an **Admin actions** button on their page in
   Players (and in Player History), and the chest GUI's **Player Status** shows

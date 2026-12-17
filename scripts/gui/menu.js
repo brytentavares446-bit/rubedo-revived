@@ -826,13 +826,14 @@ function openOreAlerts(player) {
       [on ? "§aOre alerts: ON\n§8Tap to turn off" : "§cOre alerts: OFF\n§8Tap to turn on", "textures/items/redstone_dust", () => {
         if (!isAdmin(player)) return;
         setOreAlerts(!on);
-        alertAdmins(`§e${player.name}§7 turned Ore Alerts ${!on ? "§aON" : "§cOFF"}`);
+        logAction(player.name, `Ore Alerts ${!on ? "on" : "off"}`);
+        alertStaff(`§e${player.name}§7 turned Ore Alerts ${!on ? "§aON" : "§cOFF"}`);
         openOreAlerts(player);
       }],
       [`Which ores\n§8${trackedOres().map(oreName).join(", ") || "none"}`, "textures/items/iron_pickaxe", () => openOreList(player)],
     );
     if (finds.length) buttons.push([`§cClear history (${finds.length})`, "textures/items/bucket_lava", () => menu(player, "Clear ore history?", `§7Delete all ${finds.length} ore finds from the history? This can't be undone.`, [
-      ["§c§lYes, clear it", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; clearOreHistory(); alertAdmins(`§e${player.name}§7 cleared the ore history`); openOreAlerts(player); }],
+      ["§c§lYes, clear it", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; const n = clearOreHistory(); logAction(player.name, "cleared the ore history", "", `${n} finds`); alertStaff(`§e${player.name}§7 cleared the ore history (${n} finds)`); openOreAlerts(player); }],
       ["Cancel", "textures/items/arrow", () => openOreAlerts(player)],
     ])]);
   }
@@ -892,7 +893,10 @@ function openOreList(player) {
       if (text) {
         const e = addOre(text);
         if (e) tell(player, `§c${e}`);
-        else alertAdmins(`§e${player.name}§7 added §f${oreName(text.toLowerCase())}§7 to Ore Alerts`);
+        else {
+          logAction(player.name, `Ore Alerts: added ${oreName(text.toLowerCase())}`);
+          alertAdmins(`§e${player.name}§7 added §f${oreName(text.toLowerCase())}§7 to Ore Alerts`);
+        }
       }
       openOreList(player);
     });
@@ -900,11 +904,12 @@ function openOreList(player) {
   for (const id of trackedOres()) {
     buttons.push([`${oreName(id)}\n§8Tap to remove`, oreIcon(id), () => {
       removeOre(id);
+      logAction(player.name, `Ore Alerts: removed ${oreName(id)}`);
       alertAdmins(`§e${player.name}§7 removed §f${oreName(id)}§7 from Ore Alerts`);
       openOreList(player);
     }]);
   }
-  buttons.push(["§6Reset to diamond + ancient debris", "textures/items/redstone_dust", () => { resetOres(); openOreList(player); }]);
+  buttons.push(["§6Reset to diamond + ancient debris", "textures/items/redstone_dust", () => { resetOres(); logAction(player.name, "Ore Alerts: reset ores"); openOreList(player); }]);
   buttons.push([BACK, "textures/items/arrow", () => openOreAlerts(player)]);
   menu(player, "Which ores", "§7Ores that trigger an alert. Tap one to remove it.", buttons);
 }
@@ -969,7 +974,7 @@ function openHistoryList(player) {
   const buttons = [];
   if (isAdmin(player) && all.length) {
     buttons.push([`§cClear all player history (${all.length})`, "textures/items/bucket_lava", () => menu(player, "Clear all player history?", "§7Forget the history of every player (joins, ores, flags, punishments)? Bans, roles and reports aren't touched. This can't be undone.", [
-      ["§c§lYes, clear everything", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; const n = clearAllHistory(); alertAdmins(`§e${player.name}§7 cleared the history of ${n} players`); openHistoryList(player); }],
+      ["§c§lYes, clear everything", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; const n = clearAllHistory(); logAction(player.name, "cleared ALL player history", "", `${n} players`); alertStaff(`§e${player.name}§7 cleared the history of ${n} players`); openHistoryList(player); }],
       ["Cancel", "textures/items/arrow", () => openHistoryList(player)],
     ])]);
   }
@@ -1008,7 +1013,7 @@ function openHistoryOf(player, id, back) {
   const buttons = [];
   if (isAdmin(player)) {
     buttons.push(["§cClear this player's history", "textures/items/bucket_lava", () => menu(player, "Clear history?", `§7Forget ${r.name}'s history? Bans and roles aren't touched.`, [
-      ["§c§lYes, clear it", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; clearHistoryOf(id); alertAdmins(`§e${player.name}§7 cleared §f${r.name}§7's history`); back(); }],
+      ["§c§lYes, clear it", "textures/items/bucket_lava", () => { if (!isAdmin(player)) return; clearHistoryOf(id); logAction(player.name, "cleared player history", r.name); alertStaff(`§e${player.name}§7 cleared §f${r.name}§7's history`); back(); }],
       ["Cancel", "textures/items/arrow", () => openHistoryOf(player, id, back)],
     ])]);
   }
