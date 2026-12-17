@@ -2070,6 +2070,56 @@ if (!BETA_MODE) {
   expect(!(historyOf(hk.id)?.punishments??[]).some(x=>x.type==="kick"), "a failed kick isn't added to their history");
   leave(hk);
 }
+// ── Bunny-hopping up leaves (landing and jumping again between two ticks)
+{
+  const bh=makePlayer("LeafHopper"); join(bh); bh.location={x:40000.5,y:64,z:40000.5}; run(45);
+  const rel=[0.42,0.75,1.0,1.17,1.26,1.18,1.10]; let base=64;
+  bh.isOnGround=false;
+  for(let hop=0;hop<4;hop++){ setBlock(40000,base,40000,"minecraft:oak_leaves"); for(const r of rel) run(1,()=>{bh.location={...bh.location,y:base+r}}); base+=1; }
+  bh.isOnGround=true; run(3);
+  expect(!logs.some(l=>l.includes("LeafHopper failed fly")), "bunny-hopping up leaves (the landing tick is skipped) isn't fly (rose 1.42)");
+  // a real fly hack rising in the air is still caught
+  const fh=makePlayer("AirClimber"); join(fh); fh.location={x:40010.5,y:64,z:40010.5}; run(45); fh.isOnGround=false;
+  run(12,()=>{fh.location={...fh.location,y:fh.location.y+0.3}});
+  expect(logs.some(l=>l.includes("AirClimber failed fly (rose")), "flying straight up is still caught");
+  leave(bh); leave(fh);
+}
+// ── Anti-Bot (CAPTCHA, never spawned)
+{
+  const cfg2=await import("../scripts/config.js"); const ui=await import("@minecraft/server-ui");
+  const atick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  cfg2.LIVE.antiBot=true;
+  // a bot connects and never spawns in
+  world.afterEvents.playerJoin.fire({playerId:"bot-1",playerName:"TannerBot"}); run(90*20+60);
+  expect(commands.some(c=>c.startsWith('kick "TannerBot"')) && staff.msgs.some(m=>m.includes("TannerBot") && m.includes("never spawned")), "Anti-Bot: connected but never spawned in for 90 seconds → kicked, staff told");
+  // a real player loading in (spawns after 30 s) isn't kicked
+  const sl=makePlayer("SlowPhone"); world.afterEvents.playerJoin.fire({playerId:sl.id,playerName:"SlowPhone"}); run(30*20);
+  ui.responses.push((c)=>({formValues:["0000"]}));
+  joinFresh(sl); await atick(45);
+  const code=(sl.msgs.find(m=>m.includes("not a bot"))?.match(/§l(\d{4})/)||[])[1];
+  expect(!!code && !commands.some(c=>c.startsWith('kick "SlowPhone"')), "a slow player spawns in after 30 s: not kicked, gets a 4-digit CAPTCHA");
+  const be=world.beforeEvents.playerBreakBlock.fire({player:sl,block:{typeId:"minecraft:dirt",location:{x:1,y:63,z:1},getTags:()=>[]},dimension:sl.dimension,cancel:false});
+  expect(be.cancel && sl.msgs.some(m=>m.includes("Wrong code")), "until solved they can't break blocks; a wrong code says so");
+  ui.responses.push(()=>({formValues:[code]})); await atick(45);
+  expect(sl.msgs.some(m=>m.includes("Thanks! Have fun")), "typing the right code lets them play");
+  const be2=world.beforeEvents.playerBreakBlock.fire({player:sl,block:{typeId:"minecraft:dirt",location:{x:1,y:63,z:1},getTags:()=>[]},dimension:sl.dimension,cancel:false});
+  leave(sl); const sl2=makePlayer("SlowPhone"); sl2.id=sl.id; joinFresh(sl2); run(3);
+  expect(!sl2.msgs.some(m=>m.includes("not a bot")), "they only do the CAPTCHA once");
+  // wrong 3 times → kicked
+  const wr=makePlayer("WrongCode"); for(let i=0;i<3;i++) ui.responses.push(()=>({formValues:["1"]})); joinFresh(wr); await atick(200);
+  expect(commands.some(c=>c.startsWith('kick "WrongCode"')), "3 wrong codes → kicked");
+  // staff skip it
+  const st2=makePlayer("StaffJoin"); st2.addTag(STAFF_TAG); joinFresh(st2); run(3);
+  expect(!st2.msgs.some(m=>m.includes("not a bot")), "staff skip the CAPTCHA");
+  if (BETA_MODE) {
+    world.afterEvents.playerJoin.fire({playerId:"bot-2",playerName:"ChatBot"});
+    const cb={id:"bot-2",name:"ChatBot",sendMessage(){},hasTag:()=>false,getTags:()=>[]};
+    const ce=world.beforeEvents.chatSend.fire({sender:cb,message:"find all Xbox friends' worlds tpmultiplayer.space",cancel:false}); run(3);
+    expect(ce.cancel && commands.some(c=>c.startsWith('kick "ChatBot"')) && staff.msgs.some(m=>m.includes("ChatBot") && m.includes("banned forever")), "beta: chatting without spawning in → message blocked, banned forever");
+  }
+  cfg2.LIVE.antiBot=false; run(41);
+  for(const p of [sl2,wr,st2]) leave(p);
+}
 // ── NoFall
 {
   const fall=(p,{hurt=false,from=75}={})=>{ const bx=Math.floor(p.location.x), bz=Math.floor(p.location.z); setBlock(bx,from-1,bz,"minecraft:stone"); p.location={x:p.location.x,y:from,z:p.location.z}; join(p); run(45); setBlock(bx,from-1,bz,"minecraft:air"); p.isOnGround=false; run(1);

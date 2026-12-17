@@ -205,7 +205,19 @@ From weakest to strongest. You can only punish or change players **below** you.
   you **aren't looking at** (3 in a row; phone and tablet players are skipped).
   **Illegal Items (CBE)** **[BETA] part**: removes items with enchantments they could never
   get, like Sharpness on steak or Protection on wheat (enchanted books are fine).
+  **Anti-Bot** (new, Nerd Settings → General, **off by default**): stops ad bots that
+  connect to your world without ever spawning in (they aren't in the player list) and spam
+  chat. Anyone who connects but doesn't spawn in within **90 seconds** is kicked. New
+  players get a **CAPTCHA**: a 4-digit code to type in a box (or in chat on the beta build)
+  before they can move, break, place or chat; 3 wrong codes or 2 minutes and they're
+  kicked. Staff skip it, and each player only does it once. On the beta build, chatting
+  without ever spawning in is a **ban forever**.
   **Bug fixes in v2.15.0:**
+  * **Bunny-hopping up leaves** (or a staircase of blocks) could be flagged as fly
+    (*"rose 1.42 blocks"*) when the game skipped the tick you landed. Going down and then
+    up again with a block just under your feet now counts as landing on it.
+  * **The world host over the kick limit** got *"was kicked"* in chat on every flag (the
+    host can't be kicked). It now says *"couldn't be kicked (world host)"* once a minute.
   * **Under the map**, a hacker could claim to be standing on the ground in the void
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.
   * **Jump-towering** (placing blocks under yourself while jumping) could be flagged as

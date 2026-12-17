@@ -1,4 +1,5 @@
 import { world, system, Player, CustomCommandParamType as T, CustomCommandSource } from "@minecraft/server";
+import { antiBotChat } from "./moderation/antibot.js";
 import { LIVE } from "./config.js";
 import { rankTag } from "./moderation/roles.js";
 import { isUnlocked } from "./core/unlock.js";
@@ -176,6 +177,12 @@ if (BETA.chat) {
     // Until /function rubedo/start, Rubedo doesn't touch chat at all:
     // "-" messages are just normal chat, no commands, filters or ranks.
     if (!isUnlocked()) return;
+
+    // 0. Anti-Bot: bots that never spawned, and players still on the CAPTCHA
+    if (antiBotChat(sender, message)) {
+      data.cancel = true;
+      return;
+    }
 
     // 1. Commands
     if (message.startsWith(LIVE.chatPrefix)) {

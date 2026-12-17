@@ -426,9 +426,21 @@ export const LIVE = {
   // they're legit. Turn this on if your world teleports players with command
   // blocks or another add-on (spawn teleporters, minigames, /spreadplayers).
   allowLongTeleports: false,
+  // Anti-Bot: CAPTCHA for new players, and kick anyone who connects but never
+  // spawns in (ad bots). Off by default. Numbers in ANTI_BOT.
+  antiBot: false,
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };
+
+/**
+ * Anti-Bot (Nerd Settings → General → Anti-Bot; off by default)
+ *   spawnSeconds: connected but not spawned in after this long → kicked (slow
+ *     phones can take a while to load, so keep it generous)
+ *   captchaSeconds: time a new player has to type the CAPTCHA code
+ *   tries: wrong codes before they're kicked
+ */
+export const ANTI_BOT = { spawnSeconds: 90, captchaSeconds: 120, tries: 3 };
 
 /**
  * Ore Alerts (Rubedo Settings → Ore Alerts; off by default).

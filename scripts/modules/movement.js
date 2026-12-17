@@ -31,7 +31,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 const states = new Map();
@@ -188,6 +188,22 @@ function expectFallDamage(player, fell, landed) {
   }, 10);
 }
 
+/**
+ * The top of the block within `depth` under their feet (any non-air,
+ * non-liquid block, leaves too), if there is one. @param {Player} player @param {number} depth
+ */
+function blockTopUnder(player, depth) {
+  const { x, y, z } = player.location;
+  const r = 0.3;
+  for (const d of [0.1, 0.35, depth]) {
+    for (const [ox, oz] of [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]]) {
+      const b = blockAt(player.dimension, x + ox, y - d, z + oz);
+      if (b && !b.isAir && !b.isLiquid) return Math.floor(y - d) + 1;
+    }
+  }
+  return undefined;
+}
+
 /** @param {Player} player */
 function supported(player) {
   const { x, y, z } = player.location;
@@ -284,6 +300,8 @@ function check(player) {
   const dx = loc.x - s.last.x, dy = loc.y - s.last.y, dz = loc.z - s.last.z;
   const h = Math.hypot(dx, dz);
   s.last = { x: loc.x, y: loc.y, z: loc.z };
+  const prevDy = s.lastDy;
+  s.lastDy = dy;
 
   // Lag: a laggy player's movement can stop for a few ticks, then arrive all at
   // once. If they were moving before it stopped, they may catch up the distance
@@ -445,6 +463,13 @@ function check(player) {
   // Hills: hopping up a slope, the game can miss the one tick you were on the
   // ground. A solid block right under your feet counts as ground.
   if (!airExempt && s.groundY !== undefined && dy <= 0.01 && touchingGround(player)) s.groundY = Math.max(s.groundY, loc.y);
+  // Bunny-hopping (leaves, a staircase of blocks): they landed and jumped again
+  // between two ticks, so neither tick was on the ground. Going down, then up
+  // again in mid-air, with a block just under their feet: they pushed off it.
+  if (!airExempt && s.groundY !== undefined && dy > 0 && (prevDy ?? 0) <= 0.01) {
+    const top = blockTopUnder(player, 0.6);
+    if (top !== undefined) s.groundY = Math.max(s.groundY, Math.min(top, loc.y));
+  }
   if (airExempt || s.groundY === undefined) {
     s.groundY = loc.y;
     s.hover = 0;

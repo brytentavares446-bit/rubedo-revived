@@ -21,6 +21,7 @@ import "./moderation/skyjail.js";
 import "./moderation/history.js";
 import "./moderation/ores.js";
 import "./moderation/opguard.js";
+import "./moderation/antibot.js";
 import "./core/setup.js";
 
 // Anti-cheat modules (original Rubedo autoload list + new ones)
