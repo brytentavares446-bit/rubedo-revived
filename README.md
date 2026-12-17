@@ -136,6 +136,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   nobody forgets. Staff and higher are still never checked. Each alert also says **exactly
   where and when**: *"at 120.4, -58.0, 340.7 (overworld) · 16:38:09 UTC · tick 123456"*,
   in chat and in the server log, so a bug can be found again.
+  While Beta testing is on, Rubedo also tells you **why it isn't checking you** (at most
+  once a minute), e.g. *"Rubedo isn't checking you for reach, combat: you're Owner. To test,
+  run /function rubedo/deop"*, or *"you're in creative"*, or *"you're whitelisted"*.
   **Scaffold detection** (in the **Placing** check): placing blocks under your feet
   while looking more than 70° away from them (3 in a row; touch players are skipped),
   bridging more than 10 blocks a second, or towering straight up more than 4 blocks a

@@ -2068,4 +2068,25 @@ if (!BETA_MODE) {
   expect(canc===0 && !failed("GrassSwinger"), "breaking grass and flowers fast (swinging in a fight) isn't nuker");
   for(const p of [dd,hl,hd,lg,st,gr]) leave(p);
 }
+// ── Beta testing: "why you aren't checked"
+{
+  const cfg=await import("../scripts/config.js");
+  const told=(p)=>p.msgs.filter(m=>m.includes("[Beta testing]") && m.includes("isn't checking you"));
+  const zombie={id:"zb1",typeId:"minecraft:zombie",isValid:true,location:{x:0,y:64,z:0}};
+  const hit=(p)=>{ zombie.location={x:p.location.x,y:p.location.y,z:p.location.z+6}; p.view={x:0,y:0,z:1}; world.beforeEvents.entityHurt.fire({hurtEntity:zombie,damageSource:{damagingEntity:p,cause:"entityAttack"},damage:4,cancel:false}); world.afterEvents.entityHitEntity.fire({damagingEntity:p,hitEntity:zombie}); };
+  cfg.LIVE.alertsToEveryone=false; const k0=told(staff).length; hit(staff); run(2);
+  expect(told(staff).length===k0, "Beta testing off: no 'why you aren't checked' messages");
+  cfg.LIVE.alertsToEveryone=true; hit(staff); run(2);
+  const m=told(staff).at(-1)??"";
+  expect(m.includes("reach, combat") && m.includes("you're Staff") && m.includes("/function rubedo/deop"), "Beta testing on: staff hitting a mob from 6 blocks are told why they aren't checked (and how to test)");
+  const k1=told(staff).length; hit(staff); run(2);
+  expect(told(staff).length===k1, "…at most once a minute");
+  const cr=makePlayer("CreativeTester"); cr.addTag("rubedo:wl:gm"); join(cr); cr.gm="Creative"; cr.location={x:43000.5,y:64,z:43000.5}; run(45);
+  cr.isOnGround=false; run(3,()=>{cr.location={...cr.location,y:cr.location.y+0.5}});
+  expect((told(cr).at(-1)??"").includes("fly, speed, phase") && told(cr).at(-1).includes("you're in creative"), "a creative player flying is told: you're in creative");
+  const nm=makePlayer("NormalGuy"); join(nm); nm.location={x:44000.5,y:64,z:44000.5}; run(45); hit(nm); run(2);
+  expect(told(nm).length===0, "players who ARE checked get no such message");
+  cfg.LIVE.alertsToEveryone=false;
+  for(const p of [cr,nm]) leave(p);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

@@ -392,3 +392,41 @@ export function teleportedByRubedo(id, ticks = 10) {
   const t = rubedoTeleports.get(id);
   return t !== undefined && system.currentTick - t <= ticks;
 }
+
+/**
+ * Why the anti-cheat skips this player for a check (undefined = it doesn't).
+ * Only the reasons a tester can fix: their role, creative/spectator, a whitelist.
+ * @param {Player} player @param {string} check
+ */
+export function skipReason(player, check) {
+  if (!isValid(player)) return undefined;
+  const lvl = permLevel(player);
+  if (lvl >= LEVEL.staff) return `you're ${["Member", "Staff", "Admin", "Co-Owner", "Owner"][lvl]} (staff are never checked). To test, run /function rubedo/deop`;
+  const gm = gameModeOf(player);
+  if (gm === "creative" || gm === "spectator") return `you're in ${gm}`;
+  if (exempt(player, check, { ignoreJoin: true }) && !held.has(player.id)) return "you're whitelisted";
+  return undefined;
+}
+
+/** When each player was last told (key: "id|checks") */
+const skipTold = new Map();
+/**
+ * Beta testing only: tell a player, at most once a minute, that the checks for
+ * what they just did skip them, and why. @param {Player} player @param {string[]} checks
+ */
+export function skipNotice(player, checks) {
+  if (!LIVE.alertsToEveryone || !isValid(player)) return;
+  const list = checks.filter((c) => moduleOn(/** @type {any} */ (c)) && skipReason(player, c));
+  if (!list.length) return;
+  const key = `${player.id}|${list.join(",")}`;
+  const now = system.currentTick;
+  if (now - (skipTold.get(key) ?? -1e9) < 1200) return;
+  skipTold.set(key, now);
+  const names = list.join(", ");
+  const reason = skipReason(player, list[0]);
+  system.run(() => {
+    try {
+      player.sendMessage(`§e[Beta testing] §7Rubedo isn't checking you for §f${names}§7: ${reason}.`);
+    } catch {}
+  });
+}

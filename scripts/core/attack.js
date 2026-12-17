@@ -2,6 +2,7 @@ import { world, system } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 import { BETA } from "./beta.js";
+import { skipNotice } from "./utils.js";
 
 /**
  * One hook for melee attacks, used by the reach and combat checks.
@@ -27,6 +28,7 @@ const checked = new Set();
 let checkedTick = -1;
 
 function run(player, target, ctx) {
+  skipNotice(player, ["reach", "combat"]);
   for (const h of handlers) {
     try {
       h(player, target, ctx);

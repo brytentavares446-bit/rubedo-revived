@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { BANNED_BLOCKS, SCAFFOLD } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid, skipNotice } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 
 /**
@@ -64,9 +64,9 @@ export function lookAngle(p, b) {
 }
 
 world.afterEvents.playerPlaceBlock.subscribe(({ block, player }) => {
-  if (!moduleOn("place") || !isValid(player) || exempt(player, "place")) return;
+  if (!moduleOn("place") || !isValid(player)) return;
   const mode = gameModeOf(player);
-  if (mode === "creative" || mode === "spectator") return;
+  if (exempt(player, "place") || mode === "creative" || mode === "spectator") return skipNotice(player, ["place"]);
   let s = state.get(player.id);
   if (!s) state.set(player.id, (s = { look: 0, under: [] }));
   const b = block.location;

@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { CHEST_STEAL } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid, skipNotice } from "../core/utils.js";
 import { usesTouch, lookAngle } from "./place.js";
 
 /**
@@ -42,7 +42,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   const { player, block } = ev;
   if (ev.cancel || !ev.isFirstEvent || !CONTAINER.test(block.typeId.replace("minecraft:", ""))) return;
   if (player.isSneaking && ev.itemStack) return; // sneaking with an item places it, doesn't open
-  if (skip(player)) return;
+  if (skip(player)) return skipNotice(player, ["chestSteal"]);
   const now = system.currentTick;
   const s = stateOf(player.id);
   const l = block.location;
