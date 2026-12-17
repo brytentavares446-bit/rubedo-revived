@@ -45,7 +45,7 @@ const state = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => state.delete(playerId));
 
 /** Phone/tablet: you can tap a block without aiming at it. @param {import("@minecraft/server").Player} p */
-function usesTouch(p) {
+export function usesTouch(p) {
   try {
     return String(/** @type {any} */ (p).inputInfo?.lastInputModeUsed) === "Touch";
   } catch {
@@ -54,7 +54,7 @@ function usesTouch(p) {
 }
 
 /** Degrees between where they look and the middle of the block. @param {import("@minecraft/server").Player} p @param {import("@minecraft/server").Vector3} b */
-function lookAngle(p, b) {
+export function lookAngle(p, b) {
   const e = p.getHeadLocation();
   const d = p.getViewDirection();
   const v = { x: b.x + 0.5 - e.x, y: b.y + 0.5 - e.y, z: b.z + 0.5 - e.z };

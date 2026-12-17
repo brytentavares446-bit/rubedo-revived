@@ -154,6 +154,12 @@ From weakest to strongest. You can only punish or change players **below** you.
   only the middle of your body is checked (so walls and crawling are fine), and being
   pushed out of a block you got stuck in never counts. Change it in Nerd Settings →
   Check sensitivity.
+  **Chest Stealer** (new module, on by default, kicks at 10): **chest aura** — opening a
+  chest, barrel, shulker box and so on while looking more than 75° away from it (phone and
+  tablet players are skipped), or more than 3 containers in 1 second; the open is
+  cancelled. **Chest stealer** — more than 15 item stacks taken from a container in 1
+  second (a fast person shift-clicks about 8–10; picking items up off the ground doesn't
+  count). It's in Rubedo Settings → Auto Mod; the numbers are in Nerd Settings → Check sensitivity.
   **Bug fixes in v2.15.0:**
   * **Under the map**, a hacker could claim to be standing on the ground in the void
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.
@@ -315,6 +321,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `place` | Placing banned blocks, and scaffold (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
+| `chestSteal` | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). Only in Rubedo Settings → Auto Mod | kick at VL 10 |
 | `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
 | `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
 
@@ -488,7 +495,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, phase ticks, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, phase ticks, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |

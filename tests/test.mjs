@@ -652,7 +652,9 @@ if (!BETA_MODE) {
   // ── anti-cheat settings
   const settings=async(...sel)=>{ const k=shown.length; responses.push({selection:24},...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(sel.length+4); return shown.slice(k+1); };
   let st=await settings();
-  const names=Object.keys((await import("../scripts/config.js")).MODULES);
+  const { MODULE_INFO: MI } = await import("../scripts/gui/chestgui.js");
+  const names=Object.keys((await import("../scripts/config.js")).MODULES).filter(m=>!MI[m]?.uiOnly);
+  expect(!names.includes("chestSteal") && st[0].buttons.every(b=>!label(b).includes("Chest Stealer")), "Chest Stealer isn't on the chest GUI page (Rubedo Settings only)");
   const flySlot=[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("fly")];
   expect(label(st[0].buttons[flySlot]).includes("Fly") && label(st[0].buttons[flySlot+9]).includes("ON"), "settings page lists each check with an ON/OFF switch");
   expect(st[0].buttons.filter(b=>/- .*§[ac]\[(ON|OFF)\]/.test(label(b))).length===names.length, `every module has a switch (${names.length})`);
@@ -1929,5 +1931,42 @@ if (!BETA_MODE) {
   run(25,()=>{staff.location={...staff.location,z:staff.location.z+0.3}});
   expect(!logs.some(l=>l.includes(staff.name+" failed phase")), "staff are never checked for phase"); staff.location=sv;
   for(const p of [nc,wk,st,vd]) leave(p);
+}
+// ── Chest stealer / chest aura (Rubedo Settings only)
+{
+  const cs=(x,id="minecraft:chest")=>({typeId:id,location:{x,y:64,z:30000},dimension:{id:"minecraft:overworld"}});
+  const open=(p,b,extra={})=>world.beforeEvents.playerInteractWithBlock.fire({player:p,block:b,isFirstEvent:true,cancel:false,...extra});
+  const lookAt=(p,b)=>{ const e=p.getHeadLocation(); const v={x:b.x+0.5-e.x,y:b.y+0.5-e.y,z:b.z+0.5-e.z}; const l=Math.hypot(v.x,v.y,v.z); p.view={x:v.x/l,y:v.y/l,z:v.z/l}; };
+  const take=(p,n)=>{ for(let i=0;i<n;i++) world.afterEvents.playerInventoryItemChange.fire({player:p,itemStack:new ItemStack("minecraft:diamond",64),beforeItemStack:undefined,slot:i,inventoryType:"Inventory"}); };
+  // legit: look at the chest, take 8 stacks a second
+  const lp=makePlayer("LegitLooter"); join(lp); lp.location={x:30000.5,y:64,z:29998.5}; run(2);
+  let b=cs(30000); lookAt(lp,b.location); let ev=open(lp,b);
+  for(let i=0;i<3;i++){ take(lp,8); run(20); }
+  expect(!ev.cancel && !logs.some(l=>l.includes("LegitLooter failed")), "chest stealer: opening a chest you look at and shift-clicking 8 stacks a second is fine");
+  // stealer: 27 stacks at once
+  const sp=makePlayer("Stealer"); join(sp); sp.location={x:30010.5,y:64,z:29998.5}; run(2);
+  b=cs(30010); lookAt(sp,b.location); open(sp,b); take(sp,27); run(2);
+  expect(logs.some(l=>l.includes("Stealer failed chestSteal (chest stealer: took 16 item stacks in 1 second)")), "taking a whole chest in a moment is flagged");
+  // picking items up off the ground doesn't count
+  const pk=makePlayer("Picker"); join(pk); pk.location={x:30020.5,y:64,z:29998.5}; run(2);
+  b=cs(30020); lookAt(pk,b.location); open(pk,b); world.afterEvents.entityItemPickup.fire({entity:pk,items:[]}); take(pk,30); run(2);
+  expect(!logs.some(l=>l.includes("Picker failed")), "picking up items off the ground doesn't count");
+  // aura: opening a chest behind you
+  const au=makePlayer("ChestAura"); join(au); au.location={x:30030.5,y:64,z:29998.5}; au.view={x:0,y:0,z:-1}; run(2);
+  ev=open(au,cs(30030)); run(1);
+  expect(ev.cancel && logs.some(l=>l.includes("ChestAura failed chestSteal (chest aura: opened a chest") && l.includes("away from where they look")), "chest aura: opening a chest behind you is cancelled and flagged");
+  const tp=makePlayer("PhoneLooter"); tp.inputInfo={lastInputModeUsed:"Touch"}; join(tp); tp.location={x:30040.5,y:64,z:29998.5}; tp.view={x:0,y:0,z:-1}; run(2);
+  ev=open(tp,cs(30040)); run(1);
+  expect(!ev.cancel, "touch players aren't checked for looking");
+  // aura: many containers in 1 second
+  const mc=makePlayer("ManyChests"); join(mc); mc.location={x:30050.5,y:64,z:29998.5}; run(2);
+  let cancels=0; for(let i=0;i<5;i++){ const c=cs(30048+i,"minecraft:barrel"); lookAt(mc,c.location); if(open(mc,c).cancel) cancels++; }
+  run(1);
+  expect(cancels>=1 && logs.some(l=>l.includes("ManyChests failed chestSteal (chest aura: opened 4 containers in 1 second)")), "opening more than 3 containers in 1 second is cancelled and flagged");
+  // staff never
+  ev=open(staff,cs(30060)); expect(!ev.cancel, "staff are never checked");
+  const { MODULES: M3 } = await import("../scripts/config.js");
+  expect(M3.chestSteal.action==="kick" && M3.chestSteal.vl===10, "Chest Stealer kicks at 10 (in Rubedo Settings → Auto Mod)");
+  for(const p of [lp,sp,pk,au,tp,mc]) leave(p);
 }
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

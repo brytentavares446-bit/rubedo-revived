@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -91,6 +91,9 @@ const SETTINGS = [
   { key: "phase.ticks", page: "sensitivity", label: "Phase: ticks moving inside solid blocks before it counts", kind: "int", obj: MOVEMENT, prop: "phaseTicks", min: 1, max: 20 },
   { key: "fastBreak.percent", page: "sensitivity", label: "Fast break: flag a block broken in less than this % of the time it should take", kind: "int", obj: FAST_BREAK, prop: "percent", min: 0, max: 90, hint: "0 = off" },
   { key: "fastBreak.buffer", page: "sensitivity", label: "Fast break: fast breaks in a row before it counts", kind: "int", obj: FAST_BREAK, prop: "buffer", min: 1, max: 10 },
+  { key: "chestSteal.maxLookAngle", page: "sensitivity", label: "Chest stealer: max degrees between where they look and the container they open", kind: "int", obj: CHEST_STEAL, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },
+  { key: "chestSteal.maxOpens", page: "sensitivity", label: "Chest stealer: different containers opened per second", kind: "int", obj: CHEST_STEAL, prop: "maxOpensPerSecond", min: 1, max: 20 },
+  { key: "chestSteal.maxStacks", page: "sensitivity", label: "Chest stealer: item stacks taken per second", kind: "int", obj: CHEST_STEAL, prop: "maxStacksPerSecond", min: 5, max: 60 },
   { key: "scaffold.maxLookAngle", page: "sensitivity", label: "Scaffold: max degrees between where they look and the block they place", kind: "int", obj: SCAFFOLD, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },
   { key: "scaffold.lookBuffer", page: "sensitivity", label: "Scaffold: placements like that in a row before it counts", kind: "int", obj: SCAFFOLD, prop: "lookBuffer", min: 1, max: 20 },
   { key: "scaffold.maxBridgePerSecond", page: "sensitivity", label: "Scaffold: blocks placed under their feet per second (bridging)", kind: "int", obj: SCAFFOLD, prop: "maxBridgePerSecond", min: 4, max: 40 },

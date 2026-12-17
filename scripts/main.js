@@ -31,6 +31,7 @@ import "./modules/gamemode.js";
 import "./modules/nameSpoof.js";
 import "./modules/nuker.js";
 import "./modules/place.js";
+import "./modules/cheststeal.js";
 import "./modules/reach.js";
 import "./modules/combat.js";
 

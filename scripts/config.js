@@ -148,6 +148,8 @@ export const MODULES = {
   place: { enabled: true, action: "kick", vl: 20 },
   reach: { enabled: true, action: "kick", vl: 20 },
   combat: { enabled: true, action: "kick", vl: 20 }, // killaura + autoclicker
+  // Chest stealer / chest aura (Rubedo Settings only, not the chest GUI). Kicked after 10.
+  chestSteal: { enabled: true, action: "kick", vl: 10 },
   // Blocks chat messages containing words from lang/profanity.js (shipped with
   // the original but never enabled). Off by default: the list is broad and
   // blocks some normal words. Needs the beta API. Muted after `vl` blocked
@@ -239,6 +241,16 @@ export const IMPOSSIBLE_BREAK_TIME = 70; // ms (same as original)
  * Blocks that should take fewer than `minTicks` ticks are never checked.
  */
 export const FAST_BREAK = { percent: 50, buffer: 2, minTicks: 4 };
+
+/**
+ * Chest stealer / chest aura:
+ *   maxLookAngle: opening a container while looking more than this many
+ *     degrees away from it (touch players are skipped)
+ *   maxOpensPerSecond: different containers opened in 1 second
+ *   maxStacksPerSecond: item stacks taken into your inventory in 1 second
+ *     while a container is open (a fast person shift-clicks about 8-10)
+ */
+export const CHEST_STEAL = { maxLookAngle: 75, maxOpensPerSecond: 3, maxStacksPerSecond: 15 };
 
 /** Blocks that may be broken quickly (original VAILD_BLOCK_TAGS) */
 export const FAST_BREAK_BLOCK_TAGS = ["snow", "lush_plants_replaceable", "azalea_log_replaceable", "minecraft:crop", "fertilize_area"];

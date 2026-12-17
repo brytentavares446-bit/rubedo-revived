@@ -191,7 +191,7 @@ function menuPage(viewer) {
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
-  const on = Object.keys(MODULES).filter((m) => moduleOn(/** @type {any} */ (m))).length;
+  const on = guiModules().filter((m) => moduleOn(/** @type {any} */ (m))).length;
   slots[4] = { name: `§4§lRubedo §r§7v${VERSION}`, icon: icon("minecraft:diamond"), lore: [`§7Hi ${viewer.name}!`, `${roleOf(viewer).color}${roleOf(viewer).name}`] };
   slots[20] = {
     name: "§b§lInventory Viewer",
@@ -202,7 +202,7 @@ function menuPage(viewer) {
   slots[24] = {
     name: "§a§lAnti-Cheat Settings",
     icon: icon("minecraft:comparator", "minecraft:redstone"),
-    lore: [`§7${on}/${Object.keys(MODULES).length} checks on`, "§7Turn each check on or off", "", "§eClick to open"],
+    lore: [`§7${on}/${guiModules().length} checks on`, "§7Turn each check on or off", "", "§eClick to open"],
     action: () => openSettings(viewer),
   };
   const mode = getChatMode(viewer);
@@ -291,9 +291,12 @@ export const MODULE_INFO = {
   place: { icon: "minecraft:scaffolding", name: "Placing", desc: ["Banned blocks, and scaffold: placing", "without looking or too fast"] },
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
   combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },
+  chestSteal: { icon: "minecraft:chest", name: "Chest Stealer", desc: ["Chest aura and taking items", "too fast"], uiOnly: true },
   chatFilter: { icon: "minecraft:writable_book", name: "Chat Filter", desc: ["Blocks messages with bad words", "(off by default: the list is broad)"] },
   spam: { icon: "minecraft:bell", name: "Anti-Spam", desc: ["Too many messages too fast,", "or the same message again and again"] },
 };
+/** The modules on the chest GUI's settings page (some are only in Rubedo Settings, so it doesn't fill up) */
+const guiModules = () => Object.keys(MODULES).filter((m) => !(/** @type {any} */ (MODULE_INFO)[m]?.uiOnly));
 /** module icon rows (1 and 3) with their toggles right below (rows 2 and 4) */
 const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 
@@ -326,7 +329,7 @@ function settingsPage(viewer) {
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
-  Object.keys(MODULES).forEach((name, i) => {
+  guiModules().forEach((name, i) => {
     const at = SETTING_SLOTS[i];
     if (at === undefined) return;
     const info = /** @type {any} */ (MODULE_INFO)[name] ?? { icon: "minecraft:paper", name, desc: [] };
