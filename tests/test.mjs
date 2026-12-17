@@ -1981,7 +1981,21 @@ if (!BETA_MODE) {
   const sv=staff.location; staff.location={x:29000.5,y:64,z:29000.5}; run(45);
   run(25,()=>{staff.location={...staff.location,z:staff.location.z+0.3}});
   expect(!logs.some(l=>l.includes(staff.name+" failed phase")), "staff are never checked for phase"); staff.location=sv;
-  for(const p of [nc,wk,st,vd]) leave(p);
+  // walking through a 1-block log fast (in and out in 2 ticks)
+  setBlock(29030,64,29033,"minecraft:oak_log"); setBlock(29030,65,29033,"minecraft:oak_log");
+  const wt=makePlayer("LogPhaser"); join(wt); wt.location={x:29030.5,y:64,z:29031.5}; run(45);
+  run(6,()=>{wt.location={...wt.location,z:wt.location.z+0.6}});
+  expect(logs.some(l=>l.includes("LogPhaser failed phase [BETA] (walked through oak log)")), "phase: walking straight through a log in 1-2 ticks is caught");
+  // walking around it (cutting the corner) is fine
+  const ar=makePlayer("CornerCutter"); join(ar); ar.location={x:29029.2,y:64,z:29032.5}; run(45);
+  run(4,()=>{ar.location={...ar.location,z:ar.location.z+0.5}});
+  run(4,()=>{ar.location={...ar.location,x:ar.location.x+0.5}});
+  expect(!logs.some(l=>l.includes("CornerCutter failed")), "walking around a log, cutting its corner, isn't phase");
+  // lag: frozen, then catching up past the log isn't counted
+  const lg=makePlayer("LaggyPast"); join(lg); lg.location={x:29028.5,y:64,z:29031.0}; run(45);
+  run(4,()=>{lg.location={...lg.location,z:lg.location.z+0.25}}); run(4); lg.location={...lg.location,x:29029.25,z:29034.0}; run(2);
+  expect(!logs.some(l=>l.includes("LaggyPast failed phase")), "a lag catch-up near a log isn't phase");
+  for(const p of [nc,wk,st,vd,wt,ar,lg]) leave(p);
 }
 // ── Chest stealer / chest aura (Rubedo Settings only)
 {

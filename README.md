@@ -154,7 +154,8 @@ From weakest to strongest. You can only punish or change players **below** you.
   Change it in Nerd Settings → Check sensitivity.
   **Phase** (new module, in the chest GUI and in Rubedo Settings, on by default): catches
   noclip and phase hacks. Moving inside full solid blocks (stone, dirt, ores, logs,
-  planks…) for 3 ticks in a row sets you back to the last safe spot; kicked at 20. Only
+  planks…) for 3 ticks in a row, or walking straight through one in a single tick (too
+  fast for the 3 ticks), sets you back to the last safe spot; kicked at 20. Only
   real full blocks count (never slabs, stairs, fences, doors, trapdoors, glass, plants),
   only the middle of your body is checked (so walls and crawling are fine), and being
   pushed out of a block you got stuck in never counts (nor for 1 second after a block is
@@ -354,7 +355,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
 | `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
-| `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, or from one into another; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
+| `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
 | `nuker` | Breaking lots of blocks: faster than 70 ms or more than 10 a second (blocks you can legitimately mine instantly don't count), blocks you aren't looking at (3 in a row), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |

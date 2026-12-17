@@ -16,7 +16,7 @@ import { isFrozen } from "../moderation/freeze.js";
  *          blinking / short teleports
  *   speed: horizontal speed averaged over 5 ticks
  *   phase: moving while your body is inside full solid blocks (noclip),
- *          MOVEMENT.phaseTicks ticks in a row
+ *          MOVEMENT.phaseTicks ticks in a row, or walking straight through one
  * Like the original, cheaters get teleported back to their last grounded
  * location (optionally with damage).
  * --------------------------------------------------------------------------
@@ -90,6 +90,30 @@ function insideBlock(player) {
   for (const dy of [0.2, 0.5]) {
     const b = blockAt(player.dimension, x, y + dy, z);
     if (b && isFullSolid(b.typeId)) return b;
+  }
+  return undefined;
+}
+
+/**
+ * The full solid block the body went straight through between last tick and
+ * this one, if any. Only counts points deep in a block's middle (0.3 from its
+ * sides, half a body width), and only moves of 1 block or less: a real player
+ * cutting a corner can never get that deep (it would take a 1.08 block move).
+ * @param {import("@minecraft/server").Dimension} dim @param {V3} loc @param {number} dx @param {number} dy @param {number} dz
+ */
+function passedThrough(dim, loc, dx, dy, dz) {
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 0.05 || len > 1) return undefined;
+  const steps = Math.ceil(len / 0.05);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const x = loc.x - dx * (1 - t), y = loc.y - dy * (1 - t), z = loc.z - dz * (1 - t);
+    const fx = x - Math.floor(x), fz = z - Math.floor(z);
+    if (fx < 0.3 || fx > 0.7 || fz < 0.3 || fz > 0.7) continue;
+    for (const h of [0.2, 0.5]) {
+      const b = blockAt(dim, x, y + h, z);
+      if (b && isFullSolid(b.typeId)) return b.typeId;
+    }
   }
   return undefined;
 }
@@ -262,6 +286,18 @@ function check(player) {
   // teleport, a world edit, joining inside one) never counts.
   const insideB = insideBlock(player);
   const inside = insideB?.typeId;
+  // Walked right through a block in a tick or two (too fast for the ticks
+  // below). Not when they started out stuck inside one, or after lag.
+  if ((!s.wasInside || s.phaseEntered) && !lagAllowance && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100 && now >= (s.phaseGraceUntil ?? 0)) {
+    const through = passedThrough(dim, loc, dx, dy, dz);
+    if (through) {
+      s.phaseBuf = 0;
+      s.phaseEntered = false;
+      s.phaseBlocks?.clear();
+      s.wasInside = false;
+      return fail(player, "phase", `walked through ${through.replace("minecraft:", "").replace(/_/g, " ")}`, s, 2);
+    }
+  }
   if (insideB && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100 && now >= (s.phaseGraceUntil ?? 0)) {
     const moving = h > 0.05 || Math.abs(dy) > 0.05;
     const l = insideB.location;
