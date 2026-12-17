@@ -10,7 +10,7 @@ import { banItem, unbanItem, allBans, liftedBans, resetItemBans, normalizeId } f
 import { openReports, getReport, dismissReport, clearReports } from "../moderation/report.js";
 import { isLockdown, lockdownState, setLockdown } from "../moderation/lockdown.js";
 import { getAppealLink, setAppealLink } from "../moderation/ban.js";
-import { MODULE_INFO, openGui, openInventory, openEnder, openInventoryFromUI, openEnderFromUI } from "./chestgui.js";
+import { MODULE_INFO, moduleCategories, openGui, openInventory, openEnder, openInventoryFromUI, openEnderFromUI } from "./chestgui.js";
 import { ban } from "../moderation/ban.js";
 import { mute, unmute, getMute, MUTE_SUPPORTED } from "../moderation/mute.js";
 import { freeze, unfreeze, isFrozen } from "../moderation/freeze.js";
@@ -165,10 +165,18 @@ function openAutoMod(player) {
   const form = new ModalFormData().title("Auto Mod");
   /** @type {{name: string, kind: "on" | "punish"}[]} */
   const fields = [];
-  for (const n of names) {
+  // Grouped like the chest GUI: a heading above the first check of each category
+  /** @type {Map<string, string>} */
+  const heading = new Map();
+  const ordered = moduleCategories().flatMap((c) => {
+    if (c.modules[0]) heading.set(c.modules[0], c.name);
+    return c.modules;
+  });
+  for (const n of ordered) {
     const info = /** @type {any} */ (MODULE_INFO)[n];
     const needsBeta = CHAT_MODULES.includes(n) && !BETA.chat;
-    form.toggle(`§l${info?.name ?? n}${needsBeta ? " §r§e(beta build)" : ""}`, { defaultValue: moduleOn(/** @type {any} */ (n)) });
+    const head = heading.has(n) ? `§6§l— ${heading.get(n)} —\n§r` : "";
+    form.toggle(`${head}§l${info?.name ?? n}${needsBeta ? " §r§e(beta build)" : ""}`, { defaultValue: moduleOn(/** @type {any} */ (n)) });
     fields.push({ name: n, kind: "on" });
     if (PUNISHABLE.includes(/** @type {any} */ (n))) {
       const vl = moduleConfig(n).vl;

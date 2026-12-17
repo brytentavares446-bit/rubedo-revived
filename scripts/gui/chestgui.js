@@ -191,7 +191,7 @@ function menuPage(viewer) {
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
-  const on = guiModules().filter((m) => moduleOn(/** @type {any} */ (m))).length;
+  const on = Object.keys(MODULES).filter((m) => moduleOn(/** @type {any} */ (m))).length;
   slots[4] = { name: `§4§lRubedo §r§7v${VERSION}`, icon: icon("minecraft:diamond"), lore: [`§7Hi ${viewer.name}!`, `${roleOf(viewer).color}${roleOf(viewer).name}`] };
   slots[20] = {
     name: "§b§lInventory Viewer",
@@ -202,7 +202,7 @@ function menuPage(viewer) {
   slots[24] = {
     name: "§a§lAnti-Cheat Settings",
     icon: icon("minecraft:comparator", "minecraft:redstone"),
-    lore: [`§7${on}/${guiModules().length} checks on`, "§7Turn each check on or off", "", "§eClick to open"],
+    lore: [`§7${on}/${Object.keys(MODULES).length} checks on`, "§7Checks grouped by category:", "§7movement, combat, blocks,", "§7items and players, chat", "", "§eClick to open"],
     action: () => openSettings(viewer),
   };
   const mode = getChatMode(viewer);
@@ -291,12 +291,32 @@ export const MODULE_INFO = {
   place: { icon: "minecraft:scaffolding", name: "Placing", desc: ["Banned blocks, and scaffold: placing", "without looking or too fast"] },
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
   combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },
-  chestSteal: { icon: "minecraft:chest", name: "Chest Stealer", desc: ["Chest aura and taking items", "too fast"], uiOnly: true },
+  chestSteal: { icon: "minecraft:chest", name: "Chest Stealer", desc: ["Chest aura and taking items", "too fast"] },
   chatFilter: { icon: "minecraft:writable_book", name: "Chat Filter", desc: ["Blocks messages with bad words", "(off by default: the list is broad)"] },
   spam: { icon: "minecraft:bell", name: "Anti-Spam", desc: ["Too many messages too fast,", "or the same message again and again"] },
 };
-/** The modules on the chest GUI's settings page (some are only in Rubedo Settings, so it doesn't fill up) */
-const guiModules = () => Object.keys(MODULES).filter((m) => !(/** @type {any} */ (MODULE_INFO)[m]?.uiOnly));
+/**
+ * The checks grouped into categories, so the chest GUI doesn't fill up
+ * (each category page has room for 7). Rubedo Settings → Auto Mod uses the
+ * same groups as headings. A module in no category goes under "Other checks".
+ */
+export const MODULE_CATEGORIES = [
+  { id: "movement", name: "Movement checks", icon: "minecraft:feather", modules: ["fly", "speed", "phase"] },
+  { id: "combat", name: "Combat checks", icon: "minecraft:diamond_sword", modules: ["reach", "combat"] },
+  { id: "blocks", name: "Block checks", icon: "minecraft:diamond_pickaxe", modules: ["nuker", "place", "chestSteal"] },
+  { id: "items", name: "Item and player checks", icon: "minecraft:command_block", modules: ["cbe", "crasher", "gamemode", "nameSpoof"] },
+  { id: "chat", name: "Chat checks", icon: "minecraft:writable_book", modules: ["chatFilter", "spam"] },
+];
+/** Categories with their modules (only ones that exist), plus "Other checks" for any left over */
+export function moduleCategories() {
+  const all = Object.keys(MODULES);
+  const cats = MODULE_CATEGORIES.map((c) => ({ ...c, modules: c.modules.filter((m) => all.includes(m)) }));
+  const rest = all.filter((m) => !cats.some((c) => c.modules.includes(m)));
+  if (rest.length) cats.push({ id: "other", name: "Other checks", icon: "minecraft:paper", modules: rest });
+  return cats;
+}
+/** Where the categories sit on the Anti-Cheat Settings page */
+const CATEGORY_SLOTS = [20, 21, 22, 23, 24, 30, 31, 32];
 /** module icon rows (1 and 3) with their toggles right below (rows 2 and 4) */
 const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 
@@ -324,50 +344,35 @@ const LEVELS = {
   ban: { label: "§8§lBan", text: "§7Banned: the most serious.", text2: "§7Only for clear cheats." },
 };
 
-/** @param {Player} viewer @returns {Page} */
+/** The Anti-Cheat Settings page: one icon per category. @param {Player} viewer @returns {Page} */
 function settingsPage(viewer) {
   /** @type {(Slot | undefined)[]} */
   const slots = new Array(SIZE).fill(undefined);
   for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
-  guiModules().forEach((name, i) => {
-    const at = SETTING_SLOTS[i];
+  moduleCategories().forEach((cat, i) => {
+    const at = CATEGORY_SLOTS[i];
     if (at === undefined) return;
-    const info = /** @type {any} */ (MODULE_INFO)[name] ?? { icon: "minecraft:paper", name, desc: [] };
-    const on = moduleOn(/** @type {any} */ (name));
-    const needsBeta = (name === "chatFilter" || name === "spam") && !BETA.chat;
-    const changed = typeof db_settings.get(`module.${name}`) === "boolean";
-    const lore = [
-      ...info.desc.map((/** @type {string} */ d) => `§7${d}`),
-      "",
-      actionText(name),
-      ...(needsBeta ? ["§eNeeds the beta build (Beta APIs)"] : []),
-      ...(changed ? ["§8(changed in-game)"] : []),
-      "",
-      on ? "§eClick to turn §cOFF" : "§eClick to turn §aON",
-    ];
-    const toggle = () => toggleModule(viewer, name);
-    const status = on ? "§a§l● ON §r§7(glowing)" : "§c§l○ OFF §r§7(not glowing)";
-    // ON = the icon glows (enchanted). OFF = no glow.
-    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name} ${on ? "§r§a[ON]" : "§r§c[OFF]"}`, icon: icon(info.icon), lore: [status, ...lore], enchanted: on, action: toggle };
-    if (GUI_SETTINGS_PANES === "onoff") {
-      slots[at + 9] = {
-        name: on ? `§a§lON §r§7- ${info.name}` : `§c§lOFF §r§7- ${info.name}`,
-        icon: icon(on ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane"),
-        lore: [on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
-        action: toggle,
-      };
-    } else {
-      const lvl = actionLevel(name);
-      slots[at + 9] = {
-        name: `${LEVELS[lvl].label} §r§7- ${info.name} ${on ? "§a[ON]" : "§c[OFF]"}`,
-        icon: icon(GUI_ACTION_COLORS[lvl], "minecraft:glass_pane"),
-        lore: [LEVELS[lvl].text, LEVELS[lvl].text2, actionText(name), "§8Change it: -gui → Auto Mod", "", status, on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
-        action: toggle,
-      };
-    }
+    const on = cat.modules.filter((m) => moduleOn(/** @type {any} */ (m))).length;
+    const lines = cat.modules.map((m) => {
+      const n = /** @type {any} */ (MODULE_INFO)[m]?.name ?? m;
+      return moduleOn(/** @type {any} */ (m)) ? `§a● ${n}` : `§c○ ${n} §7(off)`;
+    });
+    slots[at] = {
+      name: `§b§l${cat.name} §r§7(${on}/${cat.modules.length} on)`,
+      icon: icon(cat.icon),
+      lore: [...lines, "", "§eClick to open"],
+      enchanted: on === cat.modules.length,
+      action: () => openCategory(viewer, cat.id),
+    };
   });
-  slots[4] = { name: "§a§lAnti-Cheat Settings", icon: icon("minecraft:comparator", "minecraft:redstone"), lore: ["§7Glowing icon = check is §aON", "§7No glow = check is §cOFF", "", "§7Pane colour = punishment:", "§fwhite §7none, §eyellow §7chat,", "§cred §7kick, §8black §7ban", "", "§7Click a check or its pane", "§7to turn it on or off.", "§7Same as -module <name> <true|false>"] };
+  slots[4] = { name: "§a§lAnti-Cheat Settings", icon: icon("minecraft:comparator", "minecraft:redstone"), lore: ["§7The checks, grouped by category.", "§7Glowing = every check in it is §aON", "", "§7Click a category to turn its", "§7checks on or off.", "§7Same as -module <name> <true|false>"] };
   slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
+  addSettingsFooter(viewer, slots);
+  return { title: `${TITLE} §8- Settings`, slots };
+}
+
+/** Slow mode clock, reset and close (on the categories page). @param {Player} viewer @param {(Slot | undefined)[]} slots */
+function addSettingsFooter(viewer, slots) {
   slots[47] = {
     name: "§6Reset to defaults",
     icon: icon("minecraft:compass"),
@@ -402,24 +407,77 @@ function settingsPage(viewer) {
       openSettings(viewer);
     },
   };
+}
+
+/** One category's checks, with their switches. @param {Player} viewer @param {string} catId @returns {Page} */
+function categoryPage(viewer, catId) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const cat = moduleCategories().find((c) => c.id === catId) ?? moduleCategories()[0];
+  cat.modules.forEach((name, i) => {
+    const at = SETTING_SLOTS[i];
+    if (at === undefined) return;
+    const info = /** @type {any} */ (MODULE_INFO)[name] ?? { icon: "minecraft:paper", name, desc: [] };
+    const on = moduleOn(/** @type {any} */ (name));
+    const needsBeta = (name === "chatFilter" || name === "spam") && !BETA.chat;
+    const changed = typeof db_settings.get(`module.${name}`) === "boolean";
+    const lore = [
+      ...info.desc.map((/** @type {string} */ d) => `§7${d}`),
+      "",
+      actionText(name),
+      ...(needsBeta ? ["§eNeeds the beta build (Beta APIs)"] : []),
+      ...(changed ? ["§8(changed in-game)"] : []),
+      "",
+      on ? "§eClick to turn §cOFF" : "§eClick to turn §aON",
+    ];
+    const toggle = () => toggleModule(viewer, name, cat.id);
+    const status = on ? "§a§l● ON §r§7(glowing)" : "§c§l○ OFF §r§7(not glowing)";
+    // ON = the icon glows (enchanted). OFF = no glow.
+    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name} ${on ? "§r§a[ON]" : "§r§c[OFF]"}`, icon: icon(info.icon), lore: [status, ...lore], enchanted: on, action: toggle };
+    if (GUI_SETTINGS_PANES === "onoff") {
+      slots[at + 9] = {
+        name: on ? `§a§lON §r§7- ${info.name}` : `§c§lOFF §r§7- ${info.name}`,
+        icon: icon(on ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane"),
+        lore: [on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
+        action: toggle,
+      };
+    } else {
+      const lvl = actionLevel(name);
+      slots[at + 9] = {
+        name: `${LEVELS[lvl].label} §r§7- ${info.name} ${on ? "§a[ON]" : "§c[OFF]"}`,
+        icon: icon(GUI_ACTION_COLORS[lvl], "minecraft:glass_pane"),
+        lore: [LEVELS[lvl].text, LEVELS[lvl].text2, actionText(name), "§8Change it: -gui → Auto Mod", "", status, on ? "§eClick to turn §cOFF" : "§eClick to turn §aON"],
+        action: toggle,
+      };
+    }
+  });
+  slots[4] = { name: `§a§l${cat.name}`, icon: icon(cat.icon), lore: ["§7Glowing icon = check is §aON", "§7No glow = check is §cOFF", "", "§7Pane colour = punishment:", "§fwhite §7none, §eyellow §7chat,", "§cred §7kick, §8black §7ban", "", "§7Click a check or its pane", "§7to turn it on or off.", "§7Same as -module <name> <true|false>"] };
+  slots[45] = { name: "§e« Back to categories", icon: icon("minecraft:arrow"), action: () => openSettings(viewer) };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
   if (GUI_SETTINGS_PANES !== "onoff") {
     // Colour key, bottom right
     /** @type {(keyof typeof GUI_ACTION_COLORS)[]} */ (["none", "chat", "kick", "ban"]).forEach((lvl, i) => {
       slots[50 + i] = { name: `${LEVELS[lvl].label} §r§7= this colour`, icon: icon(GUI_ACTION_COLORS[lvl], "minecraft:glass_pane"), lore: [LEVELS[lvl].text, LEVELS[lvl].text2, "", "§7Glowing icon = check is §aON", "§7No glow = check is §cOFF"] };
     });
   }
-  return { title: `${TITLE} §8- Settings`, slots };
+  return { title: `${TITLE} §8- ${cat.name}`, slots };
 }
 
-/** @param {Player} viewer @param {string} name */
-function toggleModule(viewer, name) {
+/** @param {Player} viewer @param {string} catId */
+function openCategory(viewer, catId) {
+  show(viewer, categoryPage(viewer, catId));
+}
+
+/** @param {Player} viewer @param {string} name @param {string} catId */
+function toggleModule(viewer, name, catId) {
   if (!isStaff(viewer)) return;
   const on = !moduleOn(/** @type {any} */ (name));
   db_settings.set(`module.${name}`, on);
   logAction(viewer.name, `Auto Mod: ${name} ${on ? "on" : "off"}`);
   alertAdmins(`§e${viewer.name}§7 turned ${MODULE_INFO[/** @type {keyof typeof MODULE_INFO} */ (name)]?.name ?? name} ${on ? "§aON" : "§cOFF"}`);
   console.warn(`[Rubedo] ${viewer.name} turned module ${name} ${on ? "on" : "off"}`);
-  openSettings(viewer);
+  openCategory(viewer, catId);
 }
 
 /** @param {ItemStack} item @returns {Slot} */

@@ -652,26 +652,37 @@ if (!BETA_MODE) {
   // ── anti-cheat settings
   const settings=async(...sel)=>{ const k=shown.length; responses.push({selection:24},...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(sel.length+4); return shown.slice(k+1); };
   let st=await settings();
-  const { MODULE_INFO: MI } = await import("../scripts/gui/chestgui.js");
-  const names=Object.keys((await import("../scripts/config.js")).MODULES).filter(m=>!MI[m]?.uiOnly);
-  expect(!names.includes("chestSteal") && st[0].buttons.every(b=>!label(b).includes("Chest Stealer")), "Chest Stealer isn't on the chest GUI page (Rubedo Settings only)");
-  const flySlot=[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("fly")];
-  expect(label(st[0].buttons[flySlot]).includes("Fly") && label(st[0].buttons[flySlot+9]).includes("ON"), "settings page lists each check with an ON/OFF switch");
-  expect(st[0].buttons.filter(b=>/- .*§[ac]\[(ON|OFF)\]/.test(label(b))).length===names.length, `every module has a switch (${names.length})`);
-  const slotOf=(n)=>[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf(n)];
-  const sbtn=(n,off=0)=>st[0].buttons[slotOf(n)+off];
-  expect(sbtn("fly").icon && String(sbtn("fly").icon)!==String(st[0].buttons[slotOf("chatFilter")].icon) && label(sbtn("fly")).includes("[ON]") && label(st[0].buttons[slotOf("chatFilter")]).includes("[OFF]"), "check icons say [ON]/[OFF]");
-  expect(label(sbtn("fly",9)).includes("Kick") && label(sbtn("crasher",9)).includes("Ban") && label(sbtn("place",9)).includes("Kick") && label(sbtn("chatFilter",9)).includes("Chat"), "panes show the punishment: kick, ban, chat (placing kicks now: scaffold)");
-  const paneIcon=(n)=>String(sbtn(n,9).icon);
-  expect(paneIcon("fly")===paneIcon("reach") && paneIcon("fly")!==paneIcon("crasher") && paneIcon("fly")===paneIcon("place") && paneIcon("chatFilter")!==paneIcon("fly") && paneIcon("place")!==paneIcon("crasher"), "each punishment has its own pane colour (yellow/red/black; white is tested below)");
+  const { moduleCategories } = await import("../scripts/gui/chestgui.js");
+  const cats=moduleCategories(); const CS=[20,21,22,23,24,30,31,32]; const SS=[10,11,12,13,14,15,16];
+  const allMods=Object.keys((await import("../scripts/config.js")).MODULES);
+  const catOf=(m)=>cats.find(c=>c.modules.includes(m));
+  const catSlot=(m)=>CS[cats.indexOf(catOf(m))];
+  const slotOf=(m)=>SS[catOf(m).modules.indexOf(m)];
+  expect(cats.map(c=>c.name).join(",")==="Movement checks,Combat checks,Block checks,Item and player checks,Chat checks" && allMods.every(m=>catOf(m)), "the anti-cheat settings are grouped into 5 categories, and every check is in one");
+  expect(cats.every((c,i)=>label(st[0].buttons[CS[i]]).includes(c.name)) && label(st[0].buttons[CS[0]]).includes("(3/3 on)"), "the Anti-Cheat Settings page shows the categories with how many checks are on");
+  expect(catOf("phase").id==="movement" && catOf("chestSteal").id==="blocks", "Phase is under Movement checks, Chest Stealer under Block checks");
+  const cat=async(m,...sel)=>{ const r=await settings(catSlot(m),...sel); return r.slice(1); }; // [category page, after click...]
+  st=await cat("fly");
+  expect(label(st[0].buttons[slotOf("fly")]).includes("Fly") && label(st[0].buttons[slotOf("fly")+9]).includes("ON") && label(st[0].buttons[45]).includes("Back to categories"), "a category page lists its checks with an ON/OFF switch and a Back button");
+  expect(st[0].buttons.filter(b=>/- .*§[ac]\[(ON|OFF)\]/.test(label(b))).length===catOf("fly").modules.length, "each check in the category has a switch");
+  { const bl=await cat("chestSteal"); expect(label(bl[0].buttons[slotOf("chestSteal")]).includes("Chest Stealer"), "Chest Stealer is in the GUI under Block checks"); }
+  const pg=async(m)=>(await cat(m))[0];
+  const sb=async(m,off=0)=>(await pg(m)).buttons[slotOf(m)+off];
+  const flyB=await sb("fly"), cfB=await sb("chatFilter");
+  expect(flyB.icon && String(flyB.icon)!==String(cfB.icon) && label(flyB).includes("[ON]") && label(cfB).includes("[OFF]"), "check icons say [ON]/[OFF]");
+  expect(label(await sb("fly",9)).includes("Kick") && label(await sb("crasher",9)).includes("Ban") && label(await sb("place",9)).includes("Kick") && label(await sb("chatFilter",9)).includes("Chat"), "panes show the punishment: kick, ban, chat (placing kicks now: scaffold)");
+  const paneIcon=async(n)=>String((await sb(n,9)).icon);
+  expect(await paneIcon("fly")===await paneIcon("reach") && await paneIcon("fly")!==await paneIcon("crasher") && await paneIcon("fly")===await paneIcon("place") && await paneIcon("chatFilter")!==await paneIcon("fly") && await paneIcon("place")!==await paneIcon("crasher"), "each punishment has its own pane colour (yellow/red/black; white is tested below)");
   expect([50,51,52,53].every(i=>label(st[0].buttons[i]).includes("= this colour")), "colour key in the bottom row");
-  st=await settings(flySlot+9);
+  st=await cat("fly",slotOf("fly")+9);
   const { moduleOn: isOn } = await import("../scripts/core/utils.js");
-  expect(!isOn("fly") && st[1] && label(st[1].buttons[flySlot+9]).includes("OFF") && op.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells admins)");
+  expect(!isOn("fly") && st[1] && label(st[1].buttons[slotOf("fly")+9]).includes("OFF") && op.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells admins), and you stay on the category page");
   expect(!gm.msgs.some(m=>m.includes("turned Fly")) && !staff.msgs.some(m=>m.includes("turned Fly")) && !bob.msgs.some(m=>m.includes("turned Fly")), "settings changes are NOT shown to staff or players, only admins");
-  st=await settings(flySlot);
+  st=await settings();
+  expect(label(st[0].buttons[catSlot("fly")]).includes("(2/3 on)") && st[0].buttons[catSlot("fly")].enchanted!==true, "the category shows 2/3 on (and doesn't glow) when one is off");
+  await cat("fly",slotOf("fly"));
   expect(isOn("fly"), "clicking the check's icon turns it back on");
-  await settings(names.indexOf("chatFilter")>=0 ? [10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("chatFilter")] : 0);
+  await cat("chatFilter",slotOf("chatFilter"));
   expect(isOn("chatFilter"), "chat filter can be turned on from the GUI");
   { // slow mode clock in the settings page
     const { getSlowMode } = await import("../scripts/moderation/spam.js");
@@ -679,7 +690,7 @@ if (!BETA_MODE) {
     expect(label(st[0].buttons[46]).includes("Slow Mode: §aOFF"), "settings page has a Slow Mode clock (OFF)");
     st=await settings(46);
     expect(getSlowMode()===3 && label(st[1].buttons[46]).includes("3s"), "clicking the clock sets slow mode to 3s");
-    expect(label(st[0].buttons[[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf("spam")]+9]).includes("Mute"), "anti-spam's pane is the mute (yellow) one");
+    expect(label(await sb("spam",9)).includes("Mute"), "anti-spam's pane is the mute (yellow) one");
     await settings(47);
     expect(getSlowMode()===0, "reset to defaults turns slow mode off");
   }
@@ -896,6 +907,8 @@ if (!BETA_MODE) {
   f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)?!x.value:x.value)}));
   const am=f[1]; const fi=am?flyAt(am.controls):-1;
   expect(am?.modal && am.title==="Auto Mod" && fi>=0 && moduleOn("fly")===!was, "Auto Mod: toggles turn checks on and off");
+  { const tg=am.controls.filter(x=>x.type==="toggle"); const heads=tg.filter(x=>x.label.includes("— ")).map(x=>x.label.match(/— (.*?) —/)[1]);
+    expect(heads.join(",")==="Movement checks,Combat checks,Block checks,Item and player checks,Chat checks" && tg[0].label.includes("Movement checks") && tg[0].label.includes("Fly") && tg.some(x=>x.label.includes("Block checks") && x.label.includes("Nuker")) && tg.some(x=>x.label.includes("Chest Stealer")), "Auto Mod (the UI) has the same category headings as the chest GUI"); }
   const pd=am.controls[fi+1];
   expect(pd?.type==="dropdown" && pd.label.includes("Punishment") && pd.items[pd.value]==="Kick" && pd.items.includes("Ban forever") && !pd.items.includes("Mute"), "under each check: a Punishment dropdown on its current setting (fly: Kick)");
   const sp=am.controls.findIndex(x=>x.type==="toggle" && x.label.includes("Anti-Spam"));
@@ -907,8 +920,8 @@ if (!BETA_MODE) {
   // fly → Ban 1 day
   f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)+1?x.items.indexOf("Ban 1 day"):x.value)}));
   expect(moduleConfig("fly").action==="ban" && moduleConfig("fly").banMinutes===1440 && actionLevel("fly")==="ban", "pick Ban 1 day: fly now bans");
-  { const k=shown.length; responses.push({selection:24}); world.afterEvents.itemUse.fire({source:staff,itemStack:new ItemStack("rubedo:gui")}); await tick(6);
-    const sp2=shown[k+1]; const lab=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  { const k=shown.length; responses.push({selection:24},{selection:20}); world.afterEvents.itemUse.fire({source:staff,itemStack:new ItemStack("rubedo:gui")}); await tick(7);
+    const sp2=shown[k+2]; const lab=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
     const flyPane=sp2?.buttons.find(b=>lab(b).includes("Fly") && lab(b).includes("Ban"));
     expect(!!flyPane && lab(flyPane).includes("ban for 1d"), "the chest settings page shows it: Fly's pane says Ban (black) for 1 day"); }
   const cheat=makePlayer("FlyGuy"); join(cheat); run(2); commands.length=0;

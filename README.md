@@ -159,7 +159,11 @@ From weakest to strongest. You can only punish or change players **below** you.
   tablet players are skipped), or more than 3 containers in 1 second; the open is
   cancelled. **Chest stealer** — more than 15 item stacks taken from a container in 1
   second (a fast person shift-clicks about 8–10; picking items up off the ground doesn't
-  count). It's in Rubedo Settings → Auto Mod; the numbers are in Nerd Settings → Check sensitivity.
+  count). It's under Block checks; the numbers are in Nerd Settings → Check sensitivity.
+  **Checks in categories**: the chest GUI's Anti-Cheat Settings now shows 5 categories
+  (Movement, Combat, Block, Item and player, Chat checks); click one to see its checks and
+  switches. So there's room for more checks. Rubedo Settings → Auto Mod has the same
+  category headings.
   **Bug fixes in v2.15.0:**
   * **Under the map**, a hacker could claim to be standing on the ground in the void
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.
@@ -321,7 +325,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `place` | Placing banned blocks, and scaffold (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
-| `chestSteal` | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). Only in Rubedo Settings → Auto Mod | kick at VL 10 |
+| `chestSteal` | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). | kick at VL 10 |
 | `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
 | `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
 
@@ -731,7 +735,7 @@ to see that player's inventory.
    menu, but non-staff lose it automatically.
 2. Hold it and right-click (on mobile, tap). The **main menu** opens:
    * **Inventory Viewer**: the player heads (below)
-   * **Anti-Cheat Settings**: every check with an ON/OFF switch (see below)
+   * **Anti-Cheat Settings**: the checks in categories (movement, combat, blocks, items and players, chat), each with an ON/OFF switch (see below)
    * **Chat**: switch your chat channel (see [Chat channels](#chat-channels-beta-build))
    * **Quick Ban**, **Banned Items** and **Lockdown** (see [below](#lockdown-quick-ban-and-banned-items))
    * **Roles** (name tag, bottom middle): give roles (see [Roles](#roles))
@@ -781,9 +785,19 @@ giving it to you.
 `GUI_LEGEND = false` makes empty slots plain light gray; the colours are in
 `GUI_LEGEND_COLORS`.
 
-**Anti-Cheat Settings** shows each check (fly, speed, reach, combat, nuker,
-illegal items, crasher, gamemode, name spoof, placing, chat filter) with an
-icon and a glass pane under it:
+**Anti-Cheat Settings** shows the checks **grouped into categories**, each with how many
+of its checks are on (it glows when all of them are):
+
+| Category | Checks |
+|---|---|
+| **Movement checks** | Fly (with NoFall / ground spoof and blink), Speed, Phase |
+| **Combat checks** | Reach, Combat (killaura, autoclicker) |
+| **Block checks** | Nuker (with fast break), Placing (with scaffold), Chest Stealer |
+| **Item and player checks** | Illegal Items (CBE), Crasher, Gamemode, Name Spoof |
+| **Chat checks** | Chat Filter, Anti-Spam |
+
+Click a category to open its page (**« Back to categories** takes you back). There, each
+check has an icon and a glass pane under it:
 
 * **Glowing (enchanted) icon** = the check is **ON**. No glow = **OFF**. The name
   also says `[ON]` or `[OFF]`.
@@ -791,9 +805,9 @@ icon and a glass pane under it:
 
   | Pane | Punishment | Checks (default) |
   |---|---|---|
-  | ⬜ white | none: the cheat is just blocked or removed | placing |
+  | ⬜ white | none: the cheat is just blocked or removed | |
   | 🟨 yellow | mute: the message is blocked, then a mute | chat filter, anti-spam |
-  | 🟥 red | kick (they can rejoin) | fly, speed, reach, combat, illegal items, name spoof |
+  | 🟥 red | kick (they can rejoin) | fly, speed, phase, reach, combat, placing, chest stealer, illegal items, name spoof |
   | ⬛ black | ban | crasher, gamemode, nuker |
 
   The colours follow each check's punishment (set in Rubedo Settings → Auto Mod,
