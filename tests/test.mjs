@@ -657,7 +657,7 @@ if (!BETA_MODE) {
   const settings=async(...sel)=>{ const k=shown.length; responses.push({selection:24},...sel.map(x=>({selection:x}))); world.afterEvents.itemUse.fire({source:gm,itemStack:gm.inv[0]}); await tick(sel.length+4); return shown.slice(k+1); };
   let st=await settings();
   const { moduleCategories } = await import("../scripts/gui/chestgui.js");
-  const cats=moduleCategories(); const CS=[20,21,22,23,24,30,31,32]; const SS=[10,11,12,13,14,15,16];
+  const cats=moduleCategories(); const CS=[20,21,22,23,24,30,32,33]; const SS=[10,11,12,13,14,15,16];
   const allMods=Object.keys((await import("../scripts/config.js")).MODULES);
   const catOf=(m)=>cats.find(c=>c.modules.includes(m));
   const catSlot=(m)=>CS[cats.indexOf(catOf(m))];
@@ -688,6 +688,27 @@ if (!BETA_MODE) {
   expect(isOn("fly"), "clicking the check's icon turns it back on");
   await cat("chatFilter",slotOf("chatFilter"));
   expect(isOn("chatFilter"), "chat filter can be turned on from the GUI");
+  { // Utility tools: X-ray detection (Ore Alerts) and Anti-Bot
+    const { oreAlertsOn } = await import("../scripts/moderation/ores.js");
+    const cfgU = await import("../scripts/config.js");
+    const { ADMIN_TAG } = cfgU;
+    st=await settings();
+    expect(label(st[0].buttons[31]).includes("Utility tools") && label(st[0].buttons[31]).includes("(0/2 on)") && label(st[0].buttons[31]).includes("X-ray detection") && label(st[0].buttons[31]).includes("Anti-Bot"), "the Anti-Cheat Settings page has a Utility tools button (0/2 on)");
+    st=await settings(31);
+    expect(label(st[1].buttons[21]).includes("X-ray detection") && label(st[1].buttons[21]).includes("[OFF]") && label(st[1].buttons[21]).includes("Diamond Ore") && label(st[1].buttons[23]).includes("Anti-Bot") && label(st[1].buttons[45]).includes("Back to categories"), "the Utility tools page has X-ray detection (with its ores) and Anti-Bot switches");
+    await settings(31,30);
+    expect(!oreAlertsOn() && label(st[1].buttons[21]).includes("Only Admins"), "staff can see the tools but only Admins can switch them");
+    gm.addTag(ADMIN_TAG);
+    st=await settings(31,30,32);
+    expect(oreAlertsOn() && cfgU.LIVE.antiBot===true && label(st[3].buttons[21]).includes("[ON]") && label(st[3].buttons[23]).includes("[ON]") && op.msgs.some(m=>m.includes("turned Anti-Bot §aON")), "an Admin clicks the switches: Ore Alerts and Anti-Bot turn on (same as in Rubedo Settings)");
+    const { settingsOn } = await import("../scripts/core/nerd.js");
+    expect(settingsOn("general").find(x=>x.prop==="antiBot") && cfgU.LIVE.antiBot, "Anti-Bot from the GUI is the same switch as Nerd Settings → General");
+    st=await settings();
+    expect(label(st[0].buttons[31]).includes("(2/2 on)"), "Utility tools shows 2/2 on");
+    await settings(31,21,23);
+    expect(!oreAlertsOn() && !cfgU.LIVE.antiBot, "clicking again turns them off");
+    gm.removeTag(ADMIN_TAG);
+  }
   { // slow mode clock in the settings page
     const { getSlowMode } = await import("../scripts/moderation/spam.js");
     st=await settings();
@@ -815,8 +836,8 @@ if (!BETA_MODE) {
     expect(staff.ender[0], "...and clicking takes nothing");
     // offline
     const { openEnder } = await import("../scripts/gui/chestgui.js");
-    const ecId=ec.id; leave(ec); openEnder(gm,ecId); await tick(2);
-    expect(gm.msgs.slice(-3).some(m=>m.includes("Ender chests can only be opened while they're online")), "ender chests only open while the player is online");
+    const ecId=ec.id; leave(ec); const mBefore=gm.msgs.length; openEnder(gm,ecId); await tick(2);
+    expect(gm.msgs.slice(mBefore).some(m=>m.includes("Ender chests can only be opened while they're online")), "ender chests only open while the player is online");
     staff.ender[0]=undefined;
     // hacked items are destroyed, not given to staff
     const hk=makePlayer("Hider"); join(hk); run(1); hk.gm="Creative";

@@ -21,6 +21,8 @@ import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
+import { oreAlertsOn, setOreAlerts, trackedOres, oreName } from "../moderation/ores.js";
+import { saveNerd } from "../core/nerd.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -318,7 +320,9 @@ export function moduleCategories() {
   return cats;
 }
 /** Where the categories sit on the Anti-Cheat Settings page */
-const CATEGORY_SLOTS = [20, 21, 22, 23, 24, 30, 31, 32];
+const CATEGORY_SLOTS = [20, 21, 22, 23, 24, 30, 32, 33];
+/** The Utility tools button on the categories page */
+const UTILITY_SLOT = 31;
 /** module icon rows (1 and 3) with their toggles right below (rows 2 and 4) */
 const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 
@@ -369,6 +373,15 @@ function settingsPage(viewer) {
     };
   });
   slots[4] = { name: "§a§lAnti-Cheat Settings", icon: icon("minecraft:comparator", "minecraft:redstone"), lore: ["§7The checks, grouped by category.", "§7Glowing = every check in it is §aON", "", "§7Click a category to turn its", "§7checks on or off.", "§7Same as -module <name> <true|false>"] };
+  const tools = utilityTools();
+  const toolsOn = tools.filter((t) => t.on).length;
+  slots[UTILITY_SLOT] = {
+    name: `§d§lUtility tools §r§7(${toolsOn}/${tools.length} on)`,
+    icon: icon("minecraft:spyglass", "minecraft:compass"),
+    lore: [...tools.map((t) => (t.on ? `§a● ${t.name}` : `§c○ ${t.name} §7(off)`)), "", "§eClick to open"],
+    enchanted: toolsOn === tools.length,
+    action: () => show(viewer, utilityPage(viewer)),
+  };
   slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
   addSettingsFooter(viewer, slots);
   return { title: `${TITLE} §8- Settings`, slots };
@@ -410,6 +423,59 @@ function addSettingsFooter(viewer, slots) {
       openSettings(viewer);
     },
   };
+}
+
+/**
+ * Tools that aren't anti-cheat checks: X-ray detection (Ore Alerts) and
+ * Anti-Bot. The same switches as in Rubedo Settings, so they always match.
+ */
+function utilityTools() {
+  const ores = trackedOres().map(oreName).join(", ") || "none";
+  return [
+    {
+      id: "ores", name: "X-ray detection (Ore Alerts)", icon: "minecraft:diamond_ore", on: oreAlertsOn(),
+      desc: ["Tells staff when someone mines", "lots of rare ores (x-ray hacks).", `§7Ores: §f${ores}`, "§8Change the ores: -gui → Ore Alerts"],
+      set: (/** @type {boolean} */ on) => setOreAlerts(on),
+    },
+    {
+      id: "antiBot", name: "Anti-Bot", icon: "minecraft:iron_bars", on: !!LIVE.antiBot,
+      desc: ["New players type a CAPTCHA code;", "anyone who connects but never", "spawns in (ad bots) is kicked.", "§8More: -gui → Nerd Settings → General"],
+      set: (/** @type {boolean} */ on) => saveNerd({ "general.antiBot": on }),
+    },
+  ];
+}
+
+/** The Utility tools page. @param {Player} viewer @returns {Page} */
+function utilityPage(viewer) {
+  /** @type {(Slot | undefined)[]} */
+  const slots = new Array(SIZE).fill(undefined);
+  for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
+  const admin = isAdmin(viewer);
+  utilityTools().forEach((t, i) => {
+    const at = [21, 23][i];
+    if (at === undefined) return;
+    const toggle = () => {
+      if (!isAdmin(viewer)) return;
+      const now = !utilityTools().find((x) => x.id === t.id)?.on;
+      t.set(now);
+      logAction(viewer.name, `${t.name} ${now ? "on" : "off"}`);
+      alertStaff(`§e${viewer.name}§7 turned ${t.name} ${now ? "§aON" : "§cOFF"}`);
+      show(viewer, utilityPage(viewer));
+    };
+    const status = t.on ? "§a§l● ON §r§7(glowing)" : "§c§l○ OFF §r§7(not glowing)";
+    const click = admin ? (t.on ? "§eClick to turn §cOFF" : "§eClick to turn §aON") : "§8Only Admins can change this";
+    slots[at] = { name: `${t.on ? "§a" : "§c"}§l${t.name} ${t.on ? "§r§a[ON]" : "§r§c[OFF]"}`, icon: icon(t.icon), lore: [status, ...t.desc.map((d) => (d.startsWith("§") ? d : `§7${d}`)), "", click], enchanted: t.on, action: toggle };
+    slots[at + 9] = {
+      name: t.on ? `§a§lON §r§7- ${t.name}` : `§c§lOFF §r§7- ${t.name}`,
+      icon: icon(t.on ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane"),
+      lore: [click],
+      action: toggle,
+    };
+  });
+  slots[4] = { name: "§d§lUtility tools", icon: icon("minecraft:spyglass", "minecraft:compass"), lore: ["§7Tools that aren't anti-cheat checks.", "§7Glowing = §aON§7, no glow = §cOFF", "", "§7Admins click one to turn it on or off.", "§7Same switches as in Rubedo Settings."] };
+  slots[45] = { name: "§e« Back to categories", icon: icon("minecraft:arrow"), action: () => openSettings(viewer) };
+  slots[49] = { name: "§cClose", icon: icon("minecraft:barrier") };
+  return { title: `${TITLE} §8- Utility tools`, slots };
 }
 
 /** One category's checks, with their switches. @param {Player} viewer @param {string} catId @returns {Page} */

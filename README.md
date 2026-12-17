@@ -205,7 +205,10 @@ From weakest to strongest. You can only punish or change players **below** you.
   you **aren't looking at** (3 in a row; phone and tablet players are skipped).
   **Illegal Items (CBE)** **[BETA] part**: removes items with enchantments they could never
   get, like Sharpness on steak or Protection on wheat (enchanted books are fine).
-  **Anti-Bot** (new, Nerd Settings → General, **off by default**): stops ad bots that
+  **Utility tools** (new, chest GUI → Anti-Cheat Settings): a button under the check
+  categories with switches for **X-ray detection (Ore Alerts)** and **Anti-Bot**, the same
+  switches as in Rubedo Settings. Admins can switch them; staff can look.
+  **Anti-Bot** (new, Nerd Settings → General or chest GUI → Utility tools, **off by default**): stops ad bots that
   connect to your world without ever spawning in (they aren't in the player list) and spam
   chat. Anyone who connects but doesn't spawn in within **90 seconds** is kicked. New
   players get a **CAPTCHA**: a 4-digit code to type in a box (or in chat on the beta build)
