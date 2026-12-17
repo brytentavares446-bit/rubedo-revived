@@ -266,7 +266,7 @@ From weakest to strongest. You can only punish or change players **below** you.
   **Illegal Items (CBE)** **[BETA] part**: removes items with enchantments they could never
   get, like Sharpness on steak or Protection on wheat (enchanted books are fine).
   **Utility tools** (new, chest GUI → Anti-Cheat Settings): a button under the check
-  categories with switches for **X-ray detection (Ore Alerts)** and **Anti-Bot**, the same
+  categories with switches for **X-ray detection (Ore Alerts)**, **Anti-Bot** and **Anti-Grief [BETA]**, the same
   switches as in Rubedo Settings. Admins can switch them; staff can look.
   **Anti-Bot** (new, Nerd Settings → General or chest GUI → Utility tools, **off by default**): stops ad bots that
   connect to your world without ever spawning in (they aren't in the player list) and spam

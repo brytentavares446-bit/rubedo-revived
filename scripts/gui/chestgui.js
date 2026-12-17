@@ -1,6 +1,6 @@
 import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES, LIVE, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS, BETA_CHECKS, betaNote } from "../config.js";
+import { PREFIX, VERSION, MODULES, LIVE, ANTI_GRIEF, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS, BETA_CHECKS, betaNote } from "../config.js";
 import { moduleConfig, isStaff, isAdmin, isTrusted, isOperator, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
 import { ban, unban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
@@ -443,6 +443,11 @@ function utilityTools() {
       desc: ["New players type a CAPTCHA code;", "anyone who connects but never", "spawns in (ad bots) is kicked.", "§8More: -gui → Nerd Settings → General"],
       set: (/** @type {boolean} */ on) => saveNerd({ "general.antiBot": on }),
     },
+    {
+      id: "antiGrief", name: "Anti-Grief", icon: "minecraft:tnt", on: !!ANTI_GRIEF.enabled,
+      desc: ["§e[BETA] §7New, may still have bugs.", "Explosions: explode and break", "blocks switches per thing, block", "lists, explosives for Admins only.", "Regions have their own.", "§8Switches: -gui → Anti-Grief"],
+      set: (/** @type {boolean} */ on) => saveNerd({ "antiGrief.enabled": on }),
+    },
   ];
 }
 
@@ -453,7 +458,7 @@ function utilityPage(viewer) {
   for (let i = 0; i < SIZE; i++) slots[i] = { name: "§r", icon: GLASS() };
   const admin = isAdmin(viewer);
   utilityTools().forEach((t, i) => {
-    const at = [21, 23][i];
+    const at = [20, 22, 24][i];
     if (at === undefined) return;
     const toggle = () => {
       if (!isAdmin(viewer)) return;

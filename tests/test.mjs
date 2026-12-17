@@ -696,20 +696,24 @@ if (!BETA_MODE) {
     const cfgU = await import("../scripts/config.js");
     const { ADMIN_TAG } = cfgU;
     st=await settings();
-    expect(label(st[0].buttons[31]).includes("Utility tools") && label(st[0].buttons[31]).includes("(0/2 on)") && label(st[0].buttons[31]).includes("X-ray detection") && label(st[0].buttons[31]).includes("Anti-Bot"), "the Anti-Cheat Settings page has a Utility tools button (0/2 on)");
+    expect(label(st[0].buttons[31]).includes("Utility tools") && label(st[0].buttons[31]).includes("(0/3 on)") && label(st[0].buttons[31]).includes("X-ray detection") && label(st[0].buttons[31]).includes("Anti-Bot"), "the Anti-Cheat Settings page has a Utility tools button (0/3 on)");
     st=await settings(31);
-    expect(label(st[1].buttons[21]).includes("X-ray detection") && label(st[1].buttons[21]).includes("[OFF]") && label(st[1].buttons[21]).includes("Diamond Ore") && label(st[1].buttons[23]).includes("Anti-Bot") && label(st[1].buttons[45]).includes("Back to categories"), "the Utility tools page has X-ray detection (with its ores) and Anti-Bot switches");
-    await settings(31,30);
-    expect(!oreAlertsOn() && label(st[1].buttons[21]).includes("Only Admins"), "staff can see the tools but only Admins can switch them");
+    expect(label(st[1].buttons[20]).includes("X-ray detection") && label(st[1].buttons[20]).includes("[OFF]") && label(st[1].buttons[20]).includes("Diamond Ore") && label(st[1].buttons[22]).includes("Anti-Bot") && label(st[1].buttons[45]).includes("Back to categories"), "the Utility tools page has X-ray detection (with its ores) and Anti-Bot switches");
+    expect(label(st[1].buttons[24]).includes("Anti-Grief") && label(st[1].buttons[24]).includes("[OFF]") && label(st[1].buttons[24]).includes("[BETA]"), "…and Anti-Grief [BETA] (off by default)");
+    await settings(31,29);
+    expect(!oreAlertsOn() && label(st[1].buttons[20]).includes("Only Admins"), "staff can see the tools but only Admins can switch them");
     gm.addTag(ADMIN_TAG);
-    st=await settings(31,30,32);
-    expect(oreAlertsOn() && cfgU.LIVE.antiBot===true && label(st[3].buttons[21]).includes("[ON]") && label(st[3].buttons[23]).includes("[ON]") && op.msgs.some(m=>m.includes("turned Anti-Bot §aON")), "an Admin clicks the switches: Ore Alerts and Anti-Bot turn on (same as in Rubedo Settings)");
+    st=await settings(31,29,31);
+    expect(oreAlertsOn() && cfgU.LIVE.antiBot===true && label(st[3].buttons[20]).includes("[ON]") && label(st[3].buttons[22]).includes("[ON]") && op.msgs.some(m=>m.includes("turned Anti-Bot §aON")), "an Admin clicks the switches: Ore Alerts and Anti-Bot turn on (same as in Rubedo Settings)");
     const { settingsOn } = await import("../scripts/core/nerd.js");
     expect(settingsOn("general").find(x=>x.prop==="antiBot") && cfgU.LIVE.antiBot, "Anti-Bot from the GUI is the same switch as Nerd Settings → General");
     st=await settings();
-    expect(label(st[0].buttons[31]).includes("(2/2 on)"), "Utility tools shows 2/2 on");
-    await settings(31,21,23);
-    expect(!oreAlertsOn() && !cfgU.LIVE.antiBot, "clicking again turns them off");
+    st=await settings(31,24);
+    expect(cfgU.ANTI_GRIEF.enabled && label(st[2].buttons[24]).includes("[ON]"), "an Admin clicks Anti-Grief: it turns on (same switch as Rubedo Settings → Anti-Grief)");
+    st=await settings();
+    expect(label(st[0].buttons[31]).includes("(3/3 on)"), "Utility tools shows 3/3 on");
+    await settings(31,20,22,24);
+    expect(!oreAlertsOn() && !cfgU.LIVE.antiBot && !cfgU.ANTI_GRIEF.enabled, "clicking again turns them off");
     gm.removeTag(ADMIN_TAG);
   }
   { // slow mode clock in the settings page
