@@ -53,6 +53,11 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   join (once they've finished loading) and **every 10 minutes**. Existing worlds with
   staff stay enabled. Afterwards, Owners/Admins see the self-check when they join, and in
   **Rubedo Settings → Self-check**. See [Step 1 and the self-check](#step-1-and-the-self-check).
+  **Regions in the menu** (Rubedo Settings → Regions, Admins and up): make a region by
+  standing on two corners (no typing coordinates), see who made it and who's inside,
+  and flip a switch (with a picture) for each thing members may do inside: **mining,
+  placing, doors & switches, containers, using blocks, PvP, explosions (TNT)**. Every
+  region has its own switches. See [Regions](#regions).
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
   inventory or ender chest, kick, ban, mute, freeze, clear flags, change their
@@ -417,6 +422,32 @@ freezes, sky jail, and who gave them). **Clear all** is at the top of the list a
 this player's history** at the top of a player's page (both ask first, Admins and up;
 bans and roles aren't touched). It keeps the last 300 players and saves about once a
 minute, so it doesn't cause lag.
+
+## Regions
+
+Protected areas (full height) where members can only do what you allow. **Staff and
+higher can always build inside.** Manage them in **Rubedo Settings → Regions** (Admins
+and up), or with the `-region` commands.
+
+* **Make one without typing coordinates:** tap **+ Make a region** where you stand
+  (corner 1), walk to the opposite corner, tap **Set corner 2 here** and give it a name.
+* The list shows each region's size, **how many players are inside** and **who made it**.
+  **Region I'm standing in** jumps straight to the one you're in.
+* Each region has **its own switches** (changing one region never changes another):
+
+| Switch | Picture | Default | What it allows members to do |
+|---|---|---|---|
+| Mining | pickaxe | blocked | break blocks |
+| Placing | bricks | blocked | place blocks |
+| Doors & switches | door | allowed | doors, trapdoors, buttons, levers, gates |
+| Containers | chest | allowed | chests, barrels, furnaces, hoppers… |
+| Using blocks | crafting table | blocked | crafting tables, anvils, beds, using items on blocks… |
+| PvP | sword | blocked | players hurting players |
+| Explosions | TNT | blocked | TNT and creepers destroying blocks inside |
+
+* **Teleport there**, and **Delete** (asks first). Making, changing and deleting regions
+  goes in the **Admin Log**.
+* Regions made before v2.15.0 get the new switches with their defaults.
 
 ## Step 1 and the self-check
 
