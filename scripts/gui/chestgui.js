@@ -284,6 +284,7 @@ export const MODULE_INFO = {
   crasher: { icon: "minecraft:tnt", name: "Crasher", desc: ["Catches teleports to huge coordinates", "used to crash servers"] },
   fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"] },
   speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
+  phase: { icon: "minecraft:ender_eye", name: "Phase", desc: ["Moving through solid blocks", "(noclip; sets you back)"] },
   gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
   nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Fake or invalid names (Toolbox", "spoof, duplicates), on join"] },
   nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking blocks too fast,", "and instant break (fast break)"] },

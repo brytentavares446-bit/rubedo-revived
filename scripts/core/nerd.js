@@ -88,6 +88,7 @@ const SETTINGS = [
   { key: "combat.maxAngle", page: "sensitivity", label: "Killaura: max hit angle (degrees)", kind: "int", obj: COMBAT, prop: "maxAngle", min: 60, max: 180 },
   { key: "nuker.breakTime", page: "sensitivity", label: "Nuker: fastest break (ms)", kind: "int", obj: LIVE, prop: "impossibleBreakTime", min: 20, max: 300 },
   { key: "crasher.maxCoordinate", page: "sensitivity", label: "Crasher: coordinate limit", kind: "int", obj: MODULES.crasher, prop: "maxCoordinate", min: 30000, max: 30000000, hint: "Typed, not a slider" },
+  { key: "phase.ticks", page: "sensitivity", label: "Phase: ticks moving inside solid blocks before it counts", kind: "int", obj: MOVEMENT, prop: "phaseTicks", min: 1, max: 20 },
   { key: "fastBreak.percent", page: "sensitivity", label: "Fast break: flag a block broken in less than this % of the time it should take", kind: "int", obj: FAST_BREAK, prop: "percent", min: 0, max: 90, hint: "0 = off" },
   { key: "fastBreak.buffer", page: "sensitivity", label: "Fast break: fast breaks in a row before it counts", kind: "int", obj: FAST_BREAK, prop: "buffer", min: 1, max: 10 },
   { key: "scaffold.maxLookAngle", page: "sensitivity", label: "Scaffold: max degrees between where they look and the block they place", kind: "int", obj: SCAFFOLD, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },

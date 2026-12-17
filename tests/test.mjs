@@ -1902,4 +1902,32 @@ if (!BETA_MODE) {
   expect(!logs.some(l=>l.includes("JumpTower failed fly")), "jump-towering isn't flagged as fly (rose 1.75 blocks)");
   leave(tw);
 }
+// ── Phase (noclip) and the void
+{
+  const { MODULES: M2 } = await import("../scripts/config.js");
+  const { MODULE_INFO } = await import("../scripts/gui/chestgui.js");
+  expect("phase" in M2 && M2.phase.action==="kick" && M2.phase.vl===20 && MODULE_INFO.phase?.name==="Phase", "Phase is its own module (in the GUI and the UI module lists), kick at 20");
+  // walking through a stone wall
+  for(let z=29003;z<=29007;z++){ setBlock(29000,64,z,"minecraft:stone"); setBlock(29000,65,z,"minecraft:stone"); }
+  const nc=makePlayer("Noclip"); join(nc); nc.location={x:29000.5,y:64,z:29000.5}; run(45);
+  run(25,()=>{nc.location={...nc.location,z:nc.location.z+0.3}});
+  expect(logs.some(l=>l.includes("Noclip failed phase (moving inside stone for 3 ticks)")) && nc.tp>0, "phase: walking through a wall is flagged and set back");
+  // walking along a wall (touching it) is fine
+  const wk=makePlayer("WallHugger"); join(wk); wk.location={x:29001.5,y:64,z:29002.5}; run(45);
+  run(15,()=>{wk.location={...wk.location,z:wk.location.z+0.25}});
+  expect(!logs.some(l=>l.includes("WallHugger failed")), "walking right next to a wall is fine");
+  // stuck in a block after joining, then pushed out: not phase
+  const st=makePlayer("StuckGuy"); st.location={x:29010.5,y:63.0,z:29010.5}; join(st); run(45);
+  run(12,()=>{st.location={...st.location,y:Math.min(64,st.location.y+0.1)}});
+  expect(!logs.some(l=>l.includes("StuckGuy failed phase")), "stuck in a block (joined inside one) and pushed out isn't phase");
+  // the void: "on the ground" below the bottom of the world
+  const vd=makePlayer("VoidWalker"); join(vd); vd.location={x:29020.5,y:-70,z:29020.5}; run(45);
+  run(20,()=>{vd.location={...vd.location,x:vd.location.x+0.2}});
+  expect(logs.some(l=>l.includes("VoidWalker failed fly (ground spoof")), "under the map: claiming to be on the ground in the void is caught");
+  // staff are never checked
+  const sv=staff.location; staff.location={x:29000.5,y:64,z:29000.5}; run(45);
+  run(25,()=>{staff.location={...staff.location,z:staff.location.z+0.3}});
+  expect(!logs.some(l=>l.includes(staff.name+" failed phase")), "staff are never checked for phase"); staff.location=sv;
+  for(const p of [nc,wk,st,vd]) leave(p);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

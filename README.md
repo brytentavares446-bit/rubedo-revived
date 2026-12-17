@@ -147,7 +147,16 @@ From weakest to strongest. You can only punish or change players **below** you.
   is cancelled, and 2 in a row are flagged (*"fast break: stone in 0.10s, needs 1.15s"*).
   Real instant mining (like Efficiency V + Haste II on stone) is legit and never flagged.
   Change it in Nerd Settings → Check sensitivity.
+  **Phase** (new module, in the chest GUI and in Rubedo Settings, on by default): catches
+  noclip and phase hacks. Moving inside full solid blocks (stone, dirt, ores, logs,
+  planks…) for 3 ticks in a row sets you back to the last safe spot; kicked at 20. Only
+  real full blocks count (never slabs, stairs, fences, doors, trapdoors, glass, plants),
+  only the middle of your body is checked (so walls and crawling are fine), and being
+  pushed out of a block you got stuck in never counts. Change it in Nerd Settings →
+  Check sensitivity.
   **Bug fixes in v2.15.0:**
+  * **Under the map**, a hacker could claim to be standing on the ground in the void
+    and fly around forever. Below the bottom of the world now counts as air, so it's caught.
   * **Jump-towering** (placing blocks under yourself while jumping) could be flagged as
     fly (*"rose 1.75 blocks"*). A block placed under your own feet now counts as new ground.
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
@@ -299,6 +308,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
 | `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
+| `phase` | Noclip / phase: moving through full solid blocks (walking into them from open air, or from one into another; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
 | `nuker` | Breaking faster than 70 ms or >15/s, fast break (a block broken in less than half the time it should take), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
@@ -478,7 +488,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, phase ticks, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |

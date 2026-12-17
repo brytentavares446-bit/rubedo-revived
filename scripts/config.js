@@ -139,6 +139,8 @@ export const MODULES = {
   crasher: { enabled: true, action: "ban", vl: 1, banMinutes: 0, maxCoordinate: 1_000_000 },
   fly: { enabled: true, action: "kick", vl: 30, damageOnSetback: false },
   speed: { enabled: true, action: "kick", vl: 40 },
+  // Noclip / phase: moving through solid blocks. Sets you back, kicked after 20.
+  phase: { enabled: true, action: "kick", vl: 20 },
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
@@ -202,6 +204,7 @@ export const MOVEMENT = {
   hoverTicks: 12,
   groundSpoofBuffer: 12,
   maxTickDistance: 4,
+  phaseTicks: 3, // ticks moving inside solid blocks before it counts as phase
 };
 
 /** Combat tuning */

@@ -15,6 +15,8 @@ import { isFrozen } from "../moderation/freeze.js";
  *          claiming to be on the ground over air (NoFall / ground spoof),
  *          blinking / short teleports
  *   speed: horizontal speed averaged over 5 ticks
+ *   phase: moving while your body is inside full solid blocks (noclip),
+ *          MOVEMENT.phaseTicks ticks in a row
  * Like the original, cheaters get teleported back to their last grounded
  * location (optionally with damage).
  * --------------------------------------------------------------------------
@@ -26,7 +28,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
 /**
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
- *   ignoreUntil: number, speedBuf: number, spoofBuf: number, airTicks: number, groundY?: number,
+ *   ignoreUntil: number, speedBuf: number, phaseBuf: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
@@ -36,7 +38,7 @@ const states = new Map();
 function getState(player) {
   let s = states.get(player.id);
   if (!s) {
-    s = { hist: [], ignoreUntil: system.currentTick + 40, speedBuf: 0, spoofBuf: 0, airTicks: 0, hover: 0,
+    s = { hist: [], ignoreUntil: system.currentTick + 40, speedBuf: 0, phaseBuf: 0, spoofBuf: 0, airTicks: 0, hover: 0,
       lastIce: -1e9, bounceUntil: -1e9, lastHurt: -1e9, lastPearl: -1e9, lastLaunch: -1e9 };
     states.set(player.id, s);
   }
@@ -52,11 +54,57 @@ function blockAt(dim, x, y, z) {
   }
 }
 
+/**
+ * Full solid blocks you can't be inside. Only blocks known to be full cubes:
+ * slabs, stairs, fences, doors, trapdoors, panes, plants, snow layers, and
+ * blocks you sink into (mud, soul sand) or that fall on you (sand, gravel)
+ * are never counted.
+ */
+const SOLID = new Set([
+  "stone", "cobblestone", "mossy_cobblestone", "deepslate", "cobbled_deepslate", "granite", "diorite", "andesite",
+  "polished_granite", "polished_diorite", "polished_andesite", "tuff", "calcite", "smooth_stone", "stone_bricks",
+  "mossy_stone_bricks", "cracked_stone_bricks", "deepslate_bricks", "deepslate_tiles", "polished_deepslate", "bricks",
+  "sandstone", "red_sandstone", "netherrack", "nether_bricks", "end_stone", "blackstone", "polished_blackstone", "basalt",
+  "polished_basalt", "smooth_basalt", "obsidian", "crying_obsidian", "bedrock", "dirt", "coarse_dirt", "rooted_dirt",
+  "grass_block", "mycelium", "podzol", "clay", "packed_mud", "mud_bricks", "iron_block", "gold_block", "diamond_block",
+  "emerald_block", "lapis_block", "redstone_block", "coal_block", "copper_block", "netherite_block", "ancient_debris",
+  "amethyst_block", "prismarine", "quartz_block", "terracotta", "crafting_table", "bookshelf", "pumpkin", "melon_block",
+  "packed_ice", "blue_ice", "snow", "glowstone", "crimson_nylium", "warped_nylium", "magma", "dripstone_block",
+]);
+/** @param {string | undefined} typeId */
+export function isFullSolid(typeId) {
+  if (!typeId) return false;
+  const id = typeId.replace("minecraft:", "");
+  if (SOLID.has(id)) return true;
+  if (/slab|stairs|wall|fence|door|pane|button|plate|sign|carpet|leaves|glass/.test(id)) return false;
+  return /_ore$|_(log|wood|planks|hyphae)$|^(stripped_)?(crimson|warped)_stem$|_concrete$|_wool$|_terracotta$/.test(id);
+}
+
+/**
+ * The full solid block the player's body is inside, if any. Checks the
+ * center of the body low down, so standing against walls or crawling under
+ * trapdoors never counts. @param {Player} player
+ */
+function insideBlock(player) {
+  const { x, y, z } = player.location;
+  for (const dy of [0.2, 0.5]) {
+    const b = blockAt(player.dimension, x, y + dy, z);
+    if (b && isFullSolid(b.typeId)) return b;
+  }
+  return undefined;
+}
+
 /** @param {Player} player */
 function supported(player) {
   const { x, y, z } = player.location;
   const r = 0.35;
+  /** Below the bottom of the world is the void, not ground (Minecraft gives back nothing there) */
+  let minY = -64;
+  try {
+    minY = player.dimension.heightRange.min;
+  } catch {}
   for (const dy of [0.05, 0.55]) {
+    if (y - dy < minY) continue;
     for (const [ox, oz] of [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]]) {
       const b = blockAt(player.dimension, x + ox, y - dy, z + oz);
       if (!b || (!b.isAir && !b.isLiquid)) return true;
@@ -77,6 +125,11 @@ function reset(s, loc, dim, now) {
   s.airTicks = 0;
   s.hover = 0;
   s.groundY = loc.y;
+  // After a teleport or join, being inside a block is "stuck", not phase
+  s.phaseBuf = 0;
+  s.wasInside = true;
+  s.phaseEntered = false;
+  s.phaseBlocks?.clear();
 }
 
 /**
@@ -95,6 +148,9 @@ function setback(player, s) {
   s.hist = [];
   s.airTicks = 0;
   s.hover = 0;
+  s.phaseBuf = 0;
+  s.phaseEntered = false;
+  s.phaseBlocks?.clear();
   s.groundY = undefined;
   const target = s.safe;
   if (!target) return;
@@ -107,7 +163,7 @@ function setback(player, s) {
   }
 }
 
-/** @param {Player} player @param {"fly"|"speed"} module @param {string} detail @param {MoveState} s */
+/** @param {Player} player @param {"fly"|"speed"|"phase"} module @param {string} detail @param {MoveState} s */
 function fail(player, module, detail, s, weight = 1) {
   flag(player, module, detail, weight);
   setback(player, s);
@@ -159,6 +215,31 @@ function check(player) {
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
   }
 
+  // Phase / noclip: moving while inside full solid blocks. It only counts if
+  // they walked into solid blocks from open air, or moved from one solid
+  // block into another. Being pushed out of a block you got stuck in (a
+  // teleport, a world edit, joining inside one) never counts.
+  const insideB = insideBlock(player);
+  const inside = insideB?.typeId;
+  if (insideB && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100) {
+    const moving = h > 0.05 || Math.abs(dy) > 0.05;
+    const l = insideB.location;
+    if (moving) {
+      if (!s.wasInside) s.phaseEntered = true;
+      (s.phaseBlocks ??= new Set()).add(`${l.x},${l.y},${l.z}`);
+      if ((s.phaseEntered || s.phaseBlocks.size >= 2) && ++s.phaseBuf >= M.phaseTicks) {
+        const ticks = s.phaseBuf;
+        s.wasInside = true;
+        return fail(player, "phase", `moving inside ${insideB.typeId.replace("minecraft:", "").replace(/_/g, " ")} for ${ticks} ticks`, s, 2);
+      }
+    }
+  } else {
+    s.phaseBuf = 0;
+    s.phaseEntered = false;
+    s.phaseBlocks?.clear();
+  }
+  s.wasInside = !!insideB;
+
   // Speed
   s.hist.push({ x: loc.x, z: loc.z, t: now });
   while (s.hist.length > WINDOW + 1) s.hist.shift();
@@ -188,7 +269,7 @@ function check(player) {
       s.airTicks = 0;
       s.hover = 0;
       s.groundY = loc.y;
-      s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
+      if (!inside) s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
     }
     return;
   }
