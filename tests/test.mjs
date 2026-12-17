@@ -1852,6 +1852,16 @@ if (!BETA_MODE) {
   const lg=makePlayer("Builder"); join(lg); lg.location={x:21000.5,y:64,z:21000.5}; run(2);
   for(let i=0;i<8;i++){ const t={x:21000,y:63,z:21000+i}; lookAt(lg,t); place(lg,t.x,t.y,t.z); lg.location={...lg.location,z:lg.location.z+1}; run(5); }
   expect(!gv(lg).place, "normal bridging (looking at the block, 4 a second) is fine");
+  // silent rotation: the head turns to the block only for the tick it's placed
+  const sn=makePlayer("SnapScaffold"); join(sn); sn.location={x:20500.5,y:64,z:20500.5}; sn.view={x:0,y:0,z:1}; run(4);
+  const snapB=[];
+  for(let i=0;i<4;i++){ const t={x:20500,y:63,z:20500+i}; sn.location={x:20500.5,y:64,z:20500.5+i}; run(3); lookAt(sn,t); snapB.push(place(sn,t.x,t.y,t.z)); sn.view={x:0,y:0,z:1}; run(4); }
+  expect(snapB.some(b=>b.typeId==="minecraft:air") && logs.some(l=>l.includes("SnapScaffold failed place [BETA] (scaffold: head snapped to the block only while placing")), "scaffold: a head that snaps to the block only while placing (silent rotation) is caught");
+  // legit: looking down at the blocks the whole time while bridging
+  const lb=makePlayer("LegitBridger"); join(lb); lb.location={x:20600.5,y:64,z:20600.5}; run(4);
+  for(let i=0;i<6;i++){ const t={x:20600,y:63,z:20600+i}; lb.location={x:20600.5,y:64,z:20600.5+i}; lookAt(lb,t); run(3); place(lb,t.x,t.y,t.z); run(4); }
+  expect(!logs.some(l=>l.includes("LegitBridger failed")), "legit bridging (looking down at the block the whole time) isn't a snap");
+  leave(sn); leave(lb);
   // touch controls: tapping without aiming isn't counted
   const tp=makePlayer("PhoneGuy"); tp.inputInfo={lastInputModeUsed:"Touch"}; join(tp); tp.location={x:22000.5,y:64,z:22000.5}; tp.view={x:0,y:0,z:1}; run(2);
   for(let i=0;i<5;i++){ place(tp,22000,63,22000+i); run(10); }

@@ -142,7 +142,8 @@ From weakest to strongest. You can only punish or change players **below** you.
   **Scaffold detection** (in the **Placing** check): placing blocks under your feet
   while looking more than 70° away from them (3 in a row; touch players are skipped),
   bridging more than 10 blocks a second, or towering straight up more than 4 blocks a
-  second. The block is removed and the player is flagged; Placing now **kicks at 20**
+  second, or a head that **snaps** to the block only for the moment it's placed (scaffold
+  hacks secretly turn your head). The block is removed and the player is flagged; Placing now **kicks at 20**
   (it used to only remove banned blocks). The numbers are in Nerd Settings → Check sensitivity.
   **Fast break** (in the **Nuker** check): instant-break hacks. Rubedo notes when you
   start hitting a block and works out how long it should take (the block, your tool,

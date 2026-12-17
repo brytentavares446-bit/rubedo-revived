@@ -53,6 +53,37 @@ export function usesTouch(p) {
   }
 }
 
+/** Degrees between a view direction from `e` and the middle of block `b` */
+function angleFrom(e, d, b) {
+  const v = { x: b.x + 0.5 - e.x, y: b.y + 0.5 - e.y, z: b.z + 0.5 - e.z };
+  const len = Math.hypot(v.x, v.y, v.z) * Math.hypot(d.x, d.y, d.z);
+  if (!len) return 0;
+  return (Math.acos(Math.max(-1, Math.min(1, (v.x * d.x + v.y * d.y + v.z * d.z) / len))) * 180) / Math.PI;
+}
+
+/**
+ * Where each player looked in the last few ticks. Scaffold hacks turn the
+ * head toward the block for just the tick they place, then turn it back
+ * ("silent rotation"): looking away just before and just after is a snap.
+ * @type {Map<string, {t: number, e: import("@minecraft/server").Vector3, d: import("@minecraft/server").Vector3}[]>}
+ */
+const views = new Map();
+system.runInterval(() => {
+  if (!moduleOn("place")) return;
+  const t = system.currentTick;
+  for (const p of world.getPlayers()) {
+    try {
+      const h = views.get(p.id) ?? [];
+      h.push({ t, e: p.getHeadLocation(), d: p.getViewDirection() });
+      while (h.length > 6) h.shift();
+      views.set(p.id, h);
+    } catch {}
+  }
+}, 1);
+world.afterEvents.playerLeave.subscribe(({ playerId }) => views.delete(playerId));
+/** The view closest to `t` ticks (at or before it) @param {string} id @param {number} t */
+const viewAt = (id, t) => [...(views.get(id) ?? [])].reverse().find((v) => v.t <= t);
+
 /** Degrees between where they look and the middle of the block. @param {import("@minecraft/server").Player} p @param {import("@minecraft/server").Vector3} b */
 export function lookAngle(p, b) {
   const e = p.getHeadLocation();
@@ -75,16 +106,36 @@ world.afterEvents.playerPlaceBlock.subscribe(({ block, player }) => {
   /** @type {string | undefined} */
   let why;
 
+  const underFeet = b.y < loc.y - 0.5 && b.y >= loc.y - 2.5 && Math.abs(b.x + 0.5 - loc.x) < 1.6 && Math.abs(b.z + 0.5 - loc.z) < 1.6;
+  const st = /** @type {ScaffoldState} */ (s);
+
   // 1. Not looking at it (skipped for touch controls)
   if (!usesTouch(player)) {
     const angle = lookAngle(player, b);
     if (angle > SCAFFOLD.maxLookAngle) {
       if (++s.look >= SCAFFOLD.lookBuffer) why = `placed a block ${Math.round(angle)}° away from where they look`;
+    } else if (underFeet && SCAFFOLD.maxLookAngle < 180) {
+      // Looked at it: was it a snap? Check just before and (2 ticks) after.
+      const before = viewAt(player.id, now - 2);
+      const id = block.typeId;
+      system.runTimeout(() => {
+        if (!isValid(player)) return;
+        const after = viewAt(player.id, now + 2);
+        if (!before || !after || after.t <= now) return;
+        const a1 = angleFrom(before.e, before.d, b), a2 = angleFrom(after.e, after.d, b);
+        if (a1 > SCAFFOLD.maxLookAngle && a2 > SCAFFOLD.maxLookAngle) {
+          if (++st.look >= SCAFFOLD.lookBuffer) {
+            try {
+              if (block.typeId === id) block.setType("minecraft:air");
+            } catch {}
+            flag(player, "place", `scaffold: head snapped to the block only while placing (${Math.round(a1)}° away before, ${Math.round(a2)}° after)`);
+          }
+        } else st.look = Math.max(0, st.look - 1);
+      }, 2);
     } else s.look = Math.max(0, s.look - 1);
   }
 
   // 2 + 3. Under their own feet: bridging and towering speed
-  const underFeet = b.y < loc.y - 0.5 && b.y >= loc.y - 2.5 && Math.abs(b.x + 0.5 - loc.x) < 1.6 && Math.abs(b.z + 0.5 - loc.z) < 1.6;
   if (underFeet) {
     s.under = s.under.filter((u) => now - u.t < 20);
     s.under.push({ t: now, x: b.x, y: b.y, z: b.z });
