@@ -113,7 +113,7 @@ export function openSettingsMenu(player) {
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
   buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
-  if (admin) buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, "textures/ui/rubedo_crown", () => openOperators(player)]);
+  if (admin) buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, crownIcon(), () => openOperators(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -1143,6 +1143,9 @@ function openRegion(player, key) {
 
 // ── Operators (Admins and up) ────────────────────────────────────────
 
+/** The crown, or a pig wearing it for Techno fans (Nerd Settings → General). */
+const crownIcon = () => (LIVE.technoFan ? "textures/ui/rubedo_crown_pig" : "textures/ui/rubedo_crown");
+
 /** The two operator switches, also in Nerd Settings → General. @param {Player} player */
 function openOperators(player) {
   if (!isAdmin(player)) return openSettingsMenu(player);
@@ -1169,7 +1172,7 @@ function openOperators(player) {
     openOperators(player);
   };
   menu(player, "Operators", body, [
-    [`Take operator away from Members: ${LIVE.deopMembers ? "§aON" : "§cOFF"}\n§8Only Staff and higher may be operators`, "textures/ui/rubedo_crown", () => flip("general.deopMembers", "take operator away from Members")],
+    [`Take operator away from Members: ${LIVE.deopMembers ? "§aON" : "§cOFF"}\n§8Only Staff and higher may be operators`, crownIcon(), () => flip("general.deopMembers", "take operator away from Members")],
     [`Anti-cheat checks operators: ${LIVE.checkOperators ? "§aON" : "§cOFF"}\n§8Operators with the Member role`, "textures/items/iron_sword", () => flip("general.checkOperators", "anti-cheat checks operators")],
     [BACK, "textures/items/arrow", () => openSettingsMenu(player)],
   ]);

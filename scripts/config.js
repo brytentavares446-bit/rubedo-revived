@@ -330,6 +330,8 @@ export const LIVE = {
   operatorsAreStaff: OPERATORS_ARE_STAFF,
   checkOperators: CHECK_OPERATORS,
   deopMembers: DEOP_MEMBERS,
+  // A little secret in Nerd Settings → General: the crown icon becomes a pig wearing it
+  technoFan: false,
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };
