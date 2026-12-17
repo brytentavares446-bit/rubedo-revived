@@ -31,7 +31,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, knocked?: number, knockLen?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 /**
@@ -409,7 +409,10 @@ function check(player) {
   const gliding = player.isGliding;
   const inWater = player.isInWater || player.isSwimming;
   const climbing = player.isClimbing;
-  const recentHurt = now - s.lastHurt < 40;
+  // Knocked back (a hit, TNT, end crystal, wind charge, fishing rod): skipped
+  // until they land again, however long they fly (10s at most)
+  if (s.knocked !== undefined && (now - s.knocked > (s.knockLen ?? 200) || (player.isOnGround && now - s.knocked > 5))) s.knocked = undefined;
+  const recentHurt = now - s.lastHurt < 40 || s.knocked !== undefined;
   const recentLaunch = now - s.lastLaunch < 80;
   const belowId = blockAt(dim, loc.x, loc.y - 0.2, loc.z)?.typeId ?? "";
   const feetId = blockAt(dim, loc.x, loc.y + 0.1, loc.z)?.typeId ?? "";
@@ -418,7 +421,7 @@ function check(player) {
 
   // Blink / teleport
   if (flyOn) {
-    const limit = (gliding ? M.maxTickDistance * 2 : M.maxTickDistance) + lagAllowance;
+    const limit = (gliding || recentHurt ? M.maxTickDistance * 2 : M.maxTickDistance) + lagAllowance;
     if (h > limit || dy > 5) {
       if (now - (s.lastChorus ?? -1e9) < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
       // Their ender pearl landed here (however long it took: water, PvP...)
@@ -634,6 +637,72 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
   const s = getState(/** @type {Player} */ (hurtEntity));
   s.lastHurt = system.currentTick;
   if (String(damageSource?.cause) === "fall") s.lastFallHurt = system.currentTick;
+  else knock(s, String(damageSource?.cause) === "entityAttack" ? 60 : 200);
+});
+
+/** Skip the air checks until they land (at most len ticks) @param {MoveState} s @param {number} len */
+function knock(s, len) {
+  const now = system.currentTick;
+  // a new push never shortens a longer one still going
+  if (s.knocked !== undefined && now - s.knocked < (s.knockLen ?? 0) && s.knocked + (s.knockLen ?? 0) > now + len) return;
+  s.knocked = now;
+  s.knockLen = len;
+}
+
+/** Everyone within r blocks of a spot gets knocked (explosions, wind charges) @param {string} dimId @param {V3} at @param {number} r @param {number} [len] */
+function knockNear(dimId, at, r, len = 200) {
+  for (const p of world.getPlayers()) {
+    try {
+      if (p.dimension.id !== dimId) continue;
+      const l = p.location;
+      if (Math.hypot(l.x - at.x, l.y - at.y, l.z - at.z) <= r) knock(getState(p), len);
+    } catch {}
+  }
+}
+// TNT, creepers, end crystals, beds…: they push players even through armor
+// that blocks the damage
+world.beforeEvents.explosion.subscribe((ev) => {
+  try {
+    let at = ev.source?.location;
+    if (!at) {
+      const b = ev.getImpactedBlocks();
+      if (b.length) at = b[Math.floor(b.length / 2)].location;
+    }
+    if (at) {
+      const where = { ...at };
+      const dimId = ev.dimension.id;
+      system.run(() => knockNear(dimId, where, 12));
+    }
+  } catch {}
+});
+// Wind charges (anyone's) and fishing rod bobbers hooking a player
+const hits = /** @type {any} */ (world.afterEvents);
+hits.projectileHitBlock?.subscribe((/** @type {any} */ ev) => {
+  if (/wind_charge/.test(ev.projectile?.typeId ?? "")) knockNear(ev.dimension.id, ev.location, 5, 100);
+});
+hits.projectileHitEntity?.subscribe((/** @type {any} */ ev) => {
+  const id = ev.projectile?.typeId ?? "";
+  if (/wind_charge/.test(id)) knockNear(ev.dimension.id, ev.location, 5, 100);
+  const hit = ev.getEntityHit?.()?.entity;
+  if (/fishing_hook/.test(id) && hit?.typeId === "minecraft:player") {
+    knock(getState(hit), 60);
+    hooked.set(hit.id, system.currentTick);
+  }
+});
+/** Players a bobber is stuck on: reeling in pulls them @type {Map<string, number>} */
+const hooked = new Map();
+world.afterEvents.itemUse.subscribe(({ itemStack }) => {
+  if (itemStack?.typeId !== "minecraft:fishing_rod" || !hooked.size) return;
+  const now = system.currentTick;
+  for (const [id, t] of hooked) {
+    if (now - t > 600) {
+      hooked.delete(id);
+      continue;
+    }
+    const p = world.getPlayers().find((q) => q.id === id);
+    if (p) knock(getState(p), 100);
+    hooked.delete(id);
+  }
 });
 /**
  * A block placed or pushed by a piston right next to a player could end up

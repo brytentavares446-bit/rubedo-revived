@@ -38,6 +38,7 @@ export const NERD_PAGES = [
   ["messages", "Messages and titles", "Sky jail title, kick, ban and lockdown screens"],
   ["general", "General", "Roles in chat, command prefix, operators, GUI"],
   ["ores", "Ore Alerts", "When a vein ends, and when to keep an eye on someone"],
+  ["pvp", "PvP combat control", "Normal or Relaxed combat checks"],
   ["chatfilter", "Chat filter", "Your own blocked and allowed words, and the message"],
 ];
 
@@ -145,6 +146,14 @@ const SETTINGS = [
   { key: "ores.suspectAmount", page: "ores", label: "X-RAY SUSPECT mark after mining this many of one ore (stays on their status)", kind: "int", obj: ORE_ALERTS, prop: "suspectAmount", min: 20, max: 1000, hint: "Typed, not a slider" },
   { key: "ores.suspectMinutes", page: "ores", label: "…within this many minutes (counted across rejoins)", kind: "int", obj: ORE_ALERTS, prop: "suspectMinutes", min: 10, max: 180 },
   { key: "ores.windowMinutes", page: "ores", label: "…within this many minutes", kind: "int", obj: ORE_ALERTS, prop: "windowMinutes", min: 5, max: 240 },
+  {
+    key: "general.pvpMode", page: "pvp", label: "PvP combat control", kind: "choice", obj: LIVE, prop: "pvpMode", choices: ["normal", "relaxed"],
+    note: () =>
+      "§fNormal§7 (default): hit reach 4.5 blocks, KillAura angle 100° and 3 targets, 20 clicks a second, GhostHand after 2 hits through walls, Velocity (anti-knockback) on.\n" +
+      "§bRelaxed§7: only obvious hackers. Hit reach 5.5 blocks against players, KillAura angle 140° and 4 targets, 25 clicks a second, GhostHand after 4 hits, Velocity off.\n" +
+      "§7Both: movement checks wait until you land after a hit, TNT, end crystal, wind charge or fishing rod pull.\n" +
+      "§8A region can have its own: Regions → a region → PvP combat control.",
+  },
   { key: "chatFilter.message", page: "chatfilter", label: "Message to the player ({word} = the blocked word)", kind: "text", obj: CHAT_FILTER, prop: "message", maxLen: 120 },
   { key: "chatFilter.blocked", page: "chatfilter", label: "Also block these words (comma-separated)", kind: "text", obj: CHAT_FILTER, prop: "blocked", maxLen: 1000, hint: "noob, ez, trash" },
   { key: "chatFilter.allowed", page: "chatfilter", label: "Let these words through (comma-separated)", kind: "text", obj: CHAT_FILTER, prop: "allowed", maxLen: 1000, hint: "hell, damn" },

@@ -1,7 +1,7 @@
 import { world, system, Player, BlockTypes } from "@minecraft/server";
 import { DEFAULT_REGION_PERMISSIONS } from "../config.js";
 import { db_regions } from "../core/db.js";
-import { isTrusted, isValid } from "../core/utils.js";
+import { isTrusted, isValid, setRegionPvpResolver } from "../core/utils.js";
 import { ignoreMove } from "../modules/movement.js";
 import { BETA } from "../core/beta.js";
 
@@ -13,7 +13,7 @@ import { BETA } from "../core/beta.js";
  * can always build. Manage them in Rubedo Settings → Regions or -region.
  */
 
-/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number}} RegionData */
+/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed"}} RegionData */
 
 export const PERMISSION_KEYS = Object.keys(DEFAULT_REGION_PERMISSIONS);
 
@@ -83,6 +83,18 @@ export function removeRegionAt(loc, dimension) {
   forget();
   return region;
 }
+
+/**
+ * PvP combat control for this region only: "normal", "relaxed", or undefined
+ * (use Nerd Settings). @param {RegionData} region @param {"normal" | "relaxed" | undefined} mode
+ */
+export function setRegionPvpMode(region, mode) {
+  if (mode) region.pvpMode = mode;
+  else delete region.pvpMode;
+  db_regions.set(region.key, region);
+  forget();
+}
+setRegionPvpResolver((player) => regionAt(player.location, player.dimension.id)?.pvpMode);
 
 /** @param {RegionData} region @param {string} key @param {boolean} value */
 export function setRegionPermission(region, key, value) {

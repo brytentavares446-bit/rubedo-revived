@@ -457,6 +457,7 @@ export const LIVE = {
   // Off by default: command block teleports would be flagged unless they add
   // the rubedo:tp tag first. Blink (4-64 blocks) is always checked.
   catchLongTeleports: false,
+  pvpMode: "normal", // PvP combat control: "normal" or "relaxed" (only obvious hackers)
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };

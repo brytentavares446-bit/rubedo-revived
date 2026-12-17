@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { COMBAT } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid, pvpRelaxed } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 import { onAttack } from "../core/attack.js";
 
@@ -99,7 +99,9 @@ export function entityDistance(player, target) {
 onAttack((player, target, ctx) => {
   if (!isValid(player) || !isValid(target) || skip(player) || SKIP.has(target.typeId)) return;
   const dist = entityDistance(player, target);
-  if (dist > COMBAT.maxEntityReach) {
+  // PvP combat control on Relaxed: 5.5 blocks against players
+  const max = pvpRelaxed(player) && target.typeId === "minecraft:player" ? Math.max(COMBAT.maxEntityReach, 5.5) : COMBAT.maxEntityReach;
+  if (dist > max) {
     ctx.cancel();
     flag(player, "reach", `hit ${target.typeId.replace("minecraft:", "")} ${dist.toFixed(2)} blocks away${ctx.canCancel ? " (blocked)" : ""}`);
   }

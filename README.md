@@ -179,6 +179,14 @@ From weakest to strongest. You can only punish or change players **below** you.
   (stone, logs, dirt…) is blocked; 2 in a row are flagged. Glass, fences, doors, slabs and
   other blocks you can see or hit through don't count, and a target you can see any part of
   (its head over a 1-block wall) is fine.
+  **PvP combat control** (new Nerd Settings page): **Normal** (default) or **Relaxed**.
+  Relaxed only catches obvious hackers: hit reach 5.5 blocks against players (4.5 on
+  Normal), KillAura angle 140° and 4 targets (100° and 3), 25 clicks a second (20),
+  GhostHand after 4 hits (2), and Velocity off. Each **region** can have its own (Regions
+  → a region → PvP combat control), so a PvP arena can be Relaxed while the rest stays Normal.
+  **Knockback isn't flying**: after a hit, TNT, an end crystal, anyone's wind charge or a
+  fishing rod pull, the movement checks wait until you land (a melee hit: 3 seconds at
+  most), and blink allows twice the distance right after.
   **Chat filter** (now **on by default**): about 1,000 words in English, Spanish, French,
   Portuguese, Italian, German, Dutch, Polish, Russian, Turkish, Filipino, Arabic, Hindi,
   Chinese, Korean, Vietnamese, Indonesian and Japanese, plus new slang (kys, stfu…). Words

@@ -1,7 +1,7 @@
 import { world, system, InputPermissionCategory } from "@minecraft/server";
 import { onAttack } from "../core/attack.js";
 import { COMBAT } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid, pvpRelaxed } from "../core/utils.js";
 import { hitbox } from "./reach.js";
 import { isFullSolid } from "./movement.js";
 import { isFrozen } from "../moderation/freeze.js";
@@ -67,6 +67,11 @@ onAttack((player, hitEntity, ctx) => {
   let s = state.get(player.id);
   if (!s) state.set(player.id, (s = { hits: [], targets: [], buf: 0 }));
   const blocked = ctx.canCancel ? " (blocked)" : "";
+  // PvP combat control on Relaxed: only obvious hackers
+  const relaxed = pvpRelaxed(player);
+  const maxAngle = relaxed ? Math.max(COMBAT.maxAngle, 140) : COMBAT.maxAngle;
+  const maxTargets = relaxed ? Math.max(COMBAT.maxTargets, 4) : COMBAT.maxTargets;
+  const maxCps = relaxed ? Math.max(COMBAT.maxCps, 25) : COMBAT.maxCps;
 
   // Angle between aim and target
   const eye = player.getHeadLocation();
@@ -78,7 +83,7 @@ onAttack((player, hitEntity, ctx) => {
     const view = player.getViewDirection();
     const dot = (v.x * view.x + v.y * view.y + v.z * view.z) / len;
     const angle = (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI;
-    if (angle > COMBAT.maxAngle) {
+    if (angle > maxAngle) {
       ctx.cancel(); // nobody hits what's behind them
       if (++s.buf >= 3) {
         s.buf = 1;
@@ -91,7 +96,7 @@ onAttack((player, hitEntity, ctx) => {
   const wall = throughBlock(player, hitEntity);
   if (wall) {
     ctx.cancel();
-    if ((s.ghost = (s.ghost ?? 0) + 1) >= 2) {
+    if ((s.ghost = (s.ghost ?? 0) + 1) >= (relaxed ? 4 : 2)) {
       s.ghost = 0;
       flag(player, "combat", `ghosthand: hit ${hitEntity.typeId.replace("minecraft:", "")} through ${wall.replace("minecraft:", "").replace(/_/g, " ")}${blocked}`);
     }
@@ -101,7 +106,7 @@ onAttack((player, hitEntity, ctx) => {
   s.targets = s.targets.filter((x) => now - x.t <= COMBAT.targetWindowTicks);
   s.targets.push({ id: hitEntity.id, t: now });
   const distinct = new Set(s.targets.map((x) => x.id)).size;
-  if (distinct >= COMBAT.maxTargets) {
+  if (distinct >= maxTargets) {
     ctx.cancel();
     s.targets = [];
     flag(player, "combat", `killaura: ${distinct} targets in ${COMBAT.targetWindowTicks} ticks${blocked}`, 2);
@@ -110,9 +115,9 @@ onAttack((player, hitEntity, ctx) => {
   // CPS: hits past the limit are cancelled
   s.hits = s.hits.filter((x) => now - x < 20);
   s.hits.push(now);
-  if (s.hits.length > COMBAT.maxCps) {
+  if (s.hits.length > maxCps) {
     ctx.cancel();
-    if (s.hits.length === COMBAT.maxCps + 1) flag(player, "combat", `autoclicker: >${COMBAT.maxCps} CPS${blocked}`);
+    if (s.hits.length === maxCps + 1) flag(player, "combat", `autoclicker: >${maxCps} CPS${blocked}`);
   }
 });
 
@@ -160,7 +165,7 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
   if (hurtEntity.typeId !== "minecraft:player" || damageSource.cause !== "entityAttack") return;
   const attacker = damageSource.damagingEntity;
   const p = /** @type {import("@minecraft/server").Player} */ (hurtEntity);
-  if (!attacker || !isValid(attacker) || !isValid(p) || !moduleOn("combat") || exempt(p, "combat")) return;
+  if (!attacker || !isValid(attacker) || !isValid(p) || !moduleOn("combat") || exempt(p, "combat") || pvpRelaxed(p)) return;
   const gm = gameModeOf(p);
   if (gm === "creative" || gm === "spectator") return;
   let s = kb.get(p.id);

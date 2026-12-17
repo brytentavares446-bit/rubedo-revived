@@ -185,6 +185,25 @@ export function effectLevel(player, id) {
   }
 }
 
+/** @type {((player: Player) => string | undefined) | undefined} */
+let regionPvpMode;
+/** region.js tells us a region's own PvP combat control setting @param {(player: Player) => string | undefined} fn */
+export function setRegionPvpResolver(fn) {
+  regionPvpMode = fn;
+}
+/**
+ * PvP combat control is on Relaxed for this player: combat checks only catch
+ * obvious hackers. A region's own setting wins over Nerd Settings.
+ * @param {Player} [player]
+ */
+export function pvpRelaxed(player) {
+  let mode;
+  try {
+    if (player) mode = regionPvpMode?.(player);
+  } catch {}
+  return (mode === "normal" || mode === "relaxed" ? mode : LIVE.pvpMode) === "relaxed";
+}
+
 /** Is a module enabled? (in-game toggles override config) @param {keyof typeof MODULES} name */
 export function moduleOn(name) {
   if (!isUnlocked()) return false; // nothing runs until /function rubedo/start

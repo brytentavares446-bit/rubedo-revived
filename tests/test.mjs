@@ -2073,6 +2073,49 @@ if (!BETA_MODE) {
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
 }
+// ── PvP: knockback (TNT, hits) isn't fly, and PvP combat control (Normal / Relaxed, per region)
+{
+  const kb=makePlayer("TntLaunched"); join(kb); kb.location={x:44000.5,y:64,z:44000.5}; run(45);
+  world.beforeEvents.explosion.fire({dimension:kb.dimension,source:{location:{x:44001,y:64,z:44001}},getImpactedBlocks:()=>[],setImpactedBlocks(){}});
+  run(2); kb.isOnGround=false;
+  run(30,()=>{kb.location={...kb.location,y:kb.location.y+0.2,x:kb.location.x+0.3}});
+  run(50); // flying high for a long time, still going up and floating
+  run(60,()=>{kb.location={...kb.location,y:Math.max(64,kb.location.y-0.4)}});
+  kb.isOnGround=true; run(10);
+  expect(!logs.some(l=>l.includes("TntLaunched failed")), "launched by TNT: not flagged while in the air, however long (until they land)");
+  kb.isOnGround=false; run(20,()=>{kb.location={...kb.location,y:kb.location.y+0.5}});
+  expect(logs.some(l=>l.includes("TntLaunched failed fly")), "…after landing, flying is caught again");
+  leave(kb);
+  const mh=makePlayer("HitThenFly"); join(mh); mh.location={x:44100.5,y:64,z:44100.5}; run(45);
+  world.afterEvents.entityHurt.fire({hurtEntity:mh,damageSource:{cause:"entityAttack",damagingEntity:{id:"z",typeId:"minecraft:zombie",isValid:true,location:mh.location}},damage:2});
+  mh.isOnGround=false; run(10,()=>{mh.location={...mh.location,y:mh.location.y+0.4}}); run(100);
+  expect(logs.some(l=>l.includes("HitThenFly failed fly")), "a melee hit only gives 3 seconds: hovering in the air after that is still fly");
+  leave(mh);
+
+  const { saveNerd } = await import("../scripts/core/nerd.js");
+  const { createRegion, setRegionPvpMode, deleteRegion } = await import("../scripts/moderation/region.js");
+  const a=makePlayer("LongArm"); join(a); a.location={x:45000.5,y:64,z:45000.5}; a.view={x:0,y:0,z:1}; run(45);
+  const t=makePlayer("Target5"); join(t); t.location={x:45000.5,y:64,z:45005.7}; run(5);
+  const hit=(p,tg)=>BETA_MODE?world.beforeEvents.playerItemAttackEntity.fire({player:p,target:tg,cancel:false}):world.beforeEvents.entityHurt.fire({hurtEntity:tg,damageSource:{damagingEntity:p,cause:"entityAttack"},damage:4,cancel:false});
+  const n0=logs.length; hit(a,t); run(5);
+  expect(logs.slice(n0).some(l=>l.includes("LongArm failed reach")), "Normal: hitting a player 5+ blocks away is reach");
+  saveNerd({"general.pvpMode":"relaxed"});
+  const n1=logs.length; const h1=hit(a,t); run(5);
+  expect(!h1.cancel && !logs.slice(n1).some(l=>l.includes("LongArm failed")), "PvP combat control Relaxed: 5.2 blocks is fine (up to 5.5)");
+  const vk=makePlayer("RelaxedNoKb"); join(vk); vk.location={x:45100.5,y:64,z:45100.5}; run(45);
+  const zz={id:"zz",typeId:"minecraft:zombie",isValid:true,location:{x:45100.5,y:64,z:45099}};
+  for(let i=0;i<4;i++){world.afterEvents.entityHurt.fire({hurtEntity:vk,damageSource:{damagingEntity:zz,cause:"entityAttack"},damage:2}); run(10)}
+  expect(!logs.some(l=>l.includes("RelaxedNoKb failed")), "Relaxed: Velocity is off");
+  saveNerd({"general.pvpMode":"normal"});
+  const r=createRegion({x:44990,z:44990},{x:45010,z:45010},"minecraft:overworld","Arena","test"); setRegionPvpMode(r,"relaxed"); run(1);
+  const n2=logs.length; hit(a,t); run(5);
+  expect(!logs.slice(n2).some(l=>l.includes("LongArm failed")), "a region set to Relaxed is Relaxed inside, even when Nerd Settings is Normal");
+  setRegionPvpMode(r,undefined); run(1);
+  const n3=logs.length; hit(a,t); run(5);
+  expect(logs.slice(n3).some(l=>l.includes("LongArm failed reach")), "…set back to Nerd Settings: Normal again");
+  deleteRegion(r.key);
+  for(const p of [a,t,vk]) leave(p);
+}
 // ── Chat filter: spelled-around words, languages, your own words
 {
   const { findBadWord } = await import("../scripts/core/chatfilter.js");

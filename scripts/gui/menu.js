@@ -20,7 +20,7 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
-import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
+import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect, spamMutesOf, spamMutesSticky, resetSpamMutes } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
@@ -1118,6 +1118,17 @@ function openRegion(player, key) {
       openRegion(player, key);
     }]);
   });
+  // PvP combat control for this region (a PvP arena can be Relaxed)
+  const pvpNames = { normal: "§eNormal", relaxed: "§bRelaxed" };
+  const nextPvp = /** @type {const} */ ({ none: "normal", normal: "relaxed", relaxed: undefined });
+  buttons.push([`PvP combat control: ${r.pvpMode ? pvpNames[r.pvpMode] : "§7Nerd Settings"}\n§8Tap to change (Nerd Settings → Normal → Relaxed)`, "textures/items/iron_sword", () => {
+    const cur = getRegion(key);
+    if (!cur || !isAdmin(player)) return openRegions(player);
+    const to = nextPvp[cur.pvpMode ?? "none"];
+    setRegionPvpMode(cur, to);
+    logAction(player.name, `region "${cur.name}": PvP combat control ${to ?? "uses Nerd Settings"}`);
+    openRegion(player, key);
+  }]);
   buttons.push(["Teleport there\n§8To the middle of the region", "textures/items/ender_pearl", () => {
     try {
       const mx = (r.from.x + r.to.x) / 2 + 0.5, mz = (r.from.z + r.to.z) / 2 + 0.5;
@@ -1145,7 +1156,7 @@ function openRegion(player, key) {
     `§7From §f${r.from.x}, ${r.from.z}§7 to §f${r.to.x}, ${r.to.z}§7 (${regionSize(r)} blocks, full height) §8${r.dimension.replace("minecraft:", "")}`,
     `§7Made by: §f${r.by || "unknown (older region)"}${r.date ? ` §8(${formatMs(Date.now() - r.date)} ago)` : ""}`,
     `§7Inside now: ${((ps) => (ps.length ? `§a${ps.map((p) => p.name).join(", ")}` : "§8nobody"))(playersIn(r))}`,
-    "§8These switches are for this region only.",
+    "§8These switches are for this region only. PvP combat control here overrides Nerd Settings (a PvP arena can be Relaxed).",
     "",
     "§7What members may do inside. Tap a switch to change it:",
     ...(closed ? ["§c§lEntering is blocked:§r§c members can't come in, so everything they'd do there is blocked too."] : []),
