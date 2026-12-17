@@ -20,8 +20,8 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
-import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, regionExplosionRule, setRegionExplosionRule, regionItems, setRegionItems, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
-import { EXPLOSION_SOURCES, blockList } from "../moderation/antigrief.js";
+import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, regionExplosionRule, setRegionExplosionRule, regionExplosives, setRegionExplosives, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
+import { EXPLOSION_SOURCES, EXPLOSIVE_ITEMS, blockList } from "../moderation/antigrief.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect, spamMutesOf, spamMutesSticky, resetSpamMutes } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
@@ -963,13 +963,16 @@ function openAntiGrief(player) {
   buttons.push([dim(`Never destroyed (${never.size})\n§8Blocks explosions never break`), "textures/blocks/obsidian", () => openBlockList(player, "neverBreak")]);
   buttons.push([dim(`Can still be destroyed (${always.size})\n§8Even when breaking is off`), "textures/blocks/dirt", () => openBlockList(player, "alwaysBreak")]);
   buttons.push([dim(`${ANTI_GRIEF.noFire ? "§a" : "§c"}Remove fire from explosions: ${ANTI_GRIEF.noFire ? "on" : "off"}\n§8Puts out what a blast sets on fire`), "textures/items/flint_and_steel", () => flip("noFire", !ANTI_GRIEF.noFire, "Remove fire from explosions")]);
-  buttons.push([dim(`${ANTI_GRIEF.adminExplosives ? "§a" : "§c"}Only Admins can have explosives: ${ANTI_GRIEF.adminExplosives ? "on" : "off"}\n§8Taken from everyone else`), "textures/items/end_crystal", () => flip("adminExplosives", !ANTI_GRIEF.adminExplosives, "Only Admins can have explosives")]);
+  {
+    const n = EXPLOSIVE_ITEMS.filter((id) => /** @type {any} */ (ANTI_GRIEF.explosiveItems)[id]).length;
+    buttons.push([dim(`Explosive items: ${ANTI_GRIEF.adminExplosives ? `§a${n} Admins only` : "§coff"}\n§8Who can have TNT, end crystals…`), "textures/items/end_crystal", () => openExplosiveItems(player)]);
+  }
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const body = [
     `§7Anti-Grief §e[BETA]§7 is ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default: explosions are normal Minecraft until it's on)"}.`,
     "§7Tap an exploding thing to set what it may do in the world: §fExplode§7 (off: nothing happens, it just disappears) and §fBreak blocks§7 (off: it still hurts and pushes players, but the ground stays). Anyone can light TNT.",
     "§7Regions have their own switches (Regions → a region → Explosions). Inside a region its switches win, even over something blocked here.",
-    "§fOnly Admins can have explosives:§7 TNT, end crystals, fire charges, respawn anchors and TNT minecarts are taken from Members and Staff, and they can't pick them up or place them.",
+    "§fExplosive items:§7 pick which explosives only Admins and up can have. Only those are taken from Members and Staff; nothing else.",
   ].join("\n");
   menu(player, "Anti-Grief", body, buttons);
 }
@@ -1021,70 +1024,66 @@ function openBlockList(player, which) {
   menu(player, title, `${body}\n§7${ids.length} block${ids.length === 1 ? "" : "s"}. Tap one to remove it.`, buttons);
 }
 
-/** A picture for an item ID (blocks have theirs under textures/blocks) @param {string} id */
-function itemIcon(id) {
-  const n = id.replace("minecraft:", "");
-  if (n.includes("*")) return "textures/items/spawn_egg";
-  const b = blockIcon(id);
-  return b === `textures/blocks/${n}` ? `textures/items/${n}` : b;
-}
+const EXPLOSIVE_NAMES = /** @type {Record<string, string>} */ ({ "minecraft:tnt": "TNT", "minecraft:end_crystal": "End crystals", "minecraft:fire_charge": "Fire charges", "minecraft:respawn_anchor": "Respawn anchors", "minecraft:tnt_minecart": "TNT minecarts" });
+const EXPLOSIVE_ICONS = /** @type {Record<string, string>} */ ({ "minecraft:tnt": "textures/blocks/tnt_side", "minecraft:end_crystal": "textures/items/end_crystal", "minecraft:fire_charge": "textures/items/fireball", "minecraft:respawn_anchor": "textures/blocks/respawn_anchor_side0", "minecraft:tnt_minecart": "textures/items/minecart_tnt" });
 
 /**
- * A region's banned items: synced with the world's (on by default; a world
- * ban counts here too unless allowed here), plus its own extra bans. Changing
- * them here never changes the world's list. @param {Player} player @param {string} key
+ * The explosive items blacklist: which explosives only Admins and up can have.
+ * Only these are ever taken from players. @param {Player} player
  */
-function openRegionItems(player, key) {
+function openExplosiveItems(player) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const on = ANTI_GRIEF.adminExplosives;
+  /** @param {Record<string, any>} values @param {string} what */
+  const save = (values, what) => {
+    if (!isAdmin(player)) return;
+    saveNerd(values);
+    logAction(player.name, `Anti-Grief: ${what}`);
+    openExplosiveItems(player);
+  };
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [[on ? "§aOnly Admins can have these: ON\n§8Tap to turn off" : "§cOnly Admins can have these: OFF\n§8Tap to turn on", "textures/items/end_crystal", () => save({ "antiGrief.adminExplosives": !on }, `Only Admins can have explosives ${!on ? "on" : "off"}`)]];
+  for (const id of EXPLOSIVE_ITEMS) {
+    const banned = !!(/** @type {any} */ (ANTI_GRIEF.explosiveItems)[id]);
+    buttons.push([`${!on ? "§8" : banned ? "§c" : "§a"}${EXPLOSIVE_NAMES[id]}: ${banned ? "Admins only" : "everyone"}\n§8Tap to change`, EXPLOSIVE_ICONS[id], () => save({ [`antiGrief.item.${id}`]: !banned }, `${EXPLOSIVE_NAMES[id]} ${!banned ? "Admins only" : "for everyone"}`)]);
+  }
+  buttons.push([BACK, "textures/items/arrow", () => openAntiGrief(player)]);
+  menu(player, "Explosive items", [
+    `§7Explosives on this list are taken from Members and Staff, and they can't pick them up or place them. Admins and up keep theirs. ${ANTI_GRIEF.enabled ? "" : "§e(Anti-Grief is off, so nothing is taken yet.)"}`,
+    "§7Only these explosives are ever taken: nothing else in their inventory.",
+    "§7Regions follow this list (synced) and can allow some inside their border only: Regions → a region → Explosive items.",
+  ].join("\n"), buttons);
+}
+
+/** A region's explosive items: synced with the world's list, some allowed there only @param {Player} player @param {string} key */
+function openRegionExplosives(player, key) {
   if (!isAdmin(player)) return openSettingsMenu(player);
   const r = getRegion(key);
   if (!r) return openRegions(player);
-  const it = regionItems(r);
-  /** @param {Parameters<typeof setRegionItems>[1]} change @param {string} what */
+  const ex = regionExplosives(r);
+  /** @param {Parameters<typeof setRegionExplosives>[1]} change @param {string} what */
   const change = (change, what) => {
     const cur = getRegion(key);
     if (!cur || !isAdmin(player)) return openRegions(player);
-    setRegionItems(cur, change);
+    setRegionExplosives(cur, change);
     logAction(player.name, `region "${cur.name}": ${what}`);
-    openRegionItems(player, key);
-  };
-  /** @param {string} raw */
-  const banHere = (raw) => {
-    const t = raw.trim();
-    if (!/^[a-z0-9_:.*-]+$/i.test(t)) return tell(player, `§c"${t}" isn't an item ID. Use letters, numbers and _ like §fdiamond_sword`);
-    change({ ban: t }, `banned ${t} here`);
+    openRegionExplosives(player, key);
   };
   /** @type {[string, string | undefined, () => void][]} */
-  const buttons = [
-    [`${it.sync ? "§aSync with the world: on" : "§cSync with the world: off"}\n§8${it.sync ? "World bans count here too" : "Only this region's list counts"}`, "textures/items/compass_item", () => change({ sync: !it.sync }, `sync with the world's banned items ${!it.sync ? "on" : "off"}`)],
-    ["§2+ Ban an item here\n§8Type its name", "textures/items/sign", () => {
-      showForm(player, new ModalFormData().title(`Ban an item in ${r.name}`).textField("Item ID, like §ftnt§r or §fminecraft:elytra§r (* = anything)", "tnt"), (res) => {
-        const t = String(res.formValues?.[0] ?? "").trim();
-        if (t) banHere(t);
-        else openRegionItems(player, key);
-      });
-    }],
-    ["§2+ Ban the item in my hand here", "textures/items/stick", () => {
-      const held = player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex);
-      if (!held) {
-        tell(player, "§cYou're not holding anything");
-        return openRegionItems(player, key);
-      }
-      banHere(held.typeId);
-    }],
-    ...it.banned.map((id) => /** @type {[string, string | undefined, () => void]} */ ([`§c${id.replace("minecraft:", "")}\n§8Banned here only · tap to unban`, itemIcon(id), () => change({ unban: id }, `unbanned ${id} here`)])),
-  ];
-  if (it.sync) {
-    for (const b of allBans()) {
-      const allowedHere = it.allowed.includes(b.id);
-      buttons.push([allowedHere ? `§a${b.id.replace("minecraft:", "")}\n§8World ban, allowed here · tap to ban again` : `§6${b.id.replace("minecraft:", "")}\n§8World ban · tap to allow here only`, itemIcon(b.id), () => change(allowedHere ? { unallow: b.id } : { allow: b.id }, `${allowedHere ? "banned" : "allowed"} ${b.id} here (world ban)`)]);
-    }
+  const buttons = [[`${ex.sync ? "§aSync with the world: on" : "§cSync with the world: off"}\n§8${ex.sync ? "The world's explosive list counts here" : "Everyone can have explosives here"}`, "textures/items/compass_item", () => change({ sync: !ex.sync }, `explosive items sync ${!ex.sync ? "on" : "off"}`)]];
+  for (const id of EXPLOSIVE_ITEMS) {
+    const worldBanned = ANTI_GRIEF.adminExplosives && !!(/** @type {any} */ (ANTI_GRIEF.explosiveItems)[id]);
+    const allowedHere = ex.allowed.includes(id);
+    const name = EXPLOSIVE_NAMES[id];
+    if (!ex.sync) buttons.push([`§8${name}: everyone (sync off)`, EXPLOSIVE_ICONS[id], () => openRegionExplosives(player, key)]);
+    else if (!worldBanned) buttons.push([`§a${name}: everyone\n§8Not on the world's list`, EXPLOSIVE_ICONS[id], () => openRegionExplosives(player, key)]);
+    else buttons.push([allowedHere ? `§a${name}: allowed here\n§8Tap to make it Admins only again` : `§c${name}: Admins only (world)\n§8Tap to allow it here only`, EXPLOSIVE_ICONS[id], () => change(allowedHere ? { unallow: id } : { allow: id }, `${name} ${allowedHere ? "Admins only" : "allowed"} here`)]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openRegion(player, key)]);
-  menu(player, `Banned Items · ${r.name}`, [
-    `§7Items members can't have inside §f${r.name}§7 (Staff and up keep theirs).`,
-    `§7Sync with the world (§fon by default§7): the world's Banned Items count here too, new ones included. Tap one to allow it here only; the world's list doesn't change.`,
-    "§7You can also ban extra items just for this region.",
-    "§8Taking an item that's only allowed here out of the region: it's taken away, but they aren't flagged.",
+  menu(player, `Explosive items · ${r.name}`, [
+    `§7Who can have explosives inside §f${r.name}§7. §fSync with the world§7 (on by default): the world's explosive list (Anti-Grief → Explosive items) counts here too.`,
+    "§7Tap one to allow it for everyone inside this region only (a TNT arena). The world's list doesn't change.",
+    "§7Leaving the region with it: only that explosive is taken, nothing else, and they aren't flagged.",
   ].join("\n"), buttons);
 }
 
@@ -1378,8 +1377,8 @@ function openRegion(player, key) {
     }]);
   });
   {
-    const it = regionItems(r);
-    buttons.push([`Banned Items\n§8${it.sync ? "Synced with the world" : "Not synced"} · ${it.banned.length} extra · ${it.allowed.length} allowed`, "textures/items/nether_star", () => openRegionItems(player, key)]);
+    const ex = regionExplosives(r);
+    buttons.push([`Explosive items\n§8${ex.sync ? `Synced · ${ex.allowed.length} allowed here` : "Not synced: everyone"}`, "textures/items/end_crystal", () => openRegionExplosives(player, key)]);
   }
   buttons.push([`Explosions\n§8${EXPLOSION_SOURCES.filter(([k]) => regionExplosionRule(r, k).explode).length}/${EXPLOSION_SOURCES.length} can explode here`, "textures/blocks/tnt_side", () => openRegionExplosions(player, key)]);
   // PvP combat control for this region (a PvP arena can be Relaxed)

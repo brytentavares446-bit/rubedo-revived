@@ -283,6 +283,8 @@ export const ANTI_GRIEF = {
   alwaysBreak: "",
   noFire: true,
   adminExplosives: true,
+  // the explosive items blacklist (only Admins and up can have these)
+  explosiveItems: { "minecraft:tnt": true, "minecraft:end_crystal": true, "minecraft:fire_charge": true, "minecraft:respawn_anchor": true, "minecraft:tnt_minecart": true },
 };
 
 /** Chat filter (Nerd Settings → Chat filter). {word} is the word that was blocked. */

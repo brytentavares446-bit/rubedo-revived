@@ -2,7 +2,7 @@ import { world, system } from "@minecraft/server";
 import { ANTI_GRIEF } from "../config.js";
 import { isAdmin, isValid } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
-import { regionAtCached, regionExplosionRule } from "./region.js";
+import { regionAtCached, regionExplosionRule, regionExplosives } from "./region.js";
 
 /**
  * Anti-Grief [BETA] (off by default; Rubedo Settings → Anti-Grief)
@@ -16,9 +16,10 @@ import { regionAtCached, regionExplosionRule } from "./region.js";
  *   border, even over a thing that's blocked in the world.
  * - Block lists: blocks explosions never break, and blocks they can still break.
  * - The fire an explosion leaves is put out.
- * - Only Admins and up can have explosives: TNT, end crystals, fire charges,
- *   respawn anchors and TNT minecarts are taken from everyone else, they can't
- *   pick them up or place them.
+ * - Only Admins and up can have explosives (a blacklist you pick from: TNT,
+ *   end crystals, fire charges, respawn anchors, TNT minecarts): taken from
+ *   everyone else, who can't pick them up or place them. Regions follow it
+ *   (synced) but can allow some there only; only explosives are ever taken.
  * --------------------------------------------------------------------------
  */
 
@@ -127,7 +128,23 @@ function putOutFire(dim, c, r) {
 }
 
 // ── Only Admins and up have explosives ──────────────────────────────
-const explosivesOn = () => on() && ANTI_GRIEF.adminExplosives;
+/** On the world's blacklist? @param {string} id */
+const worldBans = (id) => on() && ANTI_GRIEF.adminExplosives && !!(/** @type {any} */ (ANTI_GRIEF.explosiveItems)[id]);
+/**
+ * Can't this player have this explosive where they are? Inside a region, its
+ * own setting: synced with the world, minus what it allows there.
+ * @param {import("@minecraft/server").Player} player @param {string | undefined} id
+ */
+export function explosiveBannedFor(player, id) {
+  if (!id || !EXPLOSIVE_ITEMS.includes(id) || isAdmin(player)) return false;
+  let r;
+  try {
+    r = regionAtCached(player.location, player.dimension.id);
+  } catch {}
+  if (!r) return worldBans(id);
+  const ex = regionExplosives(r);
+  return ex.sync && worldBans(id) && !ex.allowed.includes(id);
+}
 /** told about it in the last minute @type {Map<string, number>} */
 const told = new Map();
 
@@ -136,11 +153,11 @@ function tellOnce(player) {
   const now = system.currentTick;
   if (now - (told.get(player.id) ?? -1e9) < 1200) return;
   told.set(player.id, now);
-  player.sendMessage("§cOnly Admins can have explosives here (TNT, end crystals, fire charges, respawn anchors). They were removed.");
+  player.sendMessage("§cOnly Admins can have some explosives here (TNT, end crystals…). They were removed. Nothing else was taken.");
 }
 
 system.runInterval(() => {
-  if (!explosivesOn()) return;
+  if (!on() || !ANTI_GRIEF.adminExplosives) return;
   for (const player of world.getPlayers()) {
     if (!isValid(player) || isAdmin(player)) continue;
     try {
@@ -149,7 +166,7 @@ system.runInterval(() => {
       let took = false;
       for (let i = 0; i < inv.size; i++) {
         const it = inv.getItem(i);
-        if (it && EXPLOSIVE_ITEMS.includes(it.typeId)) {
+        if (it && explosiveBannedFor(player, it.typeId)) {
           inv.setItem(i, undefined);
           took = true;
         }
@@ -161,16 +178,15 @@ system.runInterval(() => {
 
 if (BETA.pickup) {
   /** @type {any} */ (world.beforeEvents).entityItemPickup.subscribe((/** @type {any} */ ev) => {
-    if (!explosivesOn() || ev.entity?.typeId !== "minecraft:player" || isAdmin(ev.entity)) return;
-    if (EXPLOSIVE_ITEMS.includes(ev.item?.getComponent?.("minecraft:item")?.itemStack?.typeId)) ev.cancel = true;
+    if (ev.entity?.typeId !== "minecraft:player") return;
+    if (explosiveBannedFor(ev.entity, ev.item?.getComponent?.("minecraft:item")?.itemStack?.typeId)) ev.cancel = true;
   });
 }
 
-// Placed by a non-Admin: removed
+// Placed by someone who can't have it here: removed
 world.afterEvents.playerPlaceBlock.subscribe(({ player, block }) => {
-  if (!explosivesOn() || isAdmin(player)) return;
   try {
-    if (EXPLOSIVE_ITEMS.includes(block.typeId)) {
+    if (explosiveBannedFor(player, block.typeId)) {
       block.setType("minecraft:air");
       tellOnce(player);
     }

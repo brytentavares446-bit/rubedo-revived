@@ -1827,7 +1827,6 @@ if (!BETA_MODE) {
   { const tntIn={typeId:"minecraft:tnt",location:{x:8005,y:64,z:8005},isValid:true,remove(){this.gone=true}};
     let ev=world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},source:tntIn,getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b},cancel:false}); run(2);
     expect(ev.cancel && tntIn.gone, "a region is protected by default: TNT inside doesn't explode at all (it just disappears)");
-    expect(page2.buttons.some(b=>b.text.includes("Banned Items") && b.text.includes("Synced with the world")), "each region has a Banned Items button, synced with the world by default");
     const exPage=(await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions")))[3];
     expect(exPage.title.startsWith("Explosions") && exPage.buttons.length===8 && exPage.buttons[3].text.includes("TNT") && exPage.buttons[3].icon==="textures/blocks/tnt_side", "the region's Explosions page lists every exploding thing with its picture");
     await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions"),3,0); // TNT: explode on
@@ -2085,33 +2084,6 @@ if (!BETA_MODE) {
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
 }
-// ── Banned items per region: synced with the world's, allow or ban there only
-{
-  const { banItem, unbanItem, isItemBanned } = await import("../scripts/core/itembans.js");
-  const { createRegion, setRegionItems, deleteRegion, getRegion } = await import("../scripts/moderation/region.js");
-  const { ItemStack } = await import("@minecraft/server");
-  banItem("minecraft:elytra");
-  const reg=createRegion({x:49000,z:49000},{x:49010,z:49010},"minecraft:overworld","Elytra Park","test"); run(1);
-  const m=makePlayer("ParkGoer"); join(m); m.location={x:49005.5,y:64,z:49005.5}; run(45);
-  const vl0=logs.filter(l=>l.includes("ParkGoer failed")).length;
-  m.inv[0]=new ItemStack("minecraft:elytra"); run(25);
-  expect(!m.inv[0] && logs.filter(l=>l.includes("ParkGoer failed cbe")).length>vl0, "sync is on by default: a world-banned item is banned inside the region too");
-  setRegionItems(getRegion(reg.key),{allow:"elytra"}); run(1);
-  m.inv[0]=new ItemStack("minecraft:elytra"); run(25);
-  expect(m.inv[0]?.typeId==="minecraft:elytra" && isItemBanned("minecraft:elytra"), "allowed in the region: they keep it there, and the world's list doesn't change");
-  const vl1=logs.filter(l=>l.includes("ParkGoer failed")).length;
-  m.location={x:49100.5,y:64,z:49100.5}; run(25);
-  expect(!m.inv[0] && logs.filter(l=>l.includes("ParkGoer failed")).length===vl1 && m.msgs.some(x=>x.includes("only allowed in some regions")), "taking it out of the region: it's taken away, but they aren't flagged");
-  setRegionItems(getRegion(reg.key),{ban:"minecraft:spyglass"}); run(1);
-  m.inv[1]=new ItemStack("minecraft:spyglass"); run(25);
-  expect(m.inv[1]?.typeId==="minecraft:spyglass", "an item banned only in the region is fine outside it");
-  m.location={x:49005.5,y:64,z:49005.5}; run(25);
-  expect(!m.inv[1] && !isItemBanned("minecraft:spyglass"), "…and taken inside it");
-  banItem("minecraft:trident"); setRegionItems(getRegion(reg.key),{sync:false}); run(1);
-  m.inv[2]=new ItemStack("minecraft:trident"); run(25);
-  expect(m.inv[2]?.typeId==="minecraft:trident", "sync off: new world bans don't carry into the region");
-  unbanItem("minecraft:elytra"); unbanItem("minecraft:trident"); deleteRegion(reg.key); leave(m);
-}
 // ── Anti-Grief: explode / break blocks per exploding thing, block lists, regions, explosives for Admins only
 {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
@@ -2166,9 +2138,29 @@ if (!BETA_MODE) {
   expect(world.getDimension("overworld").getBlock({x:46002,y:64,z:46000}).typeId==="minecraft:air", "fire an explosion leaves is put out");
   // explosives: taken from Members, Admins keep them
   gm.inv[0]=new ItemStack("minecraft:tnt"); gm.inv[5]=new ItemStack("minecraft:end_crystal"); gm.inv[6]=new ItemStack("minecraft:diamond"); op.inv[0]=new ItemStack("minecraft:tnt"); run(25);
-  expect(!gm.inv[0] && !gm.inv[5] && gm.inv[6] && op.inv[0]?.typeId==="minecraft:tnt" && gm.msgs.some(m=>m.includes("Only Admins can have explosives")), "Members lose TNT and end crystals (and are told); Admins keep theirs");
+  expect(!gm.inv[0] && !gm.inv[5] && gm.inv[6] && op.inv[0]?.typeId==="minecraft:tnt" && gm.msgs.some(m=>m.includes("Only Admins can have some explosives")), "Members lose TNT and end crystals (and are told); Admins keep theirs");
   const blk={typeId:"minecraft:tnt",location:{x:46001,y:64,z:46000},dimension:gm.dimension,setType(t){this.typeId=t}}; world.afterEvents.playerPlaceBlock.fire({player:gm,block:blk,dimension:gm.dimension});
   expect(blk.typeId==="minecraft:air", "TNT a Member places is removed");
+  // the explosive items blacklist: pick which ones
+  f=await viaMenu(op,ag,11);
+  expect(f[2].title==="Explosive items" && f[2].buttons.length===7 && f[2].buttons[1].text.includes("TNT") && f[2].buttons[1].icon==="textures/blocks/tnt_side", "Explosive items: a list of explosives with pictures");
+  await viaMenu(op,ag,11,1); // TNT → everyone
+  gm.inv[0]=new ItemStack("minecraft:tnt"); gm.inv[5]=new ItemStack("minecraft:end_crystal"); run(25);
+  expect(gm.inv[0]?.typeId==="minecraft:tnt" && !gm.inv[5] && gm.inv[6]?.typeId==="minecraft:diamond", "TNT taken off the list: Members keep TNT; end crystals are still taken; nothing else is ever taken");
+  await viaMenu(op,ag,11,1); // TNT → Admins only again
+  // regions follow the list (synced) and can allow some there only
+  { const { createRegion, setRegionExplosives, deleteRegion, getRegion } = await import("../scripts/moderation/region.js");
+    const park=createRegion({x:50000,z:50000},{x:50010,z:50010},"minecraft:overworld","TNT Park","test"); run(1);
+    gm.location={x:50005.5,y:64,z:50005.5}; gm.inv[0]=new ItemStack("minecraft:tnt"); run(25);
+    expect(!gm.inv[0], "a region follows the world's explosive list by default (synced)");
+    setRegionExplosives(getRegion(park.key),{allow:"minecraft:tnt"}); run(1);
+    gm.inv[0]=new ItemStack("minecraft:tnt"); run(25);
+    expect(gm.inv[0]?.typeId==="minecraft:tnt" && ANTI_GRIEF.explosiveItems["minecraft:tnt"], "TNT allowed in the region: Members keep it there; the world's list doesn't change");
+    gm.location={x:46000.5,y:64,z:46000.5}; run(25);
+    expect(!gm.inv[0] && gm.inv[6]?.typeId==="minecraft:diamond", "leaving the region: only the TNT is taken, nothing else");
+    setRegionExplosives(getRegion(park.key),{sync:false}); gm.location={x:50005.5,y:64,z:50005.5}; gm.inv[5]=new ItemStack("minecraft:end_crystal"); run(25);
+    expect(gm.inv[5]?.typeId==="minecraft:end_crystal", "sync off: everyone can have explosives in that region");
+    gm.location={x:46000.5,y:64,z:46000.5}; deleteRegion(park.key); run(25); }
   f=await viaMenu(op,ag,0);
   expect(!ANTI_GRIEF.enabled && boom("minecraft:tnt").kept==="untouched" && !boom("minecraft:creeper").cancel, "turned off: explosions are normal again");
   resetNerd("antigrief"); op.inv[0]=undefined; leave(gm);

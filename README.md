@@ -187,20 +187,20 @@ From weakest to strongest. You can only punish or change players **below** you.
   stays). They all start on (normal Minecraft), so you blacklist only what you don't want.
   Two **block lists** with block pictures: **Never destroyed** (safe even where breaking is
   on: chests, beacons…) and **Can still be destroyed** (break even where it's off: dirt,
-  grass…). **Remove fire from explosions** puts out what a blast sets on fire. **Only Admins
-  can have explosives**: TNT, end crystals, fire charges, respawn anchors and TNT minecarts
-  are taken from Members and Staff, and they can't pick them up (beta build) or place them.
+  grass…). **Remove fire from explosions** puts out what a blast sets on fire. **Explosive
+  items** (a blacklist): pick which of TNT, end crystals, fire charges, respawn anchors and
+  TNT minecarts only Admins and up can have. Only those are taken from Members and Staff
+  (nothing else, ever), and they can't pick them up (beta build) or place them.
   Fire charges from dispensers count as Ghast fireballs (Minecraft can't tell them apart).
   **Regions: explosions** — every region now has an **Explosions** page with the same
   switches for its own area. Regions are **protected by default** (nothing explodes, no
   blocks break inside), and a region's switches win over the world's inside its border, so
   a TNT arena can allow TNT even when the world blocks it (marked ⚠). Older regions with the
   Explosions switch on keep exploding and breaking blocks.
-  **Banned Items per region**: each region has a **Banned Items** page. **Sync with the world**
-  is on by default: the world's Banned Items (new ones too) count inside the region. Tap one
-  to **allow it there only**, or ban **extra items** just for that region; the world's list
-  never changes. Turn sync off and new world bans don't carry into that region. Taking an
-  item that's only allowed in a region out of it: it's taken away, but not flagged.
+  **Regions: explosive items** — each region also has an **Explosive items** page, synced
+  with the world's list by default. Tap one to allow it for everyone inside that region
+  only (the world's list doesn't change). Leaving with it takes only that explosive. Sync
+  off: everyone can have explosives there.
   **Region commands are Admins and up** (`-region add`, `-region remove`,
   `-region permission set`), like Rubedo Settings → Regions. Staff can still list regions.
   **PvP combat control** (new Nerd Settings page): **Normal** (default) or **Relaxed**.

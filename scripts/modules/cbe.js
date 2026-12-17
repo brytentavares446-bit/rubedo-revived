@@ -1,6 +1,6 @@
 import { world, system, Player, EquipmentSlot, ItemStack } from "@minecraft/server";
 import { CBE_ENTITIES, MAX_NAMETAG_LENGTH } from "../config.js";
-import { isItemBanned, isItemBannedFor, allowedInARegion } from "../core/itembans.js";
+import { isItemBanned } from "../core/itembans.js";
 import { flag, exempt, moduleOn, gameModeOf } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 
@@ -33,9 +33,8 @@ function canBeEnchanted(typeId) {
   return ok;
 }
 
-/** @param {import("@minecraft/server").ItemStack} item @param {Player} [player] where they are counts (regions have their own banned items) */
-export function illegalReason(item, player) {
-  if (player ? isItemBannedFor(item.typeId, player) : isItemBanned(item.typeId)) return `banned item ${item.typeId}`;
+export function illegalReason(item) {
+  if (isItemBanned(item.typeId)) return `banned item ${item.typeId}`;
   if (item.amount > item.maxAmount || item.amount < 1) return `stack of ${item.amount} ${item.typeId}`;
   if ((item.nameTag?.length ?? 0) > MAX_NAMETAG_LENGTH) return `nametag length ${item.nameTag?.length}`;
   try {
@@ -59,13 +58,6 @@ export function illegalReason(item, player) {
 
 const ARMOR = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet, EquipmentSlot.Offhand];
 
-/** Banned here but allowed in a region (they brought it out): just taken, not flagged @param {import("@minecraft/server").ItemStack} item @param {string} reason */
-const soft = (item, reason) => reason.startsWith("banned item") && allowedInARegion(item.typeId);
-/** @param {Player} player @param {import("@minecraft/server").ItemStack} item */
-function tellSoft(player, item) {
-  player.sendMessage(`§e${item.typeId.replace("minecraft:", "")} is only allowed in some regions, so it was taken when you left.`);
-}
-
 /** @param {Player} player */
 export function scanPlayer(player) {
   if (!moduleOn("cbe") || exempt(player, "cbe") || gameModeOf(player) === "creative") return;
@@ -73,18 +65,17 @@ export function scanPlayer(player) {
   if (container) {
     for (let i = 0; i < container.size; i++) {
       const item = container.getItem(i);
-      const reason = item && illegalReason(item, player);
+      const reason = item && illegalReason(item);
       if (reason) {
         container.setItem(i, undefined);
-        if (soft(item, reason)) tellSoft(player, item);
-        else flag(player, "cbe", reason);
+        flag(player, "cbe", reason);
       }
     }
   }
   const equip = player.getComponent("minecraft:equippable");
   for (const slot of ARMOR) {
     const item = equip?.getEquipment(slot);
-    const reason = item && illegalReason(item, player);
+    const reason = item && illegalReason(item);
     if (reason) {
       equip?.setEquipment(slot, undefined);
       flag(player, "cbe", `${reason} (${slot})`);
@@ -97,7 +88,7 @@ export function scanPlayer(player) {
   } catch {}
   for (let i = 0; ender && i < ender.size; i++) {
     const item = ender.getItem(i);
-    const reason = item && illegalReason(item, player);
+    const reason = item && illegalReason(item);
     if (reason) {
       ender.setItem(i, undefined);
       flag(player, "cbe", `${reason} (ender chest)`);
@@ -123,7 +114,7 @@ if (BETA.pickup) {
     const player = /** @type {Player} */ (ev.entity);
     if (exempt(player, "cbe") || gameModeOf(player) === "creative") return;
     const stack = ev.item.getComponent("minecraft:item")?.itemStack;
-    const reason = stack && illegalReason(stack, player);
+    const reason = stack && illegalReason(stack);
     if (!reason) return;
     ev.cancel = true;
     const itemEntity = ev.item;
