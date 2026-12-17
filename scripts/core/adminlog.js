@@ -11,7 +11,8 @@ import { db_settings } from "./db.js";
 | Admin Log, or "Admin actions" on a staff member's page.
 |
 | Things the anti-cheat does by itself aren't logged here (they're in each
-| player's history). Only the newest MAX_LOG entries are kept, and only the
+| player's history), except a few important ones saved with logAutomatic
+| (like taking operator away from a Member), shown as done by "Rubedo". Only the newest MAX_LOG entries are kept, and only the
 | Owner can clear it, so nobody can quietly delete what they did.
 */
 
@@ -45,6 +46,21 @@ export function logAction(by, action, target = "", detail = "") {
   if (!by || AUTOMATIC.includes(by)) return;
   /** @type {LogEntry} */
   const e = { by: String(by).slice(0, 40), action: String(action).slice(0, 60), target: String(target ?? "").slice(0, 40), detail: String(detail ?? "").replace(/§./g, "").slice(0, 80), at: Date.now() };
+  try {
+    db_settings.set(KEY, [e, ...adminLog()].slice(0, MAX_LOG));
+  } catch (err) {
+    console.warn(`[Rubedo] Admin Log could not save: ${err}`);
+  }
+}
+
+/**
+ * Save something Rubedo did by itself that staff should be able to look up
+ * later (shown as done by "Rubedo").
+ * @param {string} action @param {string} [target] @param {string} [detail]
+ */
+export function logAutomatic(action, target = "", detail = "") {
+  /** @type {LogEntry} */
+  const e = { by: "Rubedo", action: String(action).slice(0, 60), target: String(target ?? "").slice(0, 40), detail: String(detail ?? "").replace(/§./g, "").slice(0, 80), at: Date.now() };
   try {
     db_settings.set(KEY, [e, ...adminLog()].slice(0, MAX_LOG));
   } catch (err) {

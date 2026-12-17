@@ -1641,6 +1641,20 @@ if (!BETA_MODE) {
   LIVE.checkOperators=true;
   expect(!exempt(opM,"fly") && !exempt(opM,"spam") && exempt(opS,"fly"), "checking operators on: an operator with the Member role is checked, Staff still skipped");
   LIVE.checkOperators=false; LIVE.deopMembers=true;
+  const AL=await import("../scripts/core/adminlog.js");
+  expect(AL.adminLog().some(e=>e.by==="Rubedo" && e.action==="removed operator" && e.target==="OpGuy") && AL.adminLog().some(e=>e.action==="couldn't remove operator" && e.target==="HostGuy"), "automatic operator removals are saved in the Admin Log (by Rubedo)");
+  // Rubedo Settings → Operators (Admins and up)
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const mm=(await via(op))[0]; const oi=btn(mm,"Operators");
+  expect(oi>=0 && mm.buttons[oi].icon==="textures/items/gold_helmet" && btn((await via(staff))[0],"Operators")<0, "admins have an Operators page (gold helmet); staff don't");
+  const pgO=(await via(op,oi))[1];
+  expect(pgO.title==="Operators" && btn(pgO,"Take operator away from Members: §aON")>=0 && btn(pgO,"Anti-cheat checks operators: §cOFF")>=0, "the Operators page shows both switches");
+  await via(op,oi,btn(pgO,"Take operator away"));
+  expect(LIVE.deopMembers===false && AL.adminLog().some(e=>e.by==="Owner" && e.action.includes("take operator away from Members off")), "an admin can switch it off there, and it's logged");
+  await via(op,oi,btn(pgO,"Take operator away"));
+  expect(LIVE.deopMembers===true, "and back on");
   leave(opM); leave(opS);
 }
 // ── Self-check in Rubedo Settings (Admins and up)

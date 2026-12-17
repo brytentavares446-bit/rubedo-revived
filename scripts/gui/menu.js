@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData, FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES, ORE_ALERTS } from "../config.js";
+import { PREFIX, VERSION, MODULES, ORE_ALERTS, LIVE } from "../config.js";
 import { isStaff, isAdmin, moduleOn, alertAdmins, moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "../core/utils.js";
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
@@ -27,7 +27,7 @@ import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, o
 import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
-import { permLevel, customRoles } from "../core/utils.js";
+import { permLevel, customRoles, isOperator } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -113,6 +113,7 @@ export function openSettingsMenu(player) {
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
   buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
+  if (admin) buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, "textures/items/gold_helmet", () => openOperators(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -1138,6 +1139,40 @@ function openRegion(player, key) {
     ...REGION_SWITCHES.map(([k, label, desc]) => `${(k === "explosions" || k === "enter" ? (/** @type {any} */ (r.permissions))[k] : allowed(r, k)) ? "§a✔" : "§c✘"} §f${label}§8: ${desc}`),
   ].join("\n");
   menu(player, `Region: ${r.name}`, body, buttons);
+}
+
+// ── Operators (Admins and up) ────────────────────────────────────────
+
+/** The two operator switches, also in Nerd Settings → General. @param {Player} player */
+function openOperators(player) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const ops = world.getPlayers().filter((p) => isOperator(p));
+  const line = (/** @type {Player} */ p) => {
+    const r = roleOf(p);
+    return `§8• §f${p.name}§7 (${r.color}${r.name}§7)${permLevel(p) < 1 ? (LIVE.deopMembers ? " §c→ loses operator" : " §e(Member!)") : ""}`;
+  };
+  const body = [
+    "§7Game operators can §f/give§7, §f/gamemode§7, §f/tp§7 and §f/kill§7, and the anti-cheat skips them, so only §fStaff and higher§7 should be operators.",
+    "",
+    `§7Operators online: ${ops.length ? "" : "§fnone"}`,
+    ...ops.map(line),
+    "",
+    "§8Removals are saved in the Admin Log. The same switches are in Nerd Settings → General.",
+  ].join("\n");
+  /** @param {string} key @param {string} what */
+  const flip = (key, what) => {
+    if (!isAdmin(player)) return openSettingsMenu(player);
+    const on = !LIVE[/** @type {"deopMembers" | "checkOperators"} */ (key.split(".")[1])];
+    saveNerd({ [key]: on });
+    logAction(player.name, `Operators: ${what} ${on ? "on" : "off"}`);
+    alertStaff(`§e${player.name}§7 turned ${on ? "§aon" : "§coff"}§7: ${what}`);
+    openOperators(player);
+  };
+  menu(player, "Operators", body, [
+    [`Take operator away from Members: ${LIVE.deopMembers ? "§aON" : "§cOFF"}\n§8Only Staff and higher may be operators`, "textures/items/gold_helmet", () => flip("general.deopMembers", "take operator away from Members")],
+    [`Anti-cheat checks operators: ${LIVE.checkOperators ? "§aON" : "§cOFF"}\n§8Operators with the Member role`, "textures/items/iron_sword", () => flip("general.checkOperators", "anti-cheat checks operators")],
+    [BACK, "textures/items/arrow", () => openSettingsMenu(player)],
+  ]);
 }
 
 // ── Self-check ───────────────────────────────────────────────────────

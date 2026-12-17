@@ -2,6 +2,7 @@ import { world, system } from "@minecraft/server";
 import { LIVE, PREFIX } from "../config.js";
 import { isUnlocked } from "../core/unlock.js";
 import { isOperator, permLevel, ownerRecord, alertStaff, isValid } from "../core/utils.js";
+import { logAutomatic } from "../core/adminlog.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -38,6 +39,7 @@ function check(p) {
       p.sendMessage(`${PREFIX} §eRubedo removed your operator status: only Staff and higher roles can be operators here. Ask an Admin if you need a role.`);
       alertStaff(`§e${p.name}§7 was a game operator with the Member role: §coperator removed§7 (Nerd Settings → General)`);
       console.warn(`[Rubedo] Removed operator from ${p.name} (role: Member)`);
+      logAutomatic("removed operator", p.name, "their role is Member");
     } else tried.delete(p.id);
     return;
   }
@@ -61,6 +63,7 @@ function check(p) {
   p.sendMessage(`${PREFIX} §eYou're an operator with the Member role, and Rubedo can't remove it (you're the world host or Realm owner). Ask the Owner for a role, or run §f/function rubedo/op§e if there's no Owner.`);
   alertStaff(`§e${p.name}§7 is an operator with the Member role but §ccan't lose operator§7 (world host or Realm owner)`);
   console.warn(`[Rubedo] ${p.name} can't lose operator (world host or Realm owner)`);
+  logAutomatic("couldn't remove operator", p.name, "world host or Realm owner");
 }
 
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {

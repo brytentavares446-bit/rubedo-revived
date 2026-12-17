@@ -39,8 +39,10 @@ From weakest to strongest. You can only punish or change players **below** you.
   so **only Staff and higher may be operators**: once there's an Owner, Rubedo takes
   operator away from anyone whose role is **Member** (on by default). Give someone a
   role like Staff first if they should stay an operator. Both are switches in
-  **Rubedo Settings → Nerd Settings → General**: *"Take operator away from Members"*
-  (on) and *"The anti-cheat checks game operators with the Member role"* (off).
+  **Rubedo Settings → Operators** (Admins and up, which also lists who's an operator)
+  and in Nerd Settings → General: *"Take operator away from Members"* (on) and
+  *"The anti-cheat checks game operators with the Member role"* (off). Every removal is
+  saved in the **Admin Log** (as done by "Rubedo").
 * **Custom roles** like `[VIP]` or `[Builder]` are chat ranks with Member, Staff or
   Admin access. A custom role with Member access only adds the tag in chat.
 * The first player to run `/function rubedo/op` (Step 2) becomes the **Owner**.
@@ -88,7 +90,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   higher keep it). It's checked the moment they spawn, so there's no time to run
   `/function rubedo/op` first. The world host and a Realm owner can't lose operator:
   they and staff are told once, and Rubedo stops trying. And a new switch (off by default) makes **the anti-cheat check
-  operators** whose role is Member. Both are in Nerd Settings → General.
+  operators** whose role is Member. Both are on the new **Operators** page in Rubedo
+  Settings (Admins and up) and in Nerd Settings → General, and every removal is saved
+  in the Admin Log.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
