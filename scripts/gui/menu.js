@@ -27,7 +27,7 @@ import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, o
 import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
-import { permLevel, customRoles, isOperator, remindBetaTesting } from "../core/utils.js";
+import { permLevel, customRoles, isOperator, remindBetaTesting, noteTeleport } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -876,6 +876,7 @@ function openOreFind(player, f) {
   const buttons = [
     ["Teleport there\n§8Have a look yourself", "textures/items/ender_pearl", () => {
       try {
+        noteTeleport(player);
         player.teleport({ x: f.x + 0.5, y: f.y + 1, z: f.z + 0.5 }, { dimension: world.getDimension(f.dim) });
       } catch {
         tell(player, "§cCouldn't teleport there");
@@ -1119,6 +1120,7 @@ function openRegion(player, key) {
       const mx = (r.from.x + r.to.x) / 2 + 0.5, mz = (r.from.z + r.to.z) / 2 + 0.5;
       const dim = world.getDimension(r.dimension);
       const top = dim.getTopmostBlock?.({ x: mx, z: mz });
+      noteTeleport(player);
       player.teleport({ x: mx, y: (top?.location.y ?? 100) + 1, z: mz }, { dimension: dim });
     } catch {
       tell(player, "§cCouldn't teleport there (is that area loaded?)");

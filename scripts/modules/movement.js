@@ -1,6 +1,6 @@
 import { world, system, Player } from "@minecraft/server";
-import { MODULES, MOVEMENT as M } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, effectLevel } from "../core/utils.js";
+import { MODULES, MOVEMENT as M, LIVE } from "../config.js";
+import { flag, exempt, moduleOn, gameModeOf, effectLevel, teleportedByRubedo } from "../core/utils.js";
 import { isFrozen } from "../moderation/freeze.js";
 
 /**
@@ -28,7 +28,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
 /**
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
- *   ignoreUntil: number, speedBuf: number, phaseBuf: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
+ *   ignoreUntil: number, speedBuf: number, phaseBuf: number, phaseGraceUntil?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
@@ -209,7 +209,15 @@ function check(player) {
   if (flyOn) {
     const limit = gliding ? M.maxTickDistance * 2 : M.maxTickDistance;
     if (h > limit || dy > 5) {
-      if (h > 64 || now - s.lastPearl < 100 || recentLaunch) return reset(s, loc, dim.id, now);
+      if (now - s.lastPearl < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
+      // Over 64 blocks: a /tp, a teleporter or a Click TP hack. Flagged unless
+      // long teleports are allowed (worlds with command block teleporters).
+      if (h > 64 || dy > 64) {
+        const lim = MODULES.crasher.maxCoordinate;
+        if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
+        if (LIVE.allowLongTeleports) return reset(s, loc, dim.id, now);
+        return fail(player, "fly", `teleported ${Math.hypot(h, dy).toFixed(0)} blocks in 1 tick (allow it: Nerd Settings → General)`, s, 2);
+      }
       return fail(player, "fly", `blink: moved ${h.toFixed(2)} blocks in 1 tick`, s, 2);
     }
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
@@ -221,7 +229,7 @@ function check(player) {
   // teleport, a world edit, joining inside one) never counts.
   const insideB = insideBlock(player);
   const inside = insideB?.typeId;
-  if (insideB && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100) {
+  if (insideB && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100 && now >= (s.phaseGraceUntil ?? 0)) {
     const moving = h > 0.05 || Math.abs(dy) > 0.05;
     const l = insideB.location;
     if (moving) {
@@ -316,6 +324,25 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => states.delete(playerId
 world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
   if (hurtEntity.typeId === "minecraft:player") getState(/** @type {Player} */ (hurtEntity)).lastHurt = system.currentTick;
 });
+/**
+ * A block placed or pushed by a piston right next to a player could end up
+ * inside them (lag, add-ons). Phase doesn't count for them for 1 second.
+ * @param {import("@minecraft/server").Dimension} dim @param {import("@minecraft/server").Vector3} at
+ */
+function phaseGraceNear(dim, at, radius) {
+  for (const p of world.getPlayers()) {
+    try {
+      if (p.dimension.id !== dim.id) continue;
+      const l = p.location;
+      if (Math.hypot(l.x - at.x - 0.5, l.y - at.y, l.z - at.z - 0.5) > radius) continue;
+      const s = states.get(p.id);
+      if (s) s.phaseGraceUntil = system.currentTick + 20;
+    } catch {}
+  }
+}
+world.afterEvents.playerPlaceBlock.subscribe(({ block, dimension }) => phaseGraceNear(dimension, block.location, 2.5));
+world.afterEvents.pistonActivate.subscribe(({ block, dimension }) => phaseGraceNear(dimension, block.location, 15));
+
 // Towering: a block placed under your own feet is new ground, even before
 // the game says you're on the ground again (otherwise "rose 1.75 blocks").
 world.afterEvents.playerPlaceBlock.subscribe(({ player, block }) => {

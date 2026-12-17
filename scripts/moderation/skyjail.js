@@ -1,7 +1,7 @@
 import { world, system, InputPermissionCategory } from "@minecraft/server";
 import { PREFIX, MESSAGES, fill } from "../config.js";
 import { Table } from "../core/db.js";
-import { alertStaff, isValid, setHeld } from "../core/utils.js";
+import { alertStaff, isValid, setHeld, noteTeleport } from "../core/utils.js";
 import { addPunishment } from "./history.js";
 import { logAction } from "../core/adminlog.js";
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -75,6 +75,7 @@ function showActionBar(p, rec) {
 
 /** @param {Player} p */
 function toSky(p) {
+  noteTeleport(p);
   p.teleport({ x: SKY_JAIL.x, y: SKY_JAIL.y, z: SKY_JAIL.z }, { dimension: world.getDimension(SKY_JAIL.dimension) });
 }
 
@@ -110,6 +111,7 @@ export function releaseSkyJail(target, by) {
   logAction(by, "brought back from sky jail", target.name);
   const f = rec.from;
   try {
+    noteTeleport(target);
     target.teleport({ x: f.x, y: f.y, z: f.z }, { dimension: world.getDimension(f.dimension) });
   } catch {}
   target.sendMessage(`${PREFIX} §aYou've been brought back from the sky jail by §f${by}`);

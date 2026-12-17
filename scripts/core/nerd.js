@@ -139,6 +139,7 @@ const SETTINGS = [
     lockedOn: () => (LIVE.alertsToEveryone ? "§e⚠ On while Beta testing is on: you can't turn it off unless you turn off Beta testing" : undefined) },
   { key: "general.deopMembers", page: "general", label: "Take operator away from Members (only Staff and higher may be operators)", kind: "bool", obj: LIVE, prop: "deopMembers" },
   { key: "general.alertsToEveryone", page: "general", label: "Beta testing (to catch bugs): everyone sees anti-cheat alerts, and game operators with the Member role are checked too", kind: "bool", obj: LIVE, prop: "alertsToEveryone" },
+  { key: "general.allowLongTeleports", page: "general", label: "Allow long teleports (for command blocks and other add-ons)", kind: "bool", obj: LIVE, prop: "allowLongTeleports", note: () => "§7Off: teleports over 64 blocks that Rubedo didn't do (not a pearl, portal or respawn) are flagged as fly (Click TP hacks). Turn on if your world teleports players with command blocks or another add-on." },
   { key: "general.technoFan", page: "general", label: "Techno fan", kind: "bool", obj: LIVE, prop: "technoFan" },
   { key: "general.guiMoveItems", page: "general", label: "Who can move items in the chest GUI", kind: "choice", obj: LIVE, prop: "guiMoveItems", choices: ["off", "staff", "admin"] },
 ];

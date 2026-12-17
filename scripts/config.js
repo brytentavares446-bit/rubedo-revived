@@ -372,6 +372,10 @@ export const LIVE = {
   // punishments) go to everyone, Members too, and game operators are checked
   // by the anti-cheat. Off by default; turning it off undoes both.
   alertsToEveryone: false,
+  // Teleports over 64 blocks are flagged (Click TP hacks) unless Rubedo knows
+  // they're legit. Turn this on if your world teleports players with command
+  // blocks or another add-on (spawn teleporters, minigames, /spreadplayers).
+  allowLongTeleports: false,
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };

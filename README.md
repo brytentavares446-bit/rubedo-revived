@@ -152,7 +152,8 @@ From weakest to strongest. You can only punish or change players **below** you.
   planks…) for 3 ticks in a row sets you back to the last safe spot; kicked at 20. Only
   real full blocks count (never slabs, stairs, fences, doors, trapdoors, glass, plants),
   only the middle of your body is checked (so walls and crawling are fine), and being
-  pushed out of a block you got stuck in never counts. Change it in Nerd Settings →
+  pushed out of a block you got stuck in never counts (nor for 1 second after a block is
+  placed or a piston moves right next to you). Change it in Nerd Settings →
   Check sensitivity.
   **Chest Stealer** (new module, on by default, kicks at 10): **chest aura** — opening a
   chest, barrel, shulker box and so on while looking more than 75° away from it (phone and
@@ -164,6 +165,12 @@ From weakest to strongest. You can only punish or change players **below** you.
   (Movement, Combat, Block, Item and player, Chat checks); click one to see its checks and
   switches. So there's room for more checks. Rubedo Settings → Auto Mod has the same
   category headings.
+  **Long teleports** (in the **Fly** check): teleports over 64 blocks used to be allowed,
+  so **Click TP** hacks got through. Now they're flagged and pulled back, unless Rubedo
+  knows they're legit (its own teleport buttons, freeze, sky jail, ender pearls, chorus
+  fruit, respawning, portals). **If your world teleports players with command blocks or
+  another add-on** (spawn teleporters, minigames, `/spreadplayers`), turn on **Nerd
+  Settings → General → Allow long teleports**.
   **Bug fixes in v2.15.0:**
   * **Under the map**, a hacker could claim to be standing on the ground in the void
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.

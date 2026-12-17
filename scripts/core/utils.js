@@ -377,3 +377,17 @@ system.runInterval(() => {
 }, VL_DECAY.intervalTicks);
 
 world.afterEvents.playerLeave.subscribe(({ playerId }) => violations.delete(playerId));
+
+/** Players Rubedo itself just teleported (menu buttons, freeze, sky jail): not a hack */
+const rubedoTeleports = new Map();
+/** Call right before Rubedo teleports a player. @param {import("@minecraft/server").Player} player */
+export function noteTeleport(player) {
+  try {
+    rubedoTeleports.set(player.id, system.currentTick);
+  } catch {}
+}
+/** Did Rubedo teleport this player in the last few ticks? @param {string} id */
+export function teleportedByRubedo(id, ticks = 10) {
+  const t = rubedoTeleports.get(id);
+  return t !== undefined && system.currentTick - t <= ticks;
+}

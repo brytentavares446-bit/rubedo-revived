@@ -1982,4 +1982,31 @@ if (!BETA_MODE) {
   expect(M3.chestSteal.action==="kick" && M3.chestSteal.vl===10, "Chest Stealer kicks at 10 (in Rubedo Settings → Auto Mod)");
   for(const p of [lp,sp,pk,au,tp,mc]) leave(p);
 }
+// ── Long teleports (Click TP) and phase safety
+{
+  const cfg=await import("../scripts/config.js"); const { noteTeleport } = await import("../scripts/core/utils.js");
+  const ct=makePlayer("ClickTP"); join(ct); ct.location={x:31000.5,y:64,z:31000.5}; run(45);
+  ct.location={x:31110.5,y:64,z:31090.5}; run(2);
+  expect(logs.some(l=>l.includes("ClickTP failed fly (teleported 142 blocks in 1 tick")) && ct.tp>0, "Click TP: a teleport over 64 blocks is flagged and pulled back");
+  const rt=makePlayer("MenuTP"); join(rt); rt.location={x:32000.5,y:64,z:32000.5}; run(45);
+  noteTeleport(rt); rt.location={x:32200.5,y:64,z:32000.5}; run(5);
+  expect(!logs.some(l=>l.includes("MenuTP failed")), "Rubedo's own teleports (menu buttons, freeze, sky jail) aren't flagged");
+  const pe=makePlayer("Pearler"); join(pe); pe.location={x:33000.5,y:64,z:33000.5}; run(45);
+  world.afterEvents.itemUse.fire({source:pe,itemStack:new ItemStack("minecraft:ender_pearl")}); run(5); pe.location={x:33100.5,y:64,z:33000.5}; run(5);
+  expect(!logs.some(l=>l.includes("Pearler failed")), "ender pearls aren't flagged");
+  cfg.LIVE.allowLongTeleports=true;
+  const cb=makePlayer("CmdBlockTP"); join(cb); cb.location={x:34000.5,y:64,z:34000.5}; run(45);
+  cb.location={x:34500.5,y:64,z:34000.5}; run(5);
+  expect(!logs.some(l=>l.includes("CmdBlockTP failed")), "with 'Allow long teleports' on (command block teleporters), they aren't flagged");
+  cfg.LIVE.allowLongTeleports=false;
+  { const { settingsOn } = await import("../scripts/core/nerd.js"); const st=settingsOn("general").find(x=>x.prop==="allowLongTeleports");
+    expect(st?.page==="general" && st.label.includes("Allow long teleports") && cfg.LIVE.allowLongTeleports===false, "the switch is in Nerd Settings → General, off by default"); }
+  // a block placed right where a walking player is: being pushed out isn't phase
+  const pb=makePlayer("PushedOut"); join(pb); pb.location={x:35000.5,y:64,z:35000.5}; run(45);
+  setBlock(35000,64,35001,"minecraft:dirt"); pb.location={x:35000.5,y:64,z:35001.5};
+  world.afterEvents.playerPlaceBlock.fire({player:bob,block:{typeId:"minecraft:dirt",location:{x:35000,y:64,z:35001},setType(){}},dimension:pb.dimension});
+  run(8,()=>{pb.location={...pb.location,z:pb.location.z+0.1}});
+  expect(!logs.some(l=>l.includes("PushedOut failed phase")), "a block placed where a walking player is: being pushed out isn't phase");
+  for(const p of [ct,rt,pe,cb,pb]) leave(p);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

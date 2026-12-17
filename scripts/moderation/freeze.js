@@ -1,6 +1,6 @@
 import { world, system, Player, InputPermissionCategory } from "@minecraft/server";
 import { db_freezes } from "../core/db.js";
-import { isValid } from "../core/utils.js";
+import { isValid, noteTeleport } from "../core/utils.js";
 import { addPunishment } from "./history.js";
 
 /**
@@ -51,6 +51,7 @@ system.runInterval(() => {
     const l = data.location;
     const p = player.location;
     if (player.dimension.id !== l.dimension || Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z) > 1) {
+      noteTeleport(player);
       player.teleport({ x: l.x, y: l.y, z: l.z }, { dimension: world.getDimension(l.dimension) });
     }
   }
