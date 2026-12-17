@@ -3,6 +3,21 @@ import { world } from "@minecraft/server";
 import { SPAM } from "../config.js";
 import { db_settings } from "../core/db.js";
 import { flag, exempt, moduleOn } from "../core/utils.js";
+import { parseMuteSteps, showDuration } from "../core/nerd.js";
+
+/** The spam mute steps in minutes (0 = forever). */
+export function spamMuteSteps() {
+  return parseMuteSteps(SPAM.muteSteps) ?? [1, 2, 3, 5, 8, 14, 30, 60, 0];
+}
+/** Minutes for the n-th spam mute (1 = first; 0 = forever). The last step repeats. @param {number} n */
+export function spamMuteMinutes(n) {
+  const steps = spamMuteSteps();
+  return steps[Math.min(Math.max(n, 1), steps.length) - 1];
+}
+/** "1m, 2m, 3m … forever" for menus. */
+export function spamStepsText() {
+  return spamMuteSteps().map(showDuration).join(", ");
+}
 
 /*
 |--------------------------------------------------------------------------

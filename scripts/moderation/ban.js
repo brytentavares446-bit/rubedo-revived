@@ -3,8 +3,9 @@ import { APPEAL_LINK, MESSAGES, fill } from "../config.js";
 import { db_bans, db_settings } from "../core/db.js";
 import { toMs, formatMs } from "../core/time.js";
 import { kick, setPunishHandler, alertStaff, moduleConfig } from "../core/utils.js";
-import { mute, MUTE_SUPPORTED } from "./mute.js";
-import { addPunishment } from "./history.js";
+import { mute, getMute, MUTE_SUPPORTED } from "./mute.js";
+import { addPunishment, addSpamMute } from "./history.js";
+import { spamMuteMinutes } from "./spam.js";
 
 /**
  * Ban a player. Port of Rubedo's Ban model.
@@ -100,6 +101,21 @@ setPunishHandler((player, module) => {
   if (cfg.action === "ban") {
     ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: ${module}`);
     alertStaff(`§c${player.name} was banned for ${module}`);
+  } else if (cfg.action === "mute" && MUTE_SUPPORTED && module === "spam") {
+    // Spam mutes get longer each time (SPAM.muteSteps). Already muted (the
+    // rest of the same burst): don't count it again.
+    if (getMute(player)) return;
+    const n = addSpamMute(player, spamMuteMinutes);
+    const min = spamMuteMinutes(n);
+    const next = spamMuteMinutes(n + 1);
+    const len = min ? formatMs(min * 60000) : "forever";
+    mute(player, min ? min * 60000 : null, `Auto mute: spam (#${n})`, "Rubedo Anti Cheat");
+    player.sendMessage(
+      min
+        ? `§cYou have been muted for ${len} for spamming (spam mute #${n}). Next time: ${next ? formatMs(next * 60000) : "forever"}.`
+        : `§cYou have been muted forever for spamming (spam mute #${n}). Only an Admin can unmute you.`,
+    );
+    alertStaff(`§e${player.name}§c was muted for ${len} (spam #${n})`);
   } else if (cfg.action === "mute" && MUTE_SUPPORTED) {
     const ms = toMs(cfg.muteMinutes, "minutes");
     mute(player, ms, `Auto mute: ${module}`, "Rubedo Anti Cheat");

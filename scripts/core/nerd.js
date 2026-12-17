@@ -55,6 +55,19 @@ function parseDuration(t) {
   return matched ? total : undefined;
 }
 
+/**
+ * "1m 2m 30m 1h forever" -> [1, 2, 30, 60, 0] (0 = forever), or undefined if
+ * something can't be read.
+ * @param {string} text @returns {number[] | undefined}
+ */
+export function parseMuteSteps(text) {
+  const parts = String(text ?? "").toLowerCase().match(/\d+\s*[a-z]+|forever|never|permanent/g) ?? [];
+  const rest = String(text ?? "").toLowerCase().replace(/\d+\s*[a-z]+|forever|never|permanent|[\s,>→-]+/g, "");
+  if (!parts.length || rest) return undefined;
+  const out = parts.map((p) => (p === "permanent" ? 0 : parseDuration(p)));
+  return out.every((v) => v !== undefined) ? /** @type {number[]} */ (out).slice(0, 20) : undefined;
+}
+
 /** @param {number} minutes */
 export const showDuration = (minutes) => (minutes ? formatMs(minutes * 60000) : "forever");
 
@@ -80,6 +93,12 @@ const SETTINGS = [
   { key: "spam.windowSeconds", page: "spam", label: "Window (seconds)", kind: "int", obj: SPAM, prop: "windowSeconds", min: 1, max: 30 },
   { key: "spam.maxRepeats", page: "spam", label: "Same message in a row before it's blocked", kind: "int", obj: SPAM, prop: "maxRepeats", min: 2, max: 20 },
   { key: "spam.repeatSeconds", page: "spam", label: "Repeat window (seconds)", kind: "int", obj: SPAM, prop: "repeatSeconds", min: 1, max: 120 },
+  {
+    key: "spam.muteSteps", page: "spam", label: "Spam mutes, longer each time (the last one repeats; forever = until unmuted)", kind: "text", obj: SPAM, prop: "muteSteps", maxLen: 120,
+    validate: (v) => (parseMuteSteps(v) ? undefined : `Spam mutes: "${v}" isn't a list of lengths (like 1m 5m 1h forever)`),
+  },
+  { key: "spam.muteResetHours", page: "spam", label: "Start again at the first spam mute after this many hours without one (0 = only an Admin resets it)", kind: "int", obj: SPAM, prop: "muteResetHours", min: 0, max: 720 },
+  { key: "spam.muteStickyMinutes", page: "spam", label: "Once a spam mute was this many minutes or longer, only an Admin can reset it (0 = always resets)", kind: "int", obj: SPAM, prop: "muteStickyMinutes", min: 0, max: 1440 },
   // Messages
   { key: "msg.skyJailTitle", page: "messages", label: "Sky jail title", kind: "text", obj: MESSAGES, prop: "skyJailTitle", maxLen: 80 },
   { key: "msg.skyJailSubtitle", page: "messages", label: "Sky jail subtitle", kind: "text", obj: MESSAGES, prop: "skyJailSubtitle", maxLen: 120 },
@@ -111,7 +130,7 @@ const SETTINGS = [
 for (const name of PUNISHABLE) {
   const m = /** @type {any} */ (MODULES)[name];
   SETTINGS.push({ key: `limit.${name}.vl`, page: "limits", label: `${name}: violations before punishment (0 = never)`, kind: "int", obj: m, prop: "vl", min: 0, max: 100 });
-  if (CHAT_MODULES.includes(name)) {
+  if (CHAT_MODULES.includes(name) && name !== "spam") {
     SETTINGS.push({ key: `limit.${name}.mute`, page: "limits", label: `${name}: mute length (minutes)`, kind: "int", obj: m, prop: "muteMinutes", min: 1, max: 1440 });
   }
   SETTINGS.push({

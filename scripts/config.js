@@ -150,8 +150,23 @@ export const MODULES = {
  *     seconds is spam (default: a 4th message within 1 second).
  *   maxRepeats / repeatSeconds: the same message this many times in a row,
  *     each within repeatSeconds of the last, is spam ("hi" = "HI!!").
+ *   muteSteps: spam mutes get longer each time: the 1st is 1 minute, the
+ *     2nd 2 minutes ... the last one repeats. "forever" = until unmuted.
+ *   muteResetHours: a whole day (24 hours) with no spam mute and they start
+ *     at the 1st step again (0 = only an Admin can reset it).
+ *   muteStickyMinutes: once a spam mute was this long (8 minutes) or more,
+ *     the count never resets by itself: only an Admin can reset it.
  */
-export const SPAM = { slowModeSeconds: 0, maxMessages: 3, windowSeconds: 1, maxRepeats: 4, repeatSeconds: 10 };
+export const SPAM = {
+  slowModeSeconds: 0,
+  maxMessages: 3,
+  windowSeconds: 1,
+  maxRepeats: 4,
+  repeatSeconds: 10,
+  muteSteps: "1m 2m 3m 5m 8m 14m 30m 1h forever",
+  muteResetHours: 24,
+  muteStickyMinutes: 8,
+};
 
 export const VL_DECAY = { intervalTicks: 200, amount: 1 };
 

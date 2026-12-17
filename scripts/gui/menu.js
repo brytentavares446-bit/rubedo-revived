@@ -5,7 +5,7 @@ import { isStaff, isAdmin, moduleOn, alertAdmins, moduleConfig, setModuleAction,
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
 import { formatMs } from "../core/time.js";
-import { getSlowMode, setSlowMode, SLOWMODE_STEPS } from "../moderation/spam.js";
+import { getSlowMode, setSlowMode, SLOWMODE_STEPS, spamMuteMinutes } from "../moderation/spam.js";
 import { banItem, unbanItem, allBans, liftedBans, resetItemBans, normalizeId } from "../core/itembans.js";
 import { openReports, getReport, dismissReport, clearReports } from "../moderation/report.js";
 import { isLockdown, lockdownState, setLockdown } from "../moderation/lockdown.js";
@@ -22,7 +22,7 @@ import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
 import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
-import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect } from "../moderation/history.js";
+import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect, spamMutesOf, spamMutesSticky, resetSpamMutes } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
@@ -568,6 +568,7 @@ export function openPlayerPage(player, id) {
       openPlayerPage(player, id);
     }]);
     if (!self && suspectOf(t.id)) buttons.push(["§aRemove X-RAY SUSPECT mark\n§8After you've checked them", "textures/items/bucket_milk", () => removeSuspect(player, id, () => openPlayerPage(player, id))]);
+    if (!self && spamMutesOf(t.id)) buttons.push(["§aReset spam mutes\n§8Next spam mute is short again", "textures/blocks/noteblock", () => doResetSpamMutes(player, id, () => openPlayerPage(player, id))]);
     if (!self) buttons.push(["§4Wipe ender chest", "textures/items/bucket_lava", () => openWipeConfirm(player, id)]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openPlayerList(player)]);
@@ -577,6 +578,7 @@ export function openPlayerPage(player, id) {
     `§7Gamemode: §f${gameModeOf(t)}`,
     `§7Flags: ${vls.length ? `§c${vls.join(", ")}` : "§anone"}`,
     `§7Muted: ${muted ? `§eyes§7 (${muted.expire ? formatMs(muted.expire - Date.now()) + " left" : "forever"})` : "§fno"}`,
+    ...spamLine(t.id),
     `§7Frozen: ${frozen ? "§byes" : "§fno"}`,
     ...(jailOf(t) ? [`§7Sky jail: §5yes§7 (by ${jailOf(t)?.by}: ${jailOf(t)?.reason})`] : []),
     ...(t.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!"] : []),
@@ -923,6 +925,27 @@ function openOreList(player) {
   menu(player, "Which ores", "§7Ores that trigger an alert. Tap one to remove it.", buttons);
 }
 
+/** "Spam mutes: 5 (next: 14m)" for a player page, or nothing. @param {string} id */
+function spamLine(id) {
+  const n = spamMutesOf(id);
+  if (!n) return [];
+  const next = spamMuteMinutes(n + 1);
+  const keep = spamMutesSticky(id) ? " §c· stays until an Admin resets it" : "";
+  return [`§7Spam mutes: §e${n}§7 (next: §f${next ? formatMs(next * 60000) : "forever"}§7)${keep}`];
+}
+
+/** Start a player at the first spam mute again (Admins and up), logged. @param {Player} player @param {string} id @param {() => void} back */
+function doResetSpamMutes(player, id, back) {
+  if (!isAdmin(player)) return back();
+  const name = historyOf(id)?.name ?? "?";
+  if (resetSpamMutes(id)) {
+    logAction(player.name, "reset spam mutes", name);
+    alertStaff(`§e${player.name}§7 reset §f${name}§7's spam mutes`);
+    tell(player, `§aReset ${name}'s spam mutes: they start at the first one again`);
+  }
+  back();
+}
+
 /** Remove the X-RAY SUSPECT mark (Admins and up), logged. @param {Player} player @param {string} id @param {() => void} back */
 function removeSuspect(player, id, back) {
   if (!isAdmin(player)) return back();
@@ -1226,6 +1249,7 @@ function openHistoryOf(player, id, back) {
     `§7Ores mined: §f${ores.join(", ") || "none"}`,
     `§7Flags: ${flags.length ? `§c${flags.join(", ")}` : "§anone"}`,
     `§7Reports against them: §f${reports}`,
+    ...spamLine(id),
     ...(r.suspect ? [`§4§l⚠ X-RAY SUSPECT§r§c: ${r.suspect.amount} ${r.suspect.ore} in ${r.suspect.minutes} min (${formatMs(Date.now() - r.suspect.at)} ago)`] : []),
     "",
     `§7Punishments${r.punishments.length ? ` (last ${r.punishments.length})` : ""}:`,
@@ -1239,6 +1263,7 @@ function openHistoryOf(player, id, back) {
       ["Cancel", "textures/items/arrow", () => openHistoryOf(player, id, back)],
     ])]);
   }
+  if (spamMutesOf(id) && isAdmin(player)) buttons.push(["§aReset spam mutes\n§8Next spam mute is short again", "textures/blocks/noteblock", () => doResetSpamMutes(player, id, () => openHistoryOf(player, id, back))]);
   if (r.suspect && isAdmin(player)) buttons.push(["§aRemove X-RAY SUSPECT mark\n§8After you've checked them", "textures/items/bucket_milk", () => removeSuspect(player, id, () => openHistoryOf(player, id, back))]);
   if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, id)]);
   const did = actionsBy(r.name).length;

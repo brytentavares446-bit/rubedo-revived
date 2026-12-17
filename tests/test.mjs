@@ -311,10 +311,36 @@ if (BETA_MODE) {
   let c=say(sp,"one more"); run(1);
   expect(c.cancel && sp.msgs.at(-1).includes("too fast"), "a 4th message within 1 second: blocked as spam");
   say(sp,"again"); say(sp,"and again"); run(2);
-  expect(getMute(sp) && sp.msgs.some(m=>m.includes("You have been muted for 5m")), "after 3 spam warnings: muted for 5 minutes");
-  expect(staff.msgs.some(m=>m.includes("Spammer§c was muted")), "staff are told about the auto mute");
+  expect(getMute(sp) && sp.msgs.some(m=>m.includes("You have been muted for 1m") && m.includes("#1") && m.includes("Next time: 2m")), "after 3 spam warnings: muted for 1 minute (spam mute #1, next 2m)");
+  expect(staff.msgs.some(m=>m.includes("Spammer§c was muted") && m.includes("spam #1")), "staff are told about the auto mute");
   c=say(sp,"hi"); run(1);
   expect(c.cancel && sp.msgs.at(-1).includes("muted"), "muted players can't chat");
+  {
+    // spam mutes get longer each time: 1m 2m 3m 5m 8m 14m 30m 1h forever
+    const H=await import("../scripts/moderation/history.js");
+    const { spamMuteMinutes, spamStepsText } = await import("../scripts/moderation/spam.js");
+    const { parseMuteSteps } = await import("../scripts/core/nerd.js");
+    const { unmute } = await import("../scripts/moderation/mute.js");
+    expect([1,2,3,4,5,6,7,8,9,10].map(spamMuteMinutes).join()==="1,2,3,5,8,14,30,60,0,0" && spamStepsText().endsWith("forever"), "spam mute steps: 1, 2, 3, 5, 8, 14, 30 min, 1 hour, then forever");
+    expect(JSON.stringify(parseMuteSteps("1m, 5m 1h forever"))==="[1,5,60,0]" && !parseMuteSteps("banana") && !parseMuteSteps(""), "Nerd Settings: typed mute steps are checked");
+    const spamOnce=(p)=>{ unmute(p.name); for(let i=0;i<6;i++) say(p,`burst ${i} ${Math.random()}`); run(2); };
+    spamOnce(sp);
+    expect(getMute(sp)?.length===120_000 && sp.msgs.some(m=>m.includes("muted for 2m") && m.includes("#2")), "2nd spam mute: 2 minutes");
+    expect(H.spamMutesOf(sp.id)===2 && !H.spamMutesSticky(sp.id), "under 8 minutes: the count can still reset");
+    // 24 hours later with no spam mute: back to the start
+    const realNow=Date.now; Date.now=()=>realNow()+25*3600_000;
+    expect(H.spamMutesOf(sp.id)===0, "a day with no spam mute (never reached 8 minutes): back to 1 minute");
+    Date.now=realNow;
+    spamOnce(sp); spamOnce(sp); spamOnce(sp);
+    expect(H.spamMutesOf(sp.id)===5 && getMute(sp)?.length===8*60_000 && H.spamMutesSticky(sp.id), "the 5th spam mute is 8 minutes: from now on the count stays");
+    Date.now=()=>realNow()+48*3600_000;
+    expect(H.spamMutesOf(sp.id)===5, "reached 8 minutes: a day later it still hasn't reset");
+    Date.now=realNow;
+    for(let i=0;i<4;i++) spamOnce(sp);
+    expect(H.spamMutesOf(sp.id)===9 && getMute(sp) && getMute(sp).expire===null && sp.msgs.some(m=>m.includes("muted forever")), "after 1 hour comes a permanent mute");
+    expect(H.resetSpamMutes(sp.id) && H.spamMutesOf(sp.id)===0, "Reset spam mutes: they start at 1 minute again");
+    unmute(sp.name);
+  }
   const rp=makePlayer("Repeater"); join(rp); run(1);
   const { checkSpam } = await import("../scripts/moderation/spam.js");
   const t0=Date.now()+60_000; const msgsAt=["buy my stuff","BUY MY STUFF!!","buy my stuff","Buy my stuff"].map((m,i)=>checkSpam(rp,m,t0+i*2000));
@@ -1045,6 +1071,16 @@ if (!BETA_MODE) {
   expect(list?.title==="Players" && pi>=0 && list.buttons[pi].text.includes("Member") && list.buttons[pi].text.includes("survival"), "Settings → Players lists everyone with their status");
   f=await viaMenu(op,7,pi);
   const page=f[2];
+  {
+    // spam mutes on the player page, with a logged reset button
+    const H=await import("../scripts/moderation/history.js");
+    H.addSpamMute(pl,(n)=>[1,2,3,5,8][n-1]??0); H.addSpamMute(pl,(n)=>[1,2,3,5,8][n-1]??0);
+    const pg=(await viaMenu(op,7,pi))[2];
+    const ri=btn(pg,"Reset spam mutes");
+    expect(pg.body.includes("Spam mutes: §e2") && pg.body.includes("next: §f3m") && ri>=0, "the player page shows their spam mutes and the next length, with a Reset button");
+    await viaMenu(op,7,pi,ri);
+    expect(H.spamMutesOf(pl.id)===0 && (await import("../scripts/core/adminlog.js")).adminLog().some(e=>e.action==="reset spam mutes" && e.target==="Pip"), "Reset spam mutes works and is saved in the Admin Log");
+  }
   expect(page && page.body.includes("Role:") && ["View inventory","View ender chest","Kick","Ban","Freeze","Gamemode","Whitelist","Wipe ender chest"].every(t=>btn(page,t)>=0), "a player's page has inventory, ender chest, kick, ban, freeze, gamemode, whitelist and wipe");
   f=await viaMenu(staff,5);
   const sp=f[1] && (await viaMenu(staff,5,btn(f[1],"Pip")))[2];

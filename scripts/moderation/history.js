@@ -2,6 +2,7 @@ import { world, system } from "@minecraft/server";
 import { Table } from "../core/db.js";
 import { setFlagListener } from "../core/utils.js";
 import { logAction } from "../core/adminlog.js";
+import { SPAM } from "../config.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -26,7 +27,8 @@ const db_history = new Table("history");
  * @typedef {{type: string, by: string, reason: string, at: number}} Punishment
  * @typedef {{id: string, name: string, first: number, last: number, joins: number,
  *   ores: Record<string, number>, flags: Record<string, number>, punishments: Punishment[], head?: number,
- *   mined?: [number, string, number][], suspect?: {ore: string, amount: number, minutes: number, at: number}}} HistoryRecord
+ *   mined?: [number, string, number][], suspect?: {ore: string, amount: number, minutes: number, at: number},
+ *   spamMutes?: {n: number, last: number, sticky?: boolean}}} HistoryRecord
  */
 
 /** @type {Map<string, HistoryRecord>} records waiting to be written */
@@ -133,6 +135,46 @@ export function clearSuspect(id) {
   const r = historyOf(id);
   if (!r?.suspect) return false;
   delete r.suspect;
+  dirty.set(r.id, r);
+  flushHistory();
+  return true;
+}
+
+/**
+ * How many spam mutes in a row a player has had. Back to 0 once
+ * SPAM.muteResetHours passed without one, unless one of them was
+ * SPAM.muteStickyMinutes or longer (then only an Admin resets it).
+ * @param {string} id
+ */
+export function spamMutesOf(id) {
+  const s = historyOf(id)?.spamMutes;
+  if (!s) return 0;
+  if (!s.sticky && SPAM.muteResetHours > 0 && Date.now() - s.last > SPAM.muteResetHours * 3600_000) return 0;
+  return s.n;
+}
+/** Does their spam mute count stay until an Admin resets it? @param {string} id */
+export function spamMutesSticky(id) {
+  return !!historyOf(id)?.spamMutes?.sticky;
+}
+/**
+ * Count one more spam mute. Returns which one it is (1 = first).
+ * @param {Player} p @param {(n: number) => number} minutesFor length of the n-th mute (0 = forever)
+ */
+export function addSpamMute(p, minutesFor) {
+  const n = spamMutesOf(p.id) + 1;
+  const r = load(p.id, p.name);
+  const min = minutesFor(n);
+  const sticky = !!r.spamMutes?.sticky || (SPAM.muteStickyMinutes > 0 && (min === 0 || min >= SPAM.muteStickyMinutes));
+  r.spamMutes = { n, last: Date.now(), sticky };
+  mark(r);
+  flushHistory();
+  return n;
+}
+/** Start them at the first spam mute again (Admins and up). @param {string} id */
+export function resetSpamMutes(id) {
+  const r = historyOf(id);
+  if (!r?.spamMutes) return false;
+  delete r.spamMutes;
   dirty.set(r.id, r);
   flushHistory();
   return true;

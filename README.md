@@ -50,6 +50,13 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   someone creative, use Rubedo Settings → Players → Gamemode: it whitelists them.
   **Don't use `/gamemode creative` on members:** Rubedo can't tell who ran it and bans
   them (see [Giving someone creative](#%EF%B8%8F-giving-someone-creative-use-the-menu-not-gamemode)).
+  **Spam mutes get longer each time:** 1 min, 2, 3, 5, 8, 14, 30 min, 1 hour, then
+  **forever** (until an Admin unmutes them). Leaving and rejoining doesn't help. If they
+  go **24 hours** without a spam mute they start at 1 minute again, but once they've
+  reached the **8-minute** mute the count stays until an Admin taps **Reset spam mutes**
+  on their page (logged). Their page and Player History show *"Spam mutes: 5 (next: 14m)"*.
+  Owners and Co-Owners can change all of it in Nerd Settings → Anti-spam, including
+  taking out the permanent mute.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
@@ -205,7 +212,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
 | `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
-| `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message, mute 5 min after 3 |
+| `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
 
 Thresholds and actions (`none` / `kick` / `ban`) are in `scripts/config.js`.
 Toggle modules live with `/rubedo:module <name> <true|false>`.
@@ -376,7 +383,7 @@ restarts and pack updates). Admins are told about every change.
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
 | **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, how fast violations are forgiven |
-| **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window |
+| **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, who can move items in the chest GUI |
 

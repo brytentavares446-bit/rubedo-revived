@@ -7,7 +7,7 @@ import { canPunish } from "../moderation/staff.js";
 import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
 import { formatMs } from "../core/time.js";
 import { illegalReason } from "../modules/cbe.js";
-import { getSlowMode, setSlowMode, SLOWMODE_STEPS } from "../moderation/spam.js";
+import { getSlowMode, setSlowMode, SLOWMODE_STEPS, spamStepsText } from "../moderation/spam.js";
 import { banItem, unbanItem, allBans, liftedBans, resetItemBans, isItemBanned } from "../core/itembans.js";
 import { getChatMode, setChatMode, CHAT_MODES, canUseMode, label as chatLabel } from "../moderation/chatmode.js";
 import { db_settings, db_bans } from "../core/db.js";
@@ -300,7 +300,7 @@ const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 function actionText(name) {
   const m = moduleConfig(name);
   if (!m.action || m.action === "none") return m.vl === undefined ? "§7Action: block / remove" : "§7Action: flag only (alerts staff)";
-  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${formatMs(m.banMinutes * 60000)}` : "ban forever") : m.action === "mute" ? `mute for ${m.muteMinutes ?? 5} min` : m.action;
+  const what = m.action === "ban" ? (m.banMinutes ? `ban for ${formatMs(m.banMinutes * 60000)}` : "ban forever") : m.action === "mute" ? (name === "spam" ? `mute, longer each time (${spamStepsText()})` : `mute for ${m.muteMinutes ?? 5} min`) : m.action;
   return `§7Action: §c${what}§7 at ${m.vl} violations`;
 }
 
