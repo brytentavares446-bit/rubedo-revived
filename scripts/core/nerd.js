@@ -25,6 +25,7 @@ import { formatMs } from "./time.js";
  *   choices?: string[], maxLen?: number, hint?: string,
  *   validate?: (v: any) => string | undefined,
  *   get?: () => any, set?: (v: any) => void, reset?: () => void, note?: () => string,
+ *   lockedOn?: () => string | undefined,
  * }} NerdSetting
  */
 
@@ -123,7 +124,9 @@ const SETTINGS = [
     validate: (v) => (!v || /\s/.test(v) || v.startsWith("/") ? "The prefix must be 1-3 characters, no spaces, not /" : undefined),
   },
   { key: "general.operatorsAreStaff", page: "general", label: "Game operators count as Staff", kind: "bool", obj: LIVE, prop: "operatorsAreStaff" },
-  { key: "general.checkOperators", page: "general", label: "The anti-cheat checks game operators with the Member role (Staff and higher are still skipped)", kind: "bool", obj: LIVE, prop: "checkOperators", note: () => (LIVE.alertsToEveryone && !LIVE.checkOperators ? "§e(on while Beta testing is on)" : "") },
+  { key: "general.checkOperators", page: "general", label: "The anti-cheat checks game operators with the Member role (Staff and higher are still skipped)", kind: "bool", obj: LIVE, prop: "checkOperators",
+    // While Beta testing is on this is on too, and can't be turned off here
+    lockedOn: () => (LIVE.alertsToEveryone ? "§e⚠ On while Beta testing is on: you can't turn it off unless you turn off Beta testing" : undefined) },
   { key: "general.deopMembers", page: "general", label: "Take operator away from Members (only Staff and higher may be operators)", kind: "bool", obj: LIVE, prop: "deopMembers" },
   { key: "general.alertsToEveryone", page: "general", label: "Beta testing (to catch bugs): everyone sees anti-cheat alerts, and game operators with the Member role are checked too", kind: "bool", obj: LIVE, prop: "alertsToEveryone" },
   { key: "general.technoFan", page: "general", label: "Techno fan", kind: "bool", obj: LIVE, prop: "technoFan" },

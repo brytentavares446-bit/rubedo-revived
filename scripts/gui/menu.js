@@ -1182,7 +1182,13 @@ function openOperators(player) {
   };
   menu(player, "Operators", body, [
     [`Take operator away from Members: ${LIVE.deopMembers ? "§aON" : "§cOFF"}\n§8Only Staff and higher may be operators`, crownIcon(), () => flip("general.deopMembers", "take operator away from Members")],
-    [`Anti-cheat checks operators: ${LIVE.checkOperators ? "§aON" : LIVE.alertsToEveryone ? "§eon while Beta testing is on" : "§cOFF"}\n§8Operators with the Member role`, "textures/items/iron_sword", () => flip("general.checkOperators", "anti-cheat checks operators")],
+    [`Anti-cheat checks operators: ${LIVE.alertsToEveryone ? "§e⚠ ON (Beta testing)" : LIVE.checkOperators ? "§aON" : "§cOFF"}\n§8${LIVE.alertsToEveryone ? "Turn off Beta testing to change this" : "Operators with the Member role"}`, "textures/items/iron_sword", () => {
+      if (LIVE.alertsToEveryone) {
+        tell(player, "§e⚠ This is on while Beta testing is on: you can't turn it off unless you turn off Beta testing (Nerd Settings → General)");
+        return openOperators(player);
+      }
+      flip("general.checkOperators", "anti-cheat checks operators");
+    }],
     [BACK, "textures/items/arrow", () => openSettingsMenu(player)],
   ]);
 }
@@ -1346,9 +1352,10 @@ function openNerdPage(player, page) {
   const list = settingsOn(page);
   const form = new ModalFormData().title(title);
   for (const s of list) {
-    const cur = currentValue(s);
-    const note = s.note?.() ?? "";
-    const label = `${s.label}${note ? ` ${note}` : ""} §8(default ${showVal(defaultValue(s))})${s.hint ? `\n§7${s.hint}` : ""}`;
+    const locked = s.lockedOn?.();
+    const cur = locked ? true : currentValue(s);
+    const note = locked ?? s.note?.() ?? "";
+    const label = `${s.label}${note ? `\n${note}§r` : ""} §8(default ${showVal(defaultValue(s))})${s.hint ? `\n§7${s.hint}` : ""}`;
     if (s.kind === "bool") form.toggle(label, { defaultValue: !!cur });
     else if (s.kind === "choice") form.dropdown(label, s.choices ?? [], { defaultValueIndex: Math.max(0, (s.choices ?? []).indexOf(cur)) });
     else if (s.kind === "int" && (s.max ?? 0) - (s.min ?? 0) <= 300) form.slider(label, s.min ?? 0, s.max ?? 100, { valueStep: 1, defaultValue: Number(cur) });
@@ -1368,6 +1375,7 @@ function openNerdPage(player, page) {
     const values = {};
     const errors = [];
     list.forEach((s, i) => {
+      if (s.lockedOn?.()) return; // shown as on, can't be changed right now
       const r = parseValue(s, v[i]);
       if (r.error) errors.push(r.error);
       else values[s.key] = r.value;

@@ -1666,9 +1666,19 @@ if (!BETA_MODE) {
     {
       const { settingsOn } = await import("../scripts/core/nerd.js");
       const co=settingsOn("general").find(x=>x.key==="general.checkOperators");
-      expect(co.note().includes("on while Beta testing is on"), "Nerd Settings: the operators switch says (on while Beta testing is on)");
+      expect(co.lockedOn()?.includes("⚠ On while Beta testing is on") && co.lockedOn().includes("can't turn it off"), "Nerd Settings: the operators switch warns it's on while Beta testing is on and can't be turned off");
+      // Operators page: tapping it while Beta testing is on changes nothing
+      const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+      const ui=await import("@minecraft/server-ui");
+      const via=async(who,...sel)=>{ const k=ui.shown.length; ui.responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return ui.shown.slice(k); };
+      const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+      const mm=(await via(op))[0]; const oi=btn(mm,"Operators"); const pg=(await via(op,oi))[1];
+      const ci=btn(pg,"Anti-cheat checks operators");
+      expect(pg.buttons[ci].text.includes("⚠ ON (Beta testing)"), "Operators page shows it as ON (Beta testing)");
+      const k=op.msgs.length; await via(op,oi,ci);
+      expect(LIVE.checkOperators===false && op.msgs.slice(k).some(m=>m.includes("can't turn it off unless you turn off Beta testing")), "tapping it while Beta testing is on: nothing changes, it says why");
       LIVE.alertsToEveryone=false;
-      expect(co.note()==="", "and not when Beta testing is off");
+      expect(co.lockedOn()===undefined, "Beta testing off: the switch works normally again");
     }
     expect(exempt(opT,"fly"), "beta testing off: operators are skipped again");
     LIVE.deopMembers=true; leave(opT);
