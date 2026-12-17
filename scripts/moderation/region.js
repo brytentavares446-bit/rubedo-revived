@@ -101,9 +101,17 @@ let cache = { tick: -1, regions: /** @type {RegionData[]} */ ([]) };
 function forget() {
   cache = { tick: -1, regions: [] };
 }
+/**
+ * Regions are read from storage once and kept in memory; any change through
+ * Rubedo refreshes them right away (forget()). They're also re-read every 10
+ * seconds in case they were edited another way (-database).
+ */
+function cachedRegions() {
+  if (cache.tick < 0 || system.currentTick - cache.tick >= 200) cache = { tick: system.currentTick, regions: getAllRegions() };
+  return cache.regions;
+}
 function regionAtCached(loc, dimension) {
-  if (cache.tick !== system.currentTick) cache = { tick: system.currentTick, regions: getAllRegions() };
-  return cache.regions.find(
+  return cachedRegions().find(
     (r) =>
       r.dimension === dimension &&
       loc.x >= Math.min(r.from.x, r.to.x) && loc.x <= Math.max(r.from.x, r.to.x) + 1 &&
@@ -209,6 +217,8 @@ function nearestOutside(r, loc) {
 }
 
 system.runInterval(() => {
+  // Nothing to do (and no cost) unless some region has Entering blocked
+  if (!cachedRegions().some((x) => x.permissions.enter === false)) return;
   for (const p of world.getPlayers()) {
     if (!isValid(p) || isTrusted(p)) continue;
     const dim = p.dimension.id;

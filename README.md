@@ -453,6 +453,10 @@ and up), or with the `-region` commands.
 * **Teleport there**, and **Delete** (asks first). Making, changing and deleting regions
   goes in the **Admin Log**.
 * Regions made before v2.15.0 get the new switches with their defaults.
+* **Performance:** regions are kept in memory (no reading from storage every tick), and
+  the Entering check does nothing at all unless a region has Entering blocked. With it
+  on, it's a quick position check for each member 4 times a second, which is very light,
+  even with many players and regions.
 
 ## Step 1 and the self-check
 
