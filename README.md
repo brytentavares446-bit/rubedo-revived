@@ -179,6 +179,14 @@ From weakest to strongest. You can only punish or change players **below** you.
   (stone, logs, dirt…) is blocked; 2 in a row are flagged. Glass, fences, doors, slabs and
   other blocks you can see or hit through don't count, and a target you can see any part of
   (its head over a 1-block wall) is fine.
+  **Chat filter** (now **on by default**): about 1,000 words in English, Spanish, French,
+  Portuguese, Italian, German, Dutch, Polish, Russian, Turkish, Filipino, Arabic, Hindi,
+  Chinese, Korean, Vietnamese, Indonesian and Japanese, plus new slang (kys, stfu…). Words
+  spelled around it are caught too: **f\*ck, sh1t, $h!t, fuuuck, motherfucking**. The player
+  is told *"Hey! Sorry, but "word" is offensive here!"*. New **Nerd Settings → Chat
+  filter** page: add your own words, let words through (like "damn"), change the message,
+  or turn off the spelled-around catching. Harmless words that used to be blocked (condom,
+  crap, holocaust…) are out of the list. Beta build only (Stable can't read chat).
   **ElytraFly** (new part of Fly): with an elytra, climbing for 2 seconds without slowing
   down, hovering in place, or going over 3.5 blocks a tick without a firework is flagged and
   set back. Pulling up out of a dive (you slow down), fireworks, tridents and wind charges
@@ -422,7 +430,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS, GhostHand **[BETA]** (hits through solid blocks), Velocity **[BETA]** (no knockback at all) | cancel hit (beta), kick at VL 20 |
 | `chestSteal` **[BETA]** | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). | kick at VL 10 |
-| `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
+| `chatFilter` | About 1,000 bad words and slurs in English and 15+ other languages, also spelled around the filter (f\*ck, sh1t, fuuuck, motherfucking). Your own blocked and allowed words in Nerd Settings → Chat filter (beta build) | block message, mute 5 min after 3. **On by default** |
 | `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
 
 Thresholds and actions (`none` / `kick` / `ban`) are in `scripts/config.js`.

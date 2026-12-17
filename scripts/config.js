@@ -160,7 +160,7 @@ export const MODULES = {
   // the original but never enabled). Off by default: the list is broad and
   // blocks some normal words. Needs the beta API. Muted after `vl` blocked
   // messages (action "none" = only block them).
-  chatFilter: { enabled: false, action: "mute", vl: 3, muteMinutes: 5 },
+  chatFilter: { enabled: true, action: "mute", vl: 3, muteMinutes: 5 },
   // Chat spam: too many messages too fast, or the same message over and over
   // (see SPAM below). Muted after `vl` spam warnings. Needs the beta API.
   spam: { enabled: true, action: "mute", vl: 3, muteMinutes: 5 },
@@ -254,6 +254,14 @@ export const COMBAT = {
   targetWindowTicks: 5,
   maxCps: 20,
   velocityBuffer: 3, // Velocity: hits in a row they don't move at all after
+};
+
+/** Chat filter (Nerd Settings → Chat filter). {word} is the word that was blocked. */
+export const CHAT_FILTER = {
+  message: '§cHey! Sorry, but "§f{word}§c" is offensive here!',
+  blocked: "", // your own extra words, comma-separated
+  allowed: "", // words to let through, comma-separated
+  spelledAround: true, // catch f*ck, sh1t, fuuuck, motherfucking…
 };
 
 /** Anti nuker: a block broken faster than this after the last one is cancelled */

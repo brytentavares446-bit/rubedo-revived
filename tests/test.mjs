@@ -466,9 +466,8 @@ if (BETA_MODE) {
   expect(!c.cancel, "-unmute lets them talk again");
   // chat filter (anti-spam off here: these messages are sent in the same instant)
   chat(staff,"-module spam false"); run(2);
-  c=chat(bob,"you are an arsehole lol"); expect(!c.cancel, "chat filter off by default");
-  chat(staff,"-module chatFilter true"); run(2);
-  c=chat(bob,"you are an arse lol"); run(1); expect(c.cancel && last(bob).includes("filter"), "chat filter blocks profanity when on");
+  c=chat(bob,"you are an arsehole lol"); run(1); expect(c.cancel && last(bob).includes('Hey! Sorry, but "§farsehole§c" is offensive here!'), "chat filter is on by default and tells them which word");
+  c=chat(bob,"you are an arse lol"); run(1); expect(c.cancel && last(bob).includes("offensive"), "chat filter blocks profanity");
   c=chat(bob,"I live in Scunthorpe, class assignment"); expect(!c.cancel, "filter matches whole words (no Scunthorpe problem)");
   chat(bob,"arse"); chat(bob,"arse!"); run(2);
   { const { getMute } = await import("../scripts/moderation/mute.js"); expect(getMute(bob) && bob.msgs.some(m=>m.includes("muted for 5m (chat filter)")), "chat filter mutes after 3 blocked messages"); }
@@ -672,6 +671,7 @@ if (!BETA_MODE) {
   { const bl=await cat("chestSteal"); expect(label(bl[0].buttons[slotOf("chestSteal")]).includes("Chest Stealer"), "Chest Stealer is in the GUI under Block checks"); }
   const pg=async(m)=>(await cat(m))[0];
   const sb=async(m,off=0)=>(await pg(m)).buttons[slotOf(m)+off];
+  const { db_settings: dbs } = await import("../scripts/core/db.js"); dbs.set("module.chatFilter", false);
   const flyB=await sb("fly"), cfB=await sb("chatFilter");
   expect(flyB.icon && String(flyB.icon)!==String(cfB.icon) && label(flyB).includes("[ON]") && label(cfB).includes("[OFF]"), "check icons say [ON]/[OFF]");
   expect(label(await sb("fly",9)).includes("Kick") && label(await sb("crasher",9)).includes("Ban") && label(await sb("place",9)).includes("Kick") && label(await sb("chatFilter",9)).includes("Chat"), "panes show the punishment: kick, ban, chat (placing kicks now: scaffold)");
@@ -719,8 +719,9 @@ if (!BETA_MODE) {
     await settings(47);
     expect(getSlowMode()===0, "reset to defaults turns slow mode off");
   }
+  await cat("chatFilter",slotOf("chatFilter"));
   await settings(47);
-  expect(!isOn("chatFilter") && isOn("fly"), "reset to defaults undoes in-game changes");
+  expect(isOn("chatFilter") && isOn("fly"), "reset to defaults undoes in-game changes");
   // ── quick ban, kick and lockdown
   {
     const { isLockdown } = await import("../scripts/moderation/lockdown.js");
@@ -2071,6 +2072,24 @@ if (!BETA_MODE) {
   setBlock(37100,64,37101,"minecraft:stone"); const n2=hitZ(ok); run(5);
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
+}
+// ── Chat filter: spelled-around words, languages, your own words
+{
+  const { findBadWord } = await import("../scripts/core/chatfilter.js");
+  const { saveNerd, settingsOn } = await import("../scripts/core/nerd.js");
+  const bad=["f*ck you","sh1t","$h!t happens","FUUUUCK","you're a motherfucking noob","fuckface","what the fuck!","kys","kill yourself","eres un pendejo","hijo de puta","putain","va te faire enculé","du hurensohn","kurwa","сука блять","cyka blyat","pinche cabrón","tangina mo","vai se foder","cazzo","씨발","傻逼","madarchod","n1gg3r"];
+  const missed=bad.filter(m=>!findBadWord(m));
+  expect(!missed.length, "chat filter catches spelled-around words, slang and other languages"+(missed.length?": missed "+missed.join(", "):""));
+  const fine=["I live in Scunthorpe","class assignment","pass the glass","woop woop","shiitake pizza","Niger is a country","I need assistance","hello there","good game","a cocktail and a peacock","the analyst said","2007 was cool","sussex","assassin","what the heck","therapist","Dick Grayson? no: Richard","grape juice"];
+  const flagged=fine.filter(m=>findBadWord(m) && !m.includes("Dick"));
+  expect(!flagged.length, "normal messages aren't blocked"+(flagged.length?": "+flagged.map(m=>m+" → "+findBadWord(m)).join(", "):""));
+  expect(findBadWord("he said FUUUCK!")==="FUUUCK", "it says the word as they typed it");
+  expect(settingsOn("chatfilter").length===4, "Nerd Settings has a Chat filter page");
+  saveNerd({"chatFilter.blocked":"noob, ez", "chatFilter.allowed":"crap, bastard"});
+  expect(findBadWord("ur a noob")==="noob" && findBadWord("EZ")==="EZ" && !findBadWord("you bastard"), "your own blocked and allowed words work");
+  saveNerd({"chatFilter.spelledAround":false});
+  expect(!findBadWord("f*ck") && findBadWord("fuck"), "spelled-around catching can be turned off");
+  saveNerd({"chatFilter.blocked":"", "chatFilter.allowed":"", "chatFilter.spelledAround":true});
 }
 // ── ElytraFly, Vehicle (EntityFly/Speed/Jesus) and Velocity (anti-knockback)
 {

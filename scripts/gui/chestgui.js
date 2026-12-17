@@ -297,7 +297,7 @@ export const MODULE_INFO = {
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
   combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },
   chestSteal: { icon: "minecraft:chest", name: "Chest Stealer", desc: ["Chest aura and taking items", "too fast"] },
-  chatFilter: { icon: "minecraft:writable_book", name: "Chat Filter", desc: ["Blocks messages with bad words", "(off by default: the list is broad)"] },
+  chatFilter: { icon: "minecraft:writable_book", name: "Chat Filter", desc: ["Blocks bad words in many languages,", "even spelled around (f*ck, sh1t)", "Your own words: Nerd Settings → Chat filter"] },
   spam: { icon: "minecraft:bell", name: "Anti-Spam", desc: ["Too many messages too fast,", "or the same message again and again"] },
 };
 /**

@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT, VEHICLE } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT, VEHICLE, CHAT_FILTER } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -38,6 +38,7 @@ export const NERD_PAGES = [
   ["messages", "Messages and titles", "Sky jail title, kick, ban and lockdown screens"],
   ["general", "General", "Roles in chat, command prefix, operators, GUI"],
   ["ores", "Ore Alerts", "When a vein ends, and when to keep an eye on someone"],
+  ["chatfilter", "Chat filter", "Your own blocked and allowed words, and the message"],
 ];
 
 /** @param {string} t */
@@ -144,6 +145,10 @@ const SETTINGS = [
   { key: "ores.suspectAmount", page: "ores", label: "X-RAY SUSPECT mark after mining this many of one ore (stays on their status)", kind: "int", obj: ORE_ALERTS, prop: "suspectAmount", min: 20, max: 1000, hint: "Typed, not a slider" },
   { key: "ores.suspectMinutes", page: "ores", label: "…within this many minutes (counted across rejoins)", kind: "int", obj: ORE_ALERTS, prop: "suspectMinutes", min: 10, max: 180 },
   { key: "ores.windowMinutes", page: "ores", label: "…within this many minutes", kind: "int", obj: ORE_ALERTS, prop: "windowMinutes", min: 5, max: 240 },
+  { key: "chatFilter.message", page: "chatfilter", label: "Message to the player ({word} = the blocked word)", kind: "text", obj: CHAT_FILTER, prop: "message", maxLen: 120 },
+  { key: "chatFilter.blocked", page: "chatfilter", label: "Also block these words (comma-separated)", kind: "text", obj: CHAT_FILTER, prop: "blocked", maxLen: 1000, hint: "noob, ez, trash" },
+  { key: "chatFilter.allowed", page: "chatfilter", label: "Let these words through (comma-separated)", kind: "text", obj: CHAT_FILTER, prop: "allowed", maxLen: 1000, hint: "hell, damn" },
+  { key: "chatFilter.spelledAround", page: "chatfilter", label: "Catch words spelled around the filter (f*ck, sh1t, fuuuck, motherfucking)", kind: "bool", obj: CHAT_FILTER, prop: "spelledAround" },
   // General
   { key: "general.showRolesInChat", page: "general", label: "Show roles in chat ([Owner] <Steve>)", kind: "bool", obj: LIVE, prop: "showRolesInChat" },
   {

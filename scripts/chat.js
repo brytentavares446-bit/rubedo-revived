@@ -1,6 +1,6 @@
 import { world, system, Player, CustomCommandParamType as T, CustomCommandSource } from "@minecraft/server";
 import { antiBotChat } from "./moderation/antibot.js";
-import { LIVE } from "./config.js";
+import { LIVE, CHAT_FILTER } from "./config.js";
 import { rankTag } from "./moderation/roles.js";
 import { isUnlocked } from "./core/unlock.js";
 import { BETA } from "./core/beta.js";
@@ -10,7 +10,7 @@ import { getMute } from "./moderation/mute.js";
 import { checkSpam } from "./moderation/spam.js";
 import { getChatMode, sendToChannel } from "./moderation/chatmode.js";
 import { COMMANDS, ENUMS, execute, usage, canUse, bestExample } from "./commands.js";
-import { PROFANITY } from "./lang/profanity.js";
+import { findBadWord } from "./core/chatfilter.js";
 
 /*
 |--------------------------------------------------------------------------
@@ -166,10 +166,6 @@ function handleCommand(sender, message) {
   if (result?.message) send(result.message);
 }
 
-const PROFANITY_RE = new RegExp(
-  `(^|[^\\p{L}\\d])(${PROFANITY.map((w) => w.trim()).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})($|[^\\p{L}\\d])`,
-  "iu",
-);
 
 if (BETA.chat) {
   /** @type {any} */ (world.beforeEvents).chatSend.subscribe((data) => {
@@ -220,9 +216,10 @@ if (BETA.chat) {
     }
 
     // 5. Profanity filter
-    if (moduleOn("chatFilter") && !exempt(sender, "chatFilter") && PROFANITY_RE.test(message)) {
+    const bad = moduleOn("chatFilter") && !exempt(sender, "chatFilter") ? findBadWord(message) : undefined;
+    if (bad) {
       data.cancel = true;
-      system.run(() => sender.sendMessage("§cYour message was blocked by the chat filter"));
+      system.run(() => sender.sendMessage(CHAT_FILTER.message.replace(/\{word\}/g, bad)));
       flag(sender, "chatFilter", "blocked message");
       return;
     }
