@@ -305,8 +305,11 @@ export const LIVE = {
  *     ore within that many minutes gets a mild "might want to check on them"
  *     (30-49 in 1 hour) or a strong "keep an eye on them!" (50+, which stays on
  *     every alert until they leave)
+ *   suspectAmount / suspectMinutes: this many of one ore within that many
+ *     minutes (2 stacks in 1.5 hours), counted across rejoins, marks them as an
+ *     X-RAY SUSPECT on their status until an admin removes the mark
  */
-export const ORE_ALERTS = { veinSeconds: 8, mildAmount: 30, watchAmount: 50, windowMinutes: 60 };
+export const ORE_ALERTS = { veinSeconds: 8, mildAmount: 30, watchAmount: 50, windowMinutes: 60, suspectAmount: 128, suspectMinutes: 90 };
 
 /**
  * Texts players see. Fill-ins: {player} {reason} {by} {check}.

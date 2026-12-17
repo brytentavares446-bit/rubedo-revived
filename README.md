@@ -372,7 +372,13 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
 * **History**: the newest 100 finds, newest first, each with the ore's picture. When a new
   find comes in, the oldest is removed. **Clear history** is at the top (asks first).
   Tap a find to **teleport there**, see the player's history or open their player page.
-* The numbers (when a vein ends, the 30, the 50 and the hour) are in **Nerd Settings → Ore Alerts**.
+* **X-RAY SUSPECT:** mining **2 stacks (128) of one ore within 1½ hours**, counted
+  **across leaving and rejoining**, is almost impossible without x-ray. Staff get a big
+  alert, and the player is marked **⚠ X-RAY SUSPECT** on their status (Players and Player
+  History). The mark **stays** (also after rejoining or a restart) until an Admin or higher
+  removes it after checking them; removing it goes in the Admin Log.
+* The numbers (when a vein ends, the 30, the 50, the hour, and the 128 in 1½ hours) are in
+  **Nerd Settings → Ore Alerts**.
 * **Legit miners** (like strip-mining at y -58, where lots of diamonds are normal) can be
   **whitelisted from mining alerts**: Players → tap them → *Whitelist from mining alerts*,
   or from one of their finds in the history (Admins and up). Their status then says

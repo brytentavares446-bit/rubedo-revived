@@ -19,7 +19,7 @@ import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurv
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
-import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon } from "../moderation/history.js";
+import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
@@ -503,6 +503,7 @@ function statusLine(p) {
     ...(jailOf(p) ? ["§5sky jail§8"] : []),
     ...(p.hasTag(WL_FLY) ? ["§bsurvival flying§8"] : []),
     ...(p.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!§r§8"] : []),
+    ...(suspectOf(p.id) ? ["§4§l⚠ X-RAY SUSPECT§r§8"] : []),
     ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})§8`] : []),
   ].join(" · ");
 }
@@ -560,6 +561,7 @@ export function openPlayerPage(player, id) {
       if (x) setOreWhitelist(x, !x.hasTag(WL_ORES), player.name);
       openPlayerPage(player, id);
     }]);
+    if (!self && suspectOf(t.id)) buttons.push(["§aRemove X-RAY SUSPECT mark\n§8After you've checked them", "textures/items/bucket_milk", () => removeSuspect(player, id, () => openPlayerPage(player, id))]);
     if (!self) buttons.push(["§4Wipe ender chest", "textures/items/bucket_lava", () => openWipeConfirm(player, id)]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openPlayerList(player)]);
@@ -572,6 +574,7 @@ export function openPlayerPage(player, id) {
     `§7Frozen: ${frozen ? "§byes" : "§fno"}`,
     ...(jailOf(t) ? [`§7Sky jail: §5yes§7 (by ${jailOf(t)?.by}: ${jailOf(t)?.reason})`] : []),
     ...(t.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!"] : []),
+    ...((s) => (s ? [`§4§l⚠ X-RAY SUSPECT§r§c: ${s.amount} ${s.ore} in ${s.minutes} min (${formatMs(Date.now() - s.at)} ago)`] : []))(suspectOf(t.id)),
     `§7Whitelist: ${wl ? `§6${wl === "full" ? "every check" : "fly + gamemode"}${wl === "gm" ? " (until back to survival)" : ""}` : "§foff"}`,
     ...(!self && !punish ? ["", "§8They're staff or higher than you: you can't punish them."] : []),
   ].join("\n");
@@ -914,6 +917,17 @@ function openOreList(player) {
   menu(player, "Which ores", "§7Ores that trigger an alert. Tap one to remove it.", buttons);
 }
 
+/** Remove the X-RAY SUSPECT mark (Admins and up), logged. @param {Player} player @param {string} id @param {() => void} back */
+function removeSuspect(player, id, back) {
+  if (!isAdmin(player)) return back();
+  const name = historyOf(id)?.name ?? "?";
+  if (clearSuspect(id)) {
+    logAction(player.name, "removed X-RAY SUSPECT mark", name);
+    alertStaff(`§e${player.name}§7 removed the X-RAY SUSPECT mark from §f${name}`);
+  }
+  back();
+}
+
 // ── Admin Log ────────────────────────────────────────────────────────
 
 /**
@@ -979,7 +993,7 @@ function openHistoryList(player) {
     ])]);
   }
   for (const r of all.slice(0, 100)) {
-    buttons.push([`${r.name}\n§8${seen(r)}§8 · ${total(r.ores)} ores · ${r.punishments.length} punishments`, headIcon(r.id), () => openHistoryOf(player, r.id, () => openHistoryList(player))]);
+    buttons.push([`${r.suspect ? "§4⚠ " : ""}${r.name}\n§8${seen(r)}§8 · ${total(r.ores)} ores · ${r.punishments.length} punishments`, headIcon(r.id), () => openHistoryOf(player, r.id, () => openHistoryList(player))]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   menu(player, "Player History", `§7${all.length} player${all.length === 1 ? "" : "s"}, most recently seen first.${all.length > 100 ? " §8(showing the newest 100)" : ""}`, buttons);
@@ -1005,6 +1019,7 @@ function openHistoryOf(player, id, back) {
     `§7Ores mined: §f${ores.join(", ") || "none"}`,
     `§7Flags: ${flags.length ? `§c${flags.join(", ")}` : "§anone"}`,
     `§7Reports against them: §f${reports}`,
+    ...(r.suspect ? [`§4§l⚠ X-RAY SUSPECT§r§c: ${r.suspect.amount} ${r.suspect.ore} in ${r.suspect.minutes} min (${formatMs(Date.now() - r.suspect.at)} ago)`] : []),
     "",
     `§7Punishments${r.punishments.length ? ` (last ${r.punishments.length})` : ""}:`,
     ...(r.punishments.length ? r.punishments.map((p) => `§8• §f${p.type}§7 by ${p.by}${p.reason ? `: ${p.reason}` : ""} §8(${formatMs(Date.now() - p.at)} ago)`) : ["§anone"]),
@@ -1017,6 +1032,7 @@ function openHistoryOf(player, id, back) {
       ["Cancel", "textures/items/arrow", () => openHistoryOf(player, id, back)],
     ])]);
   }
+  if (r.suspect && isAdmin(player)) buttons.push(["§aRemove X-RAY SUSPECT mark\n§8After you've checked them", "textures/items/bucket_milk", () => removeSuspect(player, id, () => openHistoryOf(player, id, back))]);
   if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, id)]);
   const did = actionsBy(r.name).length;
   if (did) buttons.push([`Admin actions (${did})\n§8What ${r.name} did${online ? ` as ${roleOf(online).name}` : ""}`, "textures/items/book_written", () => openAdminLog(player, r.name, () => openHistoryOf(player, id, back))]);

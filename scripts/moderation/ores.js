@@ -2,7 +2,7 @@ import { world, system } from "@minecraft/server";
 import { ORE_ALERTS } from "../config.js";
 import { db_settings } from "../core/db.js";
 import { alertStaff, isStaff, alertAdmins, WL_ORES } from "../core/utils.js";
-import { addOres } from "./history.js";
+import { addOres, minedWithin, suspectOf, markSuspect } from "./history.js";
 import { logAction } from "../core/adminlog.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
@@ -150,6 +150,12 @@ function close(key) {
   alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${tail}`);
   remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, recent: inWindow, watch, mild, note: watch ? why : mild ? `${inWindow} in ${span}` : undefined });
   addOres(v.playerId, name, oreName(v.ore), v.count);
+  // 2 stacks in 1.5 hours (counted across rejoins): almost impossible without x-ray.
+  const big = minedWithin(v.playerId, oreName(v.ore), ORE_ALERTS.suspectMinutes);
+  if (big >= ORE_ALERTS.suspectAmount && !suspectOf(v.playerId)) {
+    markSuspect(v.playerId, name, { ore: oreName(v.ore), amount: big, minutes: ORE_ALERTS.suspectMinutes, at: nowMs });
+    alertStaff(`§4§l⚠ X-RAY SUSPECT: §r§e${name}§c mined §f${big} ${oreName(v.ore)}§c in ${ORE_ALERTS.suspectMinutes >= 60 ? `${ORE_ALERTS.suspectMinutes / 60} hours` : `${ORE_ALERTS.suspectMinutes} min`}. §7Marked on their status until an admin removes it.`);
+  }
 }
 
 world.afterEvents.playerBreakBlock.subscribe(({ player, brokenBlockPermutation, block, dimension }) => {

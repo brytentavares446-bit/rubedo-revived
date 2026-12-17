@@ -25,7 +25,8 @@ const db_history = new Table("history");
 /**
  * @typedef {{type: string, by: string, reason: string, at: number}} Punishment
  * @typedef {{id: string, name: string, first: number, last: number, joins: number,
- *   ores: Record<string, number>, flags: Record<string, number>, punishments: Punishment[], head?: number}} HistoryRecord
+ *   ores: Record<string, number>, flags: Record<string, number>, punishments: Punishment[], head?: number,
+ *   mined?: [number, string, number][], suspect?: {ore: string, amount: number, minutes: number, at: number}}} HistoryRecord
  */
 
 /** @type {Map<string, HistoryRecord>} records waiting to be written */
@@ -104,7 +105,37 @@ export function allHistory() {
 export function addOres(id, name, ore, n) {
   const r = load(id, name);
   r.ores[ore] = (r.ores[ore] ?? 0) + n;
+  // Recent mining, kept across leaving and rejoining (the last 3 hours)
+  const now = Date.now();
+  r.mined = [...(r.mined ?? []).filter(([t]) => now - t < 3 * 3600_000), /** @type {[number, string, number]} */ ([now, ore, n])];
   mark(r);
+}
+
+/** How many of an ore a player mined in the last `minutes`, across rejoins. @param {string} id @param {string} ore @param {number} minutes */
+export function minedWithin(id, ore, minutes) {
+  const now = Date.now();
+  return (historyOf(id)?.mined ?? []).filter(([t, o]) => o === ore && now - t < minutes * 60_000).reduce((a, [, , n]) => a + n, 0);
+}
+
+/** The X-RAY SUSPECT mark, if any. @param {string} id */
+export function suspectOf(id) {
+  return historyOf(id)?.suspect;
+}
+/** @param {string} id @param {string} name @param {{ore: string, amount: number, minutes: number, at: number}} mark */
+export function markSuspect(id, name, mark) {
+  const r = load(id, name);
+  r.suspect = mark;
+  dirty.set(r.id, r);
+  flushHistory();
+}
+/** Remove the mark (admins, after checking). @param {string} id */
+export function clearSuspect(id) {
+  const r = historyOf(id);
+  if (!r?.suspect) return false;
+  delete r.suspect;
+  dirty.set(r.id, r);
+  flushHistory();
+  return true;
 }
 
 /** @param {Player} p @param {string} check */

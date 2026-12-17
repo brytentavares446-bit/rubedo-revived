@@ -94,6 +94,8 @@ const SETTINGS = [
   { key: "ores.veinSeconds", page: "ores", label: "A vein ends after this many seconds of not mining it", kind: "int", obj: ORE_ALERTS, prop: "veinSeconds", min: 2, max: 60 },
   { key: "ores.mildAmount", page: "ores", label: "\"Might want to check on them\" (mild) after mining this many of one ore", kind: "int", obj: ORE_ALERTS, prop: "mildAmount", min: 5, max: 300 },
   { key: "ores.watchAmount", page: "ores", label: "\"Keep an eye on them\" after mining this many of one ore", kind: "int", obj: ORE_ALERTS, prop: "watchAmount", min: 5, max: 300 },
+  { key: "ores.suspectAmount", page: "ores", label: "X-RAY SUSPECT mark after mining this many of one ore (stays on their status)", kind: "int", obj: ORE_ALERTS, prop: "suspectAmount", min: 20, max: 1000, hint: "Typed, not a slider" },
+  { key: "ores.suspectMinutes", page: "ores", label: "…within this many minutes (counted across rejoins)", kind: "int", obj: ORE_ALERTS, prop: "suspectMinutes", min: 10, max: 180 },
   { key: "ores.windowMinutes", page: "ores", label: "…within this many minutes", kind: "int", obj: ORE_ALERTS, prop: "windowMinutes", min: 5, max: 240 },
   // General
   { key: "general.showRolesInChat", page: "general", label: "Show roles in chat ([Owner] <Steve>)", kind: "bool", obj: LIVE, prop: "showRolesInChat" },

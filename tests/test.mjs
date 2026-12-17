@@ -1439,4 +1439,42 @@ if (!BETA_MODE) {
   log.clearAdminLog(); cmd("role",op,[vic3],"member"); run(1); leave(vic3); leave(adm);
 }
 
+// ── X-RAY SUSPECT: 2 stacks (128) of one ore in 1.5 hours, across rejoins
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const ores=await import("../scripts/moderation/ores.js"); const hist=await import("../scripts/moderation/history.js"); const log=await import("../scripts/core/adminlog.js");
+  const mine=(p,id,x,y,z)=>world.afterEvents.playerBreakBlock.fire({player:p,brokenBlockPermutation:{type:{id}},block:{location:{x,y,z}},dimension:{id:"minecraft:overworld"}});
+  const vein=(p,n,x0)=>{ let k=0; for(let x=0;x<6&&k<n;x++) for(let y=0;y<6&&k<n;y++) for(let z=0;z<6&&k<n;z++){ mine(p,"minecraft:diamond_ore",x0+x,-58+y,z); k++; } run(200); };
+  ores.setOreAlerts(true);
+  let xr=makePlayer("Aaxray"); join(xr); run(1);
+  vein(xr,60,0); vein(xr,40,100);
+  expect(!hist.suspectOf(xr.id), "100 diamonds: no mark yet");
+  // leave and rejoin: the 1.5 hours still count
+  leave(xr); run(5); xr=makePlayer("Aaxray"); join(xr); run(1);
+  const s0=staff.msgs.length;
+  vein(xr,30,200);
+  const sus=hist.suspectOf(xr.id);
+  expect(sus && sus.amount===130 && sus.ore==="Diamond Ore", "100 + (leave/rejoin) + 30 = 130 diamonds in 1.5 hours: marked X-RAY SUSPECT (rejoining doesn't reset it)");
+  expect(staff.msgs.slice(s0).some(m=>m.includes("X-RAY SUSPECT") && m.includes("Aaxray") && m.includes("130 Diamond Ore")), "staff get one big alert");
+  // shows on their status, and stays
+  const pIdx=btn((await via(op))[0],"Players");
+  const pl=(await via(op,pIdx))[1];
+  expect(pl.buttons[btn(pl,"Aaxray")].text.includes("X-RAY SUSPECT"), "the Players list shows ⚠ X-RAY SUSPECT");
+  leave(xr); run(1300); hist.flushHistory(); xr=makePlayer("Aaxray"); join(xr); run(1);
+  const pg=(await via(op,pIdx,btn((await via(op,pIdx))[1],"Aaxray")))[2];
+  expect(pg.body.includes("X-RAY SUSPECT") && pg.body.includes("130 Diamond Ore"), "it's still there after leaving and rejoining");
+  // only admins remove it, and it's logged
+  const sp=(await via(staff,btn((await via(staff))[0],"Players"),btn((await via(staff,btn((await via(staff))[0],"Players")))[1],"Aaxray")))[2];
+  expect(btn(sp,"Remove X-RAY SUSPECT")<0, "staff can't remove the mark");
+  const ri=btn(pg,"Remove X-RAY SUSPECT");
+  await via(op,pIdx,btn((await via(op,pIdx))[1],"Aaxray"),ri);
+  expect(!hist.suspectOf(xr.id) && log.adminLog().some(e=>e.action==="removed X-RAY SUSPECT mark" && e.target==="Aaxray"), "an admin removes it after checking, and that's in the Admin Log");
+  // older than 1.5 hours doesn't count
+  const realNow=Date.now; Date.now=()=>realNow()+2*3600_000; vein(xr,10,300); Date.now=realNow;
+  expect(!hist.suspectOf(xr.id), "diamonds older than 1.5 hours don't count");
+  ores.setOreAlerts(false); leave(xr);
+}
+
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");
