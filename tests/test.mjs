@@ -1219,11 +1219,17 @@ if (!BETA_MODE) {
   expect(ores.oreHistory()[0].ore==="minecraft:iron_ore" && ores.oreHistory()[0].count===1, "the deepslate version counts too");
   // 50+ of one ore within an hour: keep an eye on them
   expect(!staff.msgs.slice(sm2).some(m=>m.includes("keep an eye")), "4 diamonds: no warning");
+  // 30-49 in an hour: a mild warning
+  const smM=staff.msgs.length;
+  let n26=0; for(let x=0;x<3&&n26<26;x++) for(let y=0;y<3&&n26<26;y++) for(let z=0;z<3&&n26<26;z++){ mine(dig,"minecraft:diamond_ore",300+x,-50+y,300+z); n26++; }
+  run(200);
+  const mw=staff.msgs.slice(smM).filter(m=>m.includes("⛏"));
+  expect(mw.length===1 && mw[0].includes("(30 in the last hour, might want to check on them)") && !mw[0].includes("keep an eye"), "4 + 26 = 30 diamonds: mild warning (might want to check on them) — "+mw[0]);
   const sm3=staff.msgs.length;
-  let n46=0; for(let x=0;x<4&&n46<46;x++) for(let y=0;y<4&&n46<46;y++) for(let z=0;z<3&&n46<46;z++){ mine(dig,"minecraft:diamond_ore",100+x,-50+y,100+z); n46++; }
+  let n46=0; for(let x=0;x<4&&n46<20;x++) for(let y=0;y<4&&n46<20;y++) for(let z=0;z<3&&n46<20;z++){ mine(dig,"minecraft:diamond_ore",100+x,-50+y,100+z); n46++; }
   run(200);
   const warn=staff.msgs.slice(sm3).filter(m=>m.includes("⛏"));
-  expect(warn.length===1 && warn[0].includes("46 Diamond Ore") && warn[0].includes("(50 in the last hour, keep an eye on them!)"), "4 + 46 = 50 diamonds in an hour: keep an eye on them! — "+warn[0]);
+  expect(warn.length===1 && warn[0].includes("20 Diamond Ore") && warn[0].includes("(50 in the last hour, keep an eye on them!)"), "4 + 26 + 20 = 50 diamonds in an hour: keep an eye on them! — "+warn[0]);
   // keeps warning on every alert until they leave, even after the hour
   { const realNow=Date.now; Date.now=()=>realNow()+2*3600_000;
     const sm4=staff.msgs.length; mine(dig,"minecraft:diamond_ore",500,-50,500); run(200);
@@ -1233,8 +1239,8 @@ if (!BETA_MODE) {
   // the Ore Alerts page: clear at the top, history with ore pictures
   f=await via(op,oi);
   const page=f[1];
-  expect(page.buttons[2].text.includes("Clear history (4)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
-  expect(page.buttons[3].text.includes("(!)") && !page.buttons[5].text.includes("(!)"), "finds that should be watched are marked (!)");
+  expect(page.buttons[2].text.includes("Clear history (5)") && page.buttons[3].icon==="textures/blocks/diamond_ore" && page.buttons[3].text.includes("Digger") && page.buttons.some(b=>b.icon==="textures/blocks/iron_ore"), "Ore Alerts page: switch, ores, Clear history on top, then finds with real ore pictures");
+  expect(page.buttons[3].text.includes("(!)") && page.buttons[5].text.includes("(?)") && !page.buttons[6].text.includes("(!)") && !page.buttons[6].text.includes("(?)"), "finds are marked (!) strong, (?) mild, nothing under 30");
   const fd=(await via(op,oi,4))[2];
   expect(fd.body.includes("50 in the last hour") && fd.body.includes("Keep an eye on them!"), "tapping it explains: 50 in the last hour, keep an eye on them");
   // which ores: add by typing, tap to remove

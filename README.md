@@ -26,8 +26,8 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
-  340"*), one alert per vein, and *"(50 in the last hour, keep an eye on them!)"* when
-  someone mines 50 or more of one ore within an hour. Pick the ores yourself (type them, like `iron_ore`; deepslate
+  340"*), one alert per vein, a mild *"might want to check on them"* at 30–49 of one ore
+  within an hour, and *"keep an eye on them!"* at 50 or more. Pick the ores yourself (type them, like `iron_ore`; deepslate
   counts too). A history of the newest 100 finds, with the clear button at the top and
   a teleport button for each find. **Player History**: everyone who has joined, with
   last seen, joins, ores mined, flags, punishments and reports. Both are in the UI;
@@ -355,8 +355,9 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
   ID, like `iron_ore` (not case sensitive; the deepslate version counts too). Tap an ore
   to remove it.
 * Staff get *"Steve mined 4 Diamond Ore at 120, -58, 340"*. A whole vein is **one
-  alert**. Mining **50 or more of one ore within an hour** adds *"(50 in the last hour,
-  keep an eye on them!)"*, and the find is marked **(!)** in the history. Once someone
+  alert**. Mining **30–49 of one ore within an hour** adds a mild *"(32 in the last hour,
+  might want to check on them)"* (marked **(?)** in the history). **50 or more** adds
+  *"(50 in the last hour, keep an eye on them!)"* (marked **(!)**). Once someone
   goes over, **every** alert for that ore keeps the warning until they leave (e.g.
   *"(51 since joining, keep an eye on them!)"*). Under the limit, the alert is just
   *"Steve mined 4 Diamond Ore at …"* with no warning.
@@ -364,7 +365,7 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
 * **History**: the newest 100 finds, newest first, each with the ore's picture. When a new
   find comes in, the oldest is removed. **Clear history** is at the top (asks first).
   Tap a find to **teleport there**, see the player's history or open their player page.
-* The numbers (when a vein ends, the 50 and the hour) are in **Nerd Settings → Ore Alerts**.
+* The numbers (when a vein ends, the 30, the 50 and the hour) are in **Nerd Settings → Ore Alerts**.
 
 **Player History** (Rubedo Settings → Player History, and a **History** button on each
 player's page in Players): everyone who has joined, most recently seen first. Each player

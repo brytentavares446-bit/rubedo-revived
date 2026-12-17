@@ -12,8 +12,9 @@ import { addOres } from "./history.js";
 | Real anti-x-ray (hiding ores) isn't possible for add-ons without changing
 | the world, so instead staff are told who finds a lot of ores. A whole vein
 | is one alert, not one per block. If someone mines a lot of one ore quickly
-| (50 in an hour by default), the alert says "keep an eye on them", and keeps
-| saying it on every alert until they leave. Nothing in the world is changed.
+| (30-49 in an hour by default) the alert adds a mild "might want to check on
+| them"; at 50+ it says "keep an eye on them!" and keeps saying it on every
+| alert until they leave. Nothing in the world is changed.
 |
 | Settings "ores": { on, list } where list holds ore IDs like
 | "minecraft:diamond_ore" (the deepslate version counts too).
@@ -23,7 +24,7 @@ import { addOres } from "./history.js";
 export const MAX_HISTORY = 100;
 export const DEFAULT_ORES = ["minecraft:diamond_ore", "minecraft:ancient_debris"];
 
-/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, recent: number, watch: boolean, note?: string}} OreFind */
+/** @typedef {{player: string, playerId: string, ore: string, count: number, x: number, y: number, z: number, dim: string, at: number, recent: number, watch: boolean, mild?: boolean, note?: string}} OreFind */
 
 /** @returns {{on: boolean, list: string[]}} */
 function state() {
@@ -142,8 +143,11 @@ function close(key) {
   const watch = watched.has(key);
   const span = ORE_ALERTS.windowMinutes === 60 ? "the last hour" : `the last ${ORE_ALERTS.windowMinutes} min`;
   const why = inWindow >= ORE_ALERTS.watchAmount ? `${inWindow} in ${span}` : `${total} since joining`;
-  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${watch ? ` §c(${why}, keep an eye on them!)` : ""}`);
-  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, recent: inWindow, watch, note: watch ? why : undefined });
+  // Mild: getting a lot, but not crazy yet (30-49 in an hour by default).
+  const mild = !watch && inWindow >= ORE_ALERTS.mildAmount;
+  const tail = watch ? ` §c(${why}, keep an eye on them!)` : mild ? ` §e(${inWindow} in ${span}, might want to check on them)` : "";
+  alertStaff(`§b⛏ §e${name}§7 mined §f${v.count} ${oreName(v.ore)}§7 at §f${v.x}, ${v.y}, ${v.z}${tail}`);
+  remember({ player: name, playerId: v.playerId, ore: v.ore, count: v.count, x: v.x, y: v.y, z: v.z, dim: v.dim, at: nowMs, recent: inWindow, watch, mild, note: watch ? why : mild ? `${inWindow} in ${span}` : undefined });
   addOres(v.playerId, name, oreName(v.ore), v.count);
 }
 

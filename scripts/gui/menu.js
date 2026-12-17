@@ -823,7 +823,7 @@ function openOreAlerts(player) {
     ])]);
   }
   for (const f of finds) {
-    buttons.push([`§f${f.player}§7: ${f.count} ${oreName(f.ore)}${f.watch ? " §c(!)" : ""}\n§8${formatMs(Date.now() - f.at)} ago · ${f.x}, ${f.y}, ${f.z}`, oreIcon(f.ore), () => openOreFind(player, f)]);
+    buttons.push([`§f${f.player}§7: ${f.count} ${oreName(f.ore)}${f.watch ? " §c(!)" : f.mild ? " §e(?)" : ""}\n§8${formatMs(Date.now() - f.at)} ago · ${f.x}, ${f.y}, ${f.z}`, oreIcon(f.ore), () => openOreFind(player, f)]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const body = [
@@ -857,7 +857,7 @@ function openOreFind(player, f) {
     `§7Where: §f${f.x}, ${f.y}, ${f.z} §8(${f.dim.replace("minecraft:", "")})`,
     `§7When: §f${formatMs(Date.now() - f.at)} ago`,
     `§7${oreName(f.ore)} mined in the ${ORE_ALERTS.windowMinutes} minutes before: §f${f.recent}`,
-    ...(f.watch ? [`§c§lKeep an eye on them!§r§c (${f.note ?? `over ${ORE_ALERTS.watchAmount}`})`] : []),
+    ...(f.watch ? [`§c§lKeep an eye on them!§r§c (${f.note ?? `over ${ORE_ALERTS.watchAmount}`})`] : f.mild ? [`§eMight want to check on them (${f.note})`] : []),
   ].join("\n"), buttons);
 }
 
