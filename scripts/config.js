@@ -144,6 +144,8 @@ export const MODULES = {
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
+  // Fast break: one block mined in an instant (instant break hacks). Kicked after 20.
+  fastBreak: { enabled: true, action: "kick", vl: 20 },
   // Banned blocks and scaffold. Kicked after 20 (a scaffold hack piles these up fast).
   place: { enabled: true, action: "kick", vl: 20 },
   reach: { enabled: true, action: "kick", vl: 20 },
@@ -243,6 +245,15 @@ export const IMPOSSIBLE_BREAK_TIME = 70; // ms (same as original)
 export const FAST_BREAK = { percent: 50, buffer: 2, minTicks: 4 };
 
 /**
+ * Nuker: breaking lots of blocks around you.
+ *   maxPerSecond: blocks broken in 1 second (blocks they can mine instantly
+ *     legitimately, like stone with Efficiency V + Haste II, don't count)
+ *   maxLookAngle / lookBuffer: breaking blocks they aren't looking at, this
+ *     many in a row (touch players skipped)
+ */
+export const NUKER = { maxPerSecond: 10, maxLookAngle: 75, lookBuffer: 3 };
+
+/**
  * Chest stealer / chest aura:
  *   maxLookAngle: opening a container while looking more than this many
  *     degrees away from it (touch players are skipped)
@@ -264,7 +275,8 @@ export const BETA_CHECKS = {
   phase: true,
   chestSteal: true,
   place: { part: "Scaffold", detail: "scaffold:" },
-  nuker: { part: "Fast break", detail: "fast break:" },
+  fastBreak: true,
+  cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
   fly: { part: "Long teleports", detail: "teleported " },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */

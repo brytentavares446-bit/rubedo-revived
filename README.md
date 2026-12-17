@@ -145,10 +145,10 @@ From weakest to strongest. You can only punish or change players **below** you.
   second, or a head that **snaps** to the block only for the moment it's placed (scaffold
   hacks secretly turn your head). The block is removed and the player is flagged; Placing now **kicks at 20**
   (it used to only remove banned blocks). The numbers are in Nerd Settings → Check sensitivity.
-  **Fast break** (in the **Nuker** check): instant-break hacks. Rubedo notes when you
+  **Fast Break** (new module, under Block checks, kicks at 20): instant-break hacks, clicking or holding. Rubedo notes when you
   start hitting a block and works out how long it should take (the block, your tool,
   Efficiency, Haste, Mining Fatigue). Broken in less than **half** that time: the break
-  is cancelled, and 2 in a row are flagged (*"fast break: stone in 0.10s, needs 1.15s"*).
+  is cancelled, and 2 in a row are flagged (*"failed fastBreak [BETA] (stone in 0.10s, needs 1.15s)"*).
   Real instant mining (like Efficiency V + Haste II on stone) is legit and never flagged.
   Change it in Nerd Settings → Check sensitivity.
   **Phase** (new module, in the chest GUI and in Rubedo Settings, on by default): catches
@@ -177,9 +177,14 @@ From weakest to strongest. You can only punish or change players **below** you.
   Settings → General → Allow long teleports**.
   **[BETA] labels**: new checks that may still have bugs say **[BETA]** in the chest GUI,
   in Rubedo Settings → Auto Mod and in their alerts (*"failed phase [BETA] (…)"*). In
-  v2.15.0 that's **Phase**, **Chest Stealer**, and the new parts **scaffold** (Placing),
-  **fast break** (Nuker) and **long teleports** (Fly). Got a false flag from one? Please
+  v2.15.0 that's **Phase**, **Chest Stealer**, **Fast Break**, and the new parts **scaffold**
+  (Placing), **long teleports** (Fly) and **enchanted food** (Illegal Items). Got a false flag from one? Please
   report it on Discord. The label comes off once a check has proven itself.
+  **Nuker** now flags more than **10** blocks a second (was 15; blocks you can legitimately
+  mine instantly, like stone with Efficiency V + Haste II, don't count) and breaking blocks
+  you **aren't looking at** (3 in a row; phone and tablet players are skipped).
+  **Illegal Items (CBE)** **[BETA] part**: removes items with enchantments they could never
+  get, like Sharpness on steak or Protection on wheat (enchanted books are fine).
   **Bug fixes in v2.15.0:**
   * **Under the map**, a hacker could claim to be standing on the ground in the void
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.
@@ -351,7 +356,8 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, or from one into another; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
-| `nuker` | Breaking faster than 70 ms or >15/s, fast break **[BETA]** (a block broken in less than half the time it should take), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
+| `nuker` | Breaking lots of blocks: faster than 70 ms or more than 10 a second (blocks you can legitimately mine instantly don't count), blocks you aren't looking at (3 in a row), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
+| `fastBreak` **[BETA]** | Fast break: one block mined in less than half the time it should take (clicking or holding). The break is cancelled | kick at VL 20 |
 | `place` | Placing banned blocks, and scaffold **[BETA]** (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
@@ -529,7 +535,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, phase ticks, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, phase ticks, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
@@ -822,7 +828,7 @@ of its checks are on (it glows when all of them are):
 |---|---|
 | **Movement checks** | Fly (with NoFall / ground spoof and blink), Speed, Phase |
 | **Combat checks** | Reach, Combat (killaura, autoclicker) |
-| **Block checks** | Nuker (with fast break), Placing (with scaffold), Chest Stealer |
+| **Block checks** | Nuker, Fast Break, Placing (with scaffold), Chest Stealer |
 | **Item and player checks** | Illegal Items (CBE), Crasher, Gamemode, Name Spoof |
 | **Chat checks** | Chat Filter, Anti-Spam |
 

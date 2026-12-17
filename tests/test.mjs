@@ -1904,13 +1904,34 @@ if (!BETA_MODE) {
   // instant break hack (hits, then breaks 2 ticks later)
   const ib=makePlayer("InstaBreak"); join(ib); ib.location={x:27010.5,y:64,z:27000.5}; run(2);
   b=blk("stone",27010); hit(ib,b); run(2); ev=brk(ib,b,wood);
-  expect(ev.cancel && !logs.some(l=>l.includes("InstaBreak failed nuker [BETA] (fast break")), "a fast break is cancelled; one alone isn't flagged (lag)");
+  expect(ev.cancel && !logs.some(l=>l.includes("InstaBreak failed fastBreak")), "a fast break is cancelled; one alone isn't flagged (lag)");
   b=blk("stone",27011); hit(ib,b); run(2); ev=brk(ib,b,wood);
-  expect(ev.cancel && logs.some(l=>l.includes("InstaBreak failed nuker [BETA] (fast break: stone in 0.10s, needs 1.15s)")), "two fast breaks in a row are flagged");
+  expect(ev.cancel && logs.some(l=>l.includes("InstaBreak failed fastBreak [BETA] (stone in 0.10s, needs 1.15s)")), "two fast breaks in a row are flagged");
   // breaks in the same tick as the hit (the break event comes first)
   const ib2=makePlayer("InstaBreak2"); join(ib2); ib2.location={x:27020.5,y:64,z:27000.5}; run(2);
   for(const x of [27020,27021]){ b=blk("cobblestone",x); brk(ib2,b,wood); hit(ib2,b); run(5); }
-  expect(logs.some(l=>l.includes("InstaBreak2 failed nuker [BETA] (fast break: cobblestone in 0.00s")), "breaking in the same tick as the first hit is flagged too");
+  expect(logs.some(l=>l.includes("InstaBreak2 failed fastBreak [BETA] (cobblestone in")), "breaking in the same tick as the first hit is flagged too");
+  // holding the button: no new "started hitting" for each block
+  const hd=makePlayer("HeldInsta"); join(hd); hd.location={x:27040.5,y:64,z:27000.5}; run(2);
+  b=blk("stone",27040); hit(hd,b); run(23); brk(hd,b,wood);
+  let hc=0; for(let i=1;i<=4;i++){ run(2); if(brk(hd,blk("stone",27040+i),wood).cancel) hc++; }
+  expect(hc>=3 && logs.some(l=>l.includes("HeldInsta failed fastBreak [BETA] (stone in 0.10s")), "fast break while HOLDING the button (no new hit per block) is caught");
+  const hl=makePlayer("HeldLegit"); join(hl); hl.location={x:27050.5,y:64,z:27000.5}; run(2);
+  b=blk("stone",27050); hit(hl,b); run(23); brk(hl,b,wood);
+  for(let i=1;i<=4;i++){ run(24); brk(hl,blk("stone",27050+i),wood); }
+  expect(!logs.some(l=>l.includes("HeldLegit failed fastBreak")), "holding to mine at the normal speed is fine");
+  const { MODULES: MM } = await import("../scripts/config.js"); const { MODULE_INFO: MI2, moduleCategories: mc2 } = await import("../scripts/gui/chestgui.js");
+  expect(MM.fastBreak?.action==="kick" && MM.fastBreak.vl===20 && MI2.fastBreak?.name==="Fast Break" && mc2().find(c=>c.id==="blocks").modules.includes("fastBreak"), "Fast Break is its own module (Block checks, kick at 20), separate from Nuker");
+  // nuker: breaking blocks you aren't looking at
+  const nl=makePlayer("NukerLook"); join(nl); nl.location={x:27060.5,y:64,z:27000.5}; nl.view={x:0,y:1,z:0}; run(2);
+  for(let i=0;i<3;i++){ brk(nl,{typeId:"minecraft:dirt",location:{x:27060+i,y:63,z:27000},getTags:()=>[]},undefined); run(25); }
+  expect(logs.some(l=>l.includes("NukerLook failed nuker (broke a block") && l.includes("away from where they look")), "nuker: breaking blocks you aren't looking at (3 in a row)");
+  // legit insta-mining (Efficiency V + Haste II on stone) doesn't count as nuker
+  const im=makePlayer("InstaMiner"); join(im); im.location={x:27070.5,y:64,z:27000.5}; im.effects.haste={amplifier:1,duration:999}; run(2);
+  const dp=new ItemStack("minecraft:diamond_pickaxe"); dp.ench.push({type:{id:"efficiency"},level:5});
+  let imc=0; for(let i=0;i<12;i++){ const bb=blk("stone",27070+(i%3)); im.view={x:0,y:-1,z:0}; im.location={x:27070.5+(i%3),y:64,z:27000.5}; if(brk(im,bb,dp).cancel) imc++; run(1); }
+  expect(imc===0 && !logs.some(l=>l.includes("InstaMiner failed")), "legit insta-mining (Efficiency V + Haste II on stone) isn't nuker or fast break");
+  for(const p of [hd,hl,nl,im]) leave(p);
   // staff are never checked
   b=blk("stone",27030); hit(staff,b); ev=brk(staff,b,wood);
   expect(!ev.cancel, "staff are never checked for fast break");
@@ -2098,5 +2119,15 @@ if (!BETA_MODE) {
   expect(told(nm).length===0, "players who ARE checked get no such message");
   cfg.LIVE.alertsToEveryone=false;
   for(const p of [cr,nm]) leave(p);
+}
+// ── CBE: enchantments on items that can't be enchanted
+{
+  const { illegalReason } = await import("../scripts/modules/cbe.js");
+  const steak=new ItemStack("minecraft:cooked_beef"); steak.ench.push({type:{id:"sharpness",maxLevel:5},level:5});
+  const wheat=new ItemStack("minecraft:wheat"); wheat.ench.push({type:{id:"protection",maxLevel:4},level:1});
+  const sword=new ItemStack("minecraft:diamond_sword"); sword.ench.push({type:{id:"sharpness",maxLevel:5},level:5});
+  const book=new ItemStack("minecraft:enchanted_book"); book.ench.push({type:{id:"sharpness",maxLevel:5},level:5});
+  expect((illegalReason(steak)??"").includes("enchanted item that can't be enchanted: sharpness on cooked_beef") && !!illegalReason(wheat), "CBE: enchanted steak or wheat (can't normally be enchanted) is removed");
+  expect(!illegalReason(sword) && !illegalReason(book) && !illegalReason(new ItemStack("minecraft:cooked_beef")), "…a normal enchanted sword, an enchanted book and plain steak are fine");
 }
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

@@ -287,7 +287,8 @@ export const MODULE_INFO = {
   phase: { icon: "minecraft:ender_eye", name: "Phase", desc: ["Moving through solid blocks", "(noclip; sets you back)"] },
   gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
   nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Fake or invalid names (Toolbox", "spoof, duplicates), on join"] },
-  nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking blocks too fast,", "and instant break (fast break)"] },
+  nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking lots of blocks fast,", "or blocks you aren't looking at"] },
+  fastBreak: { icon: "minecraft:golden_pickaxe", name: "Fast Break", desc: ["Mining a block instantly", "(instant break hacks)"] },
   place: { icon: "minecraft:scaffolding", name: "Placing", desc: ["Banned blocks, and scaffold: placing", "without looking or too fast"] },
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
   combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },
@@ -303,7 +304,7 @@ export const MODULE_INFO = {
 export const MODULE_CATEGORIES = [
   { id: "movement", name: "Movement checks", icon: "minecraft:feather", modules: ["fly", "speed", "phase"] },
   { id: "combat", name: "Combat checks", icon: "minecraft:diamond_sword", modules: ["reach", "combat"] },
-  { id: "blocks", name: "Block checks", icon: "minecraft:diamond_pickaxe", modules: ["nuker", "place", "chestSteal"] },
+  { id: "blocks", name: "Block checks", icon: "minecraft:diamond_pickaxe", modules: ["nuker", "fastBreak", "place", "chestSteal"] },
   { id: "items", name: "Item and player checks", icon: "minecraft:command_block", modules: ["cbe", "crasher", "gamemode", "nameSpoof"] },
   { id: "chat", name: "Chat checks", icon: "minecraft:writable_book", modules: ["chatFilter", "spam"] },
 ];

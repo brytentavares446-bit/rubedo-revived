@@ -34,11 +34,13 @@ export const InputPermissionCategory={Camera:1,Movement:2};
 export const PlayerPermissionLevel={Visitor:0,Member:1,Operator:2,Custom:3};
 export const CommandPermissionLevel={Any:0,GameDirectors:1,Admin:2};
 export const CustomCommandParamType={Boolean:"Boolean",Integer:"Integer",Float:"Float",String:"String",Enum:"Enum",PlayerSelector:"PlayerSelector"};
+/** items a clean copy of which can't be enchanted (like the real game) */
+const NO_ENCH=new Set(["minecraft:cooked_beef","minecraft:wheat","minecraft:bread","minecraft:stick","minecraft:diamond","minecraft:dirt","minecraft:stone","minecraft:cobblestone","minecraft:carrot"]);
 export class EnchantmentType{constructor(id){this.id=id;this.maxLevel=5}}
 export class ItemStack{constructor(typeId,amount=1){this.nameTag=undefined;this.typeId=typeId;this.amount=amount;this.maxAmount=64;this.keepOnDeath=false;this.lore=[];this.ench=[];this.cd=[];this.cp=[];
   const self=this; this._ench={getEnchantments:()=>self.ench,addEnchantment:(e)=>self.ench.push(e)}}
   getLore(){return this.lore} setLore(l){this.lore=l} getCanDestroy(){return this.cd} setCanDestroy(v){this.cd=v} getCanPlaceOn(){return this.cp} setCanPlaceOn(v){this.cp=v}
-  getComponent(c){return c==="minecraft:enchantable"?this._ench:undefined}
+  getComponent(c){if(c!=="minecraft:enchantable")return undefined; if(NO_ENCH.has(this.typeId)&&!this.ench.length)return undefined; return this._ench}
   clone(){const c=new ItemStack(this.typeId,this.amount);c.nameTag=this.nameTag;c.lore=[...this.lore];return c}}
 export const CustomCommandStatus={Success:0,Failure:1}; export const CustomCommandSource={Entity:"Entity",Server:"Server"};
 export class Player{}

@@ -1,4 +1,4 @@
-import { world, system, Player, EquipmentSlot } from "@minecraft/server";
+import { world, system, Player, EquipmentSlot, ItemStack } from "@minecraft/server";
 import { CBE_ENTITIES, MAX_NAMETAG_LENGTH } from "../config.js";
 import { isItemBanned } from "../core/itembans.js";
 import { flag, exempt, moduleOn, gameModeOf } from "../core/utils.js";
@@ -17,6 +17,22 @@ import { BETA } from "../core/beta.js";
  */
 
 /** Why this item isn't allowed, or undefined if it's fine. @param {import("@minecraft/server").ItemStack} item */
+/** Can a clean copy of this item hold enchantments at all? (cached) @type {Map<string, boolean>} */
+const enchantable = new Map();
+/** @param {string} typeId */
+function canBeEnchanted(typeId) {
+  let ok = enchantable.get(typeId);
+  if (ok === undefined) {
+    try {
+      ok = !!new ItemStack(typeId, 1).getComponent("minecraft:enchantable");
+    } catch {
+      ok = true; // unsure: never remove
+    }
+    enchantable.set(typeId, ok);
+  }
+  return ok;
+}
+
 export function illegalReason(item) {
   if (isItemBanned(item.typeId)) return `banned item ${item.typeId}`;
   if (item.amount > item.maxAmount || item.amount < 1) return `stack of ${item.amount} ${item.typeId}`;
@@ -27,8 +43,14 @@ export function illegalReason(item) {
   } catch {}
   try {
     const ench = item.getComponent("minecraft:enchantable");
-    for (const e of ench?.getEnchantments() ?? []) {
+    const list = ench?.getEnchantments() ?? [];
+    for (const e of list) {
       if (e.level > e.type.maxLevel || e.level < 1) return `${e.type.id} ${e.level} (max ${e.type.maxLevel})`;
+    }
+    // Enchanted food, wheat, sticks...: a clean copy of the item can't be
+    // enchanted at all, so the enchantment was hacked on
+    if (list.length && item.typeId !== "minecraft:enchanted_book" && !canBeEnchanted(item.typeId)) {
+      return `enchanted item that can't be enchanted: ${list[0].type.id} on ${item.typeId.replace("minecraft:", "")}`;
     }
   } catch {}
   return undefined;

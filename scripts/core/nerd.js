@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -89,6 +89,9 @@ const SETTINGS = [
   { key: "nuker.breakTime", page: "sensitivity", label: "Nuker: fastest break (ms)", kind: "int", obj: LIVE, prop: "impossibleBreakTime", min: 20, max: 300 },
   { key: "crasher.maxCoordinate", page: "sensitivity", label: "Crasher: coordinate limit", kind: "int", obj: MODULES.crasher, prop: "maxCoordinate", min: 30000, max: 30000000, hint: "Typed, not a slider" },
   { key: "phase.ticks", page: "sensitivity", label: "Phase: ticks moving inside solid blocks before it counts", kind: "int", obj: MOVEMENT, prop: "phaseTicks", min: 1, max: 20 },
+  { key: "nuker.maxPerSecond", page: "sensitivity", label: "Nuker: blocks broken per second", kind: "int", obj: NUKER, prop: "maxPerSecond", min: 4, max: 40 },
+  { key: "nuker.maxLookAngle", page: "sensitivity", label: "Nuker: max degrees between where they look and the block they break", kind: "int", obj: NUKER, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },
+  { key: "nuker.lookBuffer", page: "sensitivity", label: "Nuker: blocks broken like that in a row before it counts", kind: "int", obj: NUKER, prop: "lookBuffer", min: 1, max: 20 },
   { key: "fastBreak.percent", page: "sensitivity", label: "Fast break: flag a block broken in less than this % of the time it should take", kind: "int", obj: FAST_BREAK, prop: "percent", min: 0, max: 90, hint: "0 = off" },
   { key: "fastBreak.buffer", page: "sensitivity", label: "Fast break: fast breaks in a row before it counts", kind: "int", obj: FAST_BREAK, prop: "buffer", min: 1, max: 10 },
   { key: "chestSteal.maxLookAngle", page: "sensitivity", label: "Chest stealer: max degrees between where they look and the container they open", kind: "int", obj: CHEST_STEAL, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },

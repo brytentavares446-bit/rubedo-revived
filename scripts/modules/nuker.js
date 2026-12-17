@@ -1,5 +1,6 @@
 import { world, system } from "@minecraft/server";
-import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, LIVE, FAST_BREAK } from "../config.js";
+import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, LIVE, FAST_BREAK, NUKER } from "../config.js";
+import { usesTouch, lookAngle } from "./place.js";
 import { flag, exempt, moduleOn, gameModeOf, effectLevel, isValid, skipNotice } from "../core/utils.js";
 
 /**
@@ -125,8 +126,11 @@ world.afterEvents.entityHitBlock.subscribe(({ damagingEntity, hitBlock }) => {
 function fastFlag(player, name, took, need) {
   const n = (fastBuf.get(player.id) ?? 0) + 1;
   fastBuf.set(player.id, n);
-  if (n >= FAST_BREAK.buffer) flag(player, "nuker", `fast break: ${name} in ${(took / 20).toFixed(2)}s, needs ${(need / 20).toFixed(2)}s`);
+  if (n >= FAST_BREAK.buffer) flag(player, "fastBreak", `${name} in ${(took / 20).toFixed(2)}s, needs ${(need / 20).toFixed(2)}s`);
 }
+
+/** The tick each player last broke a block (for holding: no new "started hitting" then) @type {Map<string, number>} */
+const lastBreakTick = new Map();
 
 /**
  * Fast break check. Returns true if the break should be cancelled.
@@ -134,18 +138,28 @@ function fastFlag(player, name, took, need) {
  */
 function fastBreak(ev) {
   const { player, block } = ev;
+  const now = system.currentTick;
+  const prev = lastBreakTick.get(player.id);
+  lastBreakTick.set(player.id, now);
   if (FAST_BREAK.percent <= 0) return false;
   const need = breakTicks(player, block, ev.itemStack);
   if (need === undefined || need < FAST_BREAK.minTicks) return false;
   const key = keyOf(block.location);
   const name = block.typeId.replace("minecraft:", "").replace(/_/g, " ");
   const st = started.get(player.id);
-  if (!st || st.key !== key) {
-    unmatched.set(player.id, { key, tick: system.currentTick, need, name });
+  /** @type {number | undefined} */
+  let took;
+  if (st && st.key === key) {
+    started.delete(player.id);
+    took = now - st.tick;
+  } else if (prev !== undefined) {
+    // Holding the button: Minecraft sends no new "started hitting" for the next
+    // block. They can't have mined it longer than since their last break.
+    took = now - prev;
+  } else {
+    unmatched.set(player.id, { key, tick: now, need, name });
     return false;
   }
-  started.delete(player.id);
-  const took = system.currentTick - st.tick;
   if (took < (need * FAST_BREAK.percent) / 100) {
     fastFlag(player, name, took, need);
     return true;
@@ -158,13 +172,19 @@ function fastBreak(ev) {
 const lastBreak = new Map();
 /** @type {Map<string, number[]>} */
 const breaksPerSecond = new Map();
+/** Breaks of blocks they weren't looking at, in a row @type {Map<string, number>} */
+const lookBuf = new Map();
 
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   const { player, block } = ev;
   if (ev.cancel) return; // already cancelled (e.g. protected region): not a real break
-  if (!moduleOn("nuker") || exempt(player, "nuker") || gameModeOf(player) === "creative") return skipNotice(player, ["nuker"]);
+  const nukerOn = moduleOn("nuker") && !exempt(player, "nuker");
+  const fastOn = moduleOn("fastBreak") && !exempt(player, "fastBreak");
+  if (gameModeOf(player) === "creative" || (!nukerOn && !fastOn)) return skipNotice(player, ["nuker", "fastBreak"]);
+  if (!nukerOn) skipNotice(player, ["nuker"]);
+  if (!fastOn) skipNotice(player, ["fastBreak"]);
 
-  if (IMPOSSIBLE_BREAKS.includes(block.typeId)) {
+  if (nukerOn && IMPOSSIBLE_BREAKS.includes(block.typeId)) {
     ev.cancel = true;
     flag(player, "nuker", `tried to break ${block.typeId}`, 2);
     return;
@@ -173,11 +193,31 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   // Blocks that break instantly (grass, flowers, torches...): swinging in a
   // fight can break two within 70 ms
   if (INSTANT_BREAK.test(block.typeId.replace("minecraft:", ""))) return;
-  if (fastBreak(ev)) {
+
+  // Fast Break: one block mined in an instant
+  if (fastOn && fastBreak(ev)) {
     ev.cancel = true;
     return;
   }
+  if (!nukerOn) return;
 
+  // Nuker 1: breaking blocks they aren't looking at (touch players skipped)
+  if (NUKER.maxLookAngle < 180 && !usesTouch(player)) {
+    const angle = lookAngle(player, block.location);
+    if (angle > NUKER.maxLookAngle) {
+      const n = (lookBuf.get(player.id) ?? 0) + 1;
+      lookBuf.set(player.id, n);
+      if (n >= NUKER.lookBuffer) {
+        ev.cancel = true;
+        flag(player, "nuker", `broke a block ${Math.round(angle)}° away from where they look`);
+        return;
+      }
+    } else lookBuf.set(player.id, Math.max(0, (lookBuf.get(player.id) ?? 0) - 1));
+  }
+
+  // Nuker 2: too many blocks too fast. Blocks they can legitimately mine
+  // instantly (Efficiency V + Haste II on stone) don't count.
+  if (breakTicks(player, block, ev.itemStack) === 0) return;
   const now = Date.now();
   const old = lastBreak.get(player.id) ?? 0;
   lastBreak.set(player.id, now);
@@ -187,14 +227,16 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   recent.push(tick);
   breaksPerSecond.set(player.id, recent);
 
-  if (now - old < LIVE.impossibleBreakTime || recent.length > 15) {
+  if (now - old < LIVE.impossibleBreakTime || recent.length > NUKER.maxPerSecond) {
     ev.cancel = true;
-    flag(player, "nuker", now - old < LIVE.impossibleBreakTime ? `${now - old}ms between breaks` : `${recent.length} breaks/s`, 0.5);
+    flag(player, "nuker", now - old < LIVE.impossibleBreakTime ? `${now - old}ms between breaks` : `${recent.length} blocks in 1 second (max ${NUKER.maxPerSecond})`, 0.5);
   }
 });
 
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
   lastBreak.delete(playerId);
+  lastBreakTick.delete(playerId);
+  lookBuf.delete(playerId);
   started.delete(playerId);
   unmatched.delete(playerId);
   fastBuf.delete(playerId);
