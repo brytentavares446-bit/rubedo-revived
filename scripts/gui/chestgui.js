@@ -284,7 +284,7 @@ function menuPage(viewer) {
 export const MODULE_INFO = {
   cbe: { icon: "minecraft:command_block", name: "Illegal Items (CBE)", desc: ["Removes hacked items: banned blocks,", "over-stacked, over-enchanted, crash names"] },
   crasher: { icon: "minecraft:tnt", name: "Crasher", desc: ["Catches teleports to huge coordinates", "used to crash servers"] },
-  fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"] },
+  fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"], tip: ["§bCommand blocks: add", "§ftag @p add rubedo:tp", "§bbefore the /tp so Members", "§baren't flagged."] },
   speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
   phase: { icon: "minecraft:ender_eye", name: "Phase", desc: ["Moving through solid blocks", "(noclip; sets you back)"] },
   jesus: { icon: "minecraft:water_bucket", name: "Jesus", desc: ["Walking on water or lava", "(sets you back)"] },
@@ -493,6 +493,7 @@ function categoryPage(viewer, catId) {
     const changed = typeof db_settings.get(`module.${name}`) === "boolean";
     const lore = [
       ...info.desc.map((/** @type {string} */ d) => `§7${d}`),
+      ...(info.tip ? ["", ...info.tip] : []),
       "",
       actionText(name),
       ...(needsBeta ? ["§eNeeds the beta build (Beta APIs)"] : []),

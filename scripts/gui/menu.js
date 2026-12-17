@@ -178,7 +178,8 @@ function openAutoMod(player) {
     const head = heading.has(n) ? `§6§l— ${heading.get(n)} —\n§r` : "";
     const b = /** @type {any} */ (BETA_CHECKS)[n];
     const betaTag = b === true ? " §r§e[BETA] §8new, may have bugs" : b ? ` §r§8(${b.part.toLowerCase()}: §eBETA§8)` : "";
-    form.toggle(`${head}§l${info?.name ?? n}${betaTag}${needsBeta ? " §r§e(beta build)" : ""}`, { defaultValue: moduleOn(/** @type {any} */ (n)) });
+    const tip = info?.tip ? `\n§r${info.tip.join(" ").replace(/§b/g, "§7")}` : "";
+    form.toggle(`${head}§l${info?.name ?? n}${betaTag}${needsBeta ? " §r§e(beta build)" : ""}${tip}`, { defaultValue: moduleOn(/** @type {any} */ (n)) });
     fields.push({ name: n, kind: "on" });
     if (PUNISHABLE.includes(/** @type {any} */ (n))) {
       const vl = moduleConfig(n).vl;

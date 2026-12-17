@@ -2209,7 +2209,11 @@ if (!BETA_MODE) {
   const cfg=await import("../scripts/config.js"); const { noteTeleport } = await import("../scripts/core/utils.js");
   const ct=makePlayer("ClickTP"); join(ct); ct.location={x:31000.5,y:64,z:31000.5}; run(45);
   ct.location={x:31110.5,y:64,z:31090.5}; run(2);
-  expect(logs.some(l=>l.includes("ClickTP failed fly (blink: moved 142.13 blocks in 1 tick")) && ct.tp>0, "Click TP: a teleport over 64 blocks is blink, flagged and pulled back");
+  expect(logs.some(l=>l.includes("ClickTP failed fly [BETA] (teleported 142 blocks in 1 tick)")) && ct.tp>0, "Click TP over 64 blocks: flagged as a long teleport [BETA] and pulled back");
+  const sc=makePlayer("ShortTP"); join(sc); sc.location={x:31500.5,y:64,z:31500.5}; run(45); sc.location={x:31520.5,y:64,z:31500.5}; run(2);
+  expect(logs.some(l=>l.includes("ShortTP failed fly (blink: moved 20.00 blocks in 1 tick)")), "a short Click TP (20 blocks) is blink (stable)");
+  expect(!ct.msgs.some(m=>m.includes("rubedo:tp")) && !staff.msgs.some(m=>m.includes("rubedo:tp")), "no chat warning about command blocks");
+  { const { MODULE_INFO } = await import("../scripts/gui/chestgui.js"); expect(MODULE_INFO.fly.tip.join(" ").includes("tag @p add rubedo:tp"), "the command block tip is in the Fly check's description"); }
   const rt=makePlayer("MenuTP"); join(rt); rt.location={x:32000.5,y:64,z:32000.5}; run(45);
   noteTeleport(rt); rt.location={x:32200.5,y:64,z:32000.5}; run(5);
   expect(!logs.some(l=>l.includes("MenuTP failed")), "Rubedo's own teleports (menu buttons, freeze, sky jail) aren't flagged");
@@ -2217,13 +2221,13 @@ if (!BETA_MODE) {
   world.afterEvents.itemUse.fire({source:pe,itemStack:new ItemStack("minecraft:ender_pearl")}); run(5); pe.location={x:33100.5,y:64,z:33000.5}; run(5);
   expect(!logs.some(l=>l.includes("Pearler failed")), "ender pearls aren't flagged");
   run(110); pe.location={x:33300.5,y:64,z:33000.5}; run(3);
-  expect(logs.some(l=>l.includes("Pearler failed fly (blink")), "after a pearl, standing still, then a Click TP: still caught (the pearl isn't a lag allowance)");
+  expect(logs.some(l=>l.includes("Pearler failed fly [BETA] (teleported 200")), "after a pearl, standing still, then a Click TP: still caught (the pearl isn't a lag allowance)");
   // a command block / operator teleport: tag rubedo:tp first, then /tp
   const cb=makePlayer("CmdBlockTP"); join(cb); cb.location={x:34000.5,y:64,z:34000.5}; run(45);
   cb.addTag("rubedo:tp"); cb.location={x:34500.5,y:64,z:34000.5}; run(5);
   expect(!logs.some(l=>l.includes("CmdBlockTP failed")) && !cb.hasTag("rubedo:tp"), "a teleport right after 'tag <player> add rubedo:tp' isn't flagged, and the tag is used up");
   cb.addTag("rubedo:tp"); run(30); cb.location={x:34900.5,y:64,z:34000.5}; run(3);
-  expect(!cb.hasTag("rubedo:tp") && logs.some(l=>l.includes("CmdBlockTP failed fly (blink")), "the tag only lasts a second (a teleport later is flagged)");
+  expect(!cb.hasTag("rubedo:tp") && logs.some(l=>l.includes("CmdBlockTP failed fly [BETA] (teleported 400")), "the tag only lasts a second (a teleport later is flagged)");
   { const { settingsOn } = await import("../scripts/core/nerd.js");
     expect(!settingsOn("general").some(x=>x.prop==="allowLongTeleports") && !("allowLongTeleports" in cfg.LIVE), "the 'Allow long teleports' switch is gone"); }
   // a block placed right where a walking player is: being pushed out isn't phase
@@ -2238,7 +2242,7 @@ if (!BETA_MODE) {
 {
   const { isBetaFlag, betaNote } = await import("../scripts/config.js");
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
-  expect(isBetaFlag("phase","moving inside stone for 3 ticks") && isBetaFlag("place","scaffold: x") && !isBetaFlag("place","banned block") && !isBetaFlag("fly","rose 1.5 blocks") && !isBetaFlag("fly","blink: moved 100.00 blocks in 1 tick") && isBetaFlag("fly","nofall: fell 9.0 blocks"), "beta: whole checks (phase, chest stealer) and beta parts (scaffold, NoFall); blink is stable");
+  expect(isBetaFlag("phase","moving inside stone for 3 ticks") && isBetaFlag("place","scaffold: x") && !isBetaFlag("place","banned block") && !isBetaFlag("fly","rose 1.5 blocks") && !isBetaFlag("fly","blink: moved 20.00 blocks in 1 tick") && isBetaFlag("fly","teleported 100 blocks in 1 tick") && isBetaFlag("fly","nofall: fell 9.0 blocks"), "beta: whole checks (phase, chest stealer) and beta parts (scaffold, long teleports, NoFall); blink is stable");
   expect(logs.some(l=>l.includes("Speedy failed speed (")) && !logs.some(l=>l.includes("failed speed [BETA]")), "stable checks don't say [BETA]");
   expect(betaNote("phase")[0].includes("[BETA]") && betaNote("place")[0].includes("Scaffold") && betaNote("speed").length===0, "beta notes explain it may have bugs; stable checks have none");
   const { db_settings } = await import("../scripts/core/db.js");
@@ -2249,7 +2253,7 @@ if (!BETA_MODE) {
   const phaseBtn=mv?.buttons[[10,11,12][cats[0].modules.indexOf("phase")]];
   expect(phaseBtn && lab(phaseBtn).includes("Phase §e[BETA]") && lab(phaseBtn).includes("may have"), "chest GUI: Phase says [BETA] and that it may have bugs");
   const flyBtn=mv?.buttons[10];
-  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("NoFall is new"), "chest GUI: Fly isn't [BETA], but its NoFall part is explained");
+  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports and NoFall are new") && lab(flyBtn).includes("tag @p add rubedo:tp"), "chest GUI: Fly isn't [BETA]; its long-teleport and NoFall parts and the command block tip are explained");
 }
 // ── PvP false flags: respawn, hills, heads, lag, reach, grass
 {

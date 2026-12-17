@@ -370,8 +370,10 @@ function check(player) {
       }
       const lim = MODULES.crasher.maxCoordinate;
       if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
-      // Any distance (Click TP is one jump, like a /tp): blink
-      return fail(player, "fly", `blink: moved ${Math.hypot(h, dy).toFixed(2)} blocks in 1 tick`, s, 2);
+      // Over 64 blocks: a Click TP hack or an untagged command block /tp
+      const dist = Math.hypot(h, dy);
+      if (dist > 64) return fail(player, "fly", `teleported ${dist.toFixed(0)} blocks in 1 tick`, s, 2);
+      return fail(player, "fly", `blink: moved ${dist.toFixed(2)} blocks in 1 tick`, s, 2);
     }
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
   }

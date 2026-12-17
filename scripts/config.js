@@ -286,7 +286,7 @@ export const BETA_CHECKS = {
   fastBreak: true,
   nuker: { part: "Through walls", detail: "through walls:" },
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
-  fly: { part: "NoFall", detail: "nofall:" },
+  fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
 export function isBetaFlag(module, detail) {
