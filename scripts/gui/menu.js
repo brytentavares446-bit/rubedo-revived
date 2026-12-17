@@ -10,7 +10,7 @@ import { banItem, unbanItem, allBans, liftedBans, resetItemBans, normalizeId } f
 import { openReports, getReport, dismissReport, clearReports } from "../moderation/report.js";
 import { isLockdown, lockdownState, setLockdown } from "../moderation/lockdown.js";
 import { getAppealLink, setAppealLink } from "../moderation/ban.js";
-import { MODULE_INFO, openGui, openInventory, openEnder } from "./chestgui.js";
+import { MODULE_INFO, openGui, openInventory, openEnder, openInventoryFromUI, openEnderFromUI } from "./chestgui.js";
 import { ban } from "../moderation/ban.js";
 import { mute, unmute, getMute, MUTE_SUPPORTED } from "../moderation/mute.js";
 import { freeze, unfreeze, isFrozen } from "../moderation/freeze.js";
@@ -335,7 +335,7 @@ function openReport(player, id) {
   const online = world.getPlayers().find((p) => p.id === r.targetId);
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = [];
-  if (online) buttons.push([`View ${r.target}'s inventory`, "textures/blocks/chest_front", () => openInventory(player, online.id)]);
+  if (online) buttons.push([`View ${r.target}'s inventory`, "textures/blocks/chest_front", () => openInventoryFromUI(player, online.id, () => openReport(player, id))]);
   buttons.push(
     [
       "§aDismiss (handled)",
@@ -531,8 +531,8 @@ function openPlayerPage(player, id) {
   const wl = whitelistOf(t);
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = [
-    ["View inventory", "textures/blocks/chest_front", () => openInventory(player, id)],
-    ["View ender chest", "textures/blocks/ender_chest_front", () => openEnder(player, id)],
+    ["View inventory", "textures/blocks/chest_front", () => openInventoryFromUI(player, id, () => openPlayerPage(player, id))],
+    ["View ender chest", "textures/blocks/ender_chest_front", () => openEnderFromUI(player, id, () => openPlayerPage(player, id))],
     ["History\n§8Ores, flags, punishments", headIcon(id), () => openHistoryOf(player, id, () => openPlayerPage(player, id))],
   ];
   if (punish) {

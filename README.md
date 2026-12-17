@@ -32,6 +32,9 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   a teleport button for each find. **Player History**: everyone who has joined, with
   last seen, joins, ores mined, flags, punishments and reports. Both are in the UI;
   staff can look, Admins and up can change and clear. See [Ore Alerts and Player History](#ore-alerts-and-player-history).
+  The chest GUI's player list now shows each player's **own head** and status (role,
+  muted, frozen, sky jail, whitelist), and inventory/ender chest pages opened from
+  Rubedo Settings have **« Back to Rubedo Settings**.
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
   inventory or ender chest, kick, ban, mute, freeze, clear flags, change their

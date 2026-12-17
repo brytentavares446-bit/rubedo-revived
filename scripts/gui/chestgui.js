@@ -15,7 +15,11 @@ import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { openSettingsMenu } from "./menu.js";
 import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
-import { addPunishment } from "../moderation/history.js";
+import { addPunishment, headIcon } from "../moderation/history.js";
+import { getMute } from "../moderation/mute.js";
+import { isFrozen } from "../moderation/freeze.js";
+import { jailOf } from "../moderation/skyjail.js";
+import { whitelistOf, WL_FLY } from "../core/utils.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -57,16 +61,29 @@ const GLASS = () => icon("minecraft:gray_stained_glass_pane", "minecraft:glass_p
 const BORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53];
 const INNER = [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43];
 
-/** @param {Player} target @param {string[]} extra @returns {Slot} */
+/**
+ * A player's head: their own head picture (the same one as in the UI) and
+ * their status. @param {Player} target @param {string[]} extra @returns {Slot}
+ */
 function playerHead(target, extra) {
   const vls = Object.entries(getViolations(target)).map(([k, v]) => `§c${k} ${v.toFixed(0)}`);
   const { x, y, z } = target.location;
+  const role = roleOf(target);
+  const wl = whitelistOf(target);
+  const status = [
+    ...(getMute(target) ? ["§emuted"] : []),
+    ...(isFrozen(target) ? ["§bfrozen"] : []),
+    ...(jailOf(target) ? ["§5sky jail"] : []),
+    ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})`] : []),
+    ...(target.hasTag(WL_FLY) ? ["§bsurvival flying"] : []),
+  ];
   return {
     name: `§e${target.name}`,
-    icon: icon("minecraft:player_head", "minecraft:skull"),
+    icon: headIcon(target.id),
     lore: [
-      `§7${gameModeOf(target)} §8| §7${target.dimension.id.replace("minecraft:", "")} ${Math.floor(x)} ${Math.floor(y)} ${Math.floor(z)}`,
+      `${role.color}${role.name} §8| §7${gameModeOf(target)} §8| §7${target.dimension.id.replace("minecraft:", "")} ${Math.floor(x)} ${Math.floor(y)} ${Math.floor(z)}`,
       vls.length ? `§7Flags: ${vls.join("§7, ")}` : "§aNo flags",
+      ...(status.length ? [status.join("§7, ")] : []),
       ...extra,
     ],
   };
@@ -793,7 +810,10 @@ function inventoryPage(viewer, playerId) {
     slots[50] = { name: `§c§lBan ${target.name}`, icon: icon("minecraft:netherite_sword", "minecraft:iron_sword"), lore: ["§7Pick a reason and how long"], action: () => openBanReason(viewer, playerId) };
     slots[51] = { name: `§6§lKick ${target.name}`, icon: icon("minecraft:leather_boots", "minecraft:iron_boots"), lore: ["§7Pick a reason, they can rejoin"], action: () => openKickReason(viewer, playerId) };
   }
-  slots[45] = { name: "§e« Back to players", icon: icon("minecraft:arrow"), action: () => openPlayers(viewer) };
+  const ui = uiReturn.get(viewer.id);
+  slots[45] = ui
+    ? { name: "§e« Back to Rubedo Settings", icon: icon("minecraft:arrow"), lore: [`§7Back to ${target.name}'s page in the menu`], action: () => (uiReturn.delete(viewer.id), ui()) }
+    : { name: "§e« Back to players", icon: icon("minecraft:arrow"), action: () => openPlayers(viewer) };
   slots[46] = HELP(canMove);
   if (canMove) {
     slots[47] = { name: `§bGive items to ${target.name}`, lore: ["§7Pick one of your items, then the", "§7slot in their inventory it goes in"], icon: icon("minecraft:chest"), action: () => openGive(viewer, playerId) };
@@ -913,7 +933,10 @@ function enderPage(viewer, playerId) {
     lore: ["§7The 27 slots above are exactly", "§7what they see in any ender chest.", "", ...(canMove ? ["§eClick an item to take it,", "§eor an empty slot to put one in."] : ["§7View only"])],
   };
   for (const s of [46, 47, 50, 51, 52]) slots[s] = { name: "§r", icon: GLASS() };
-  slots[45] = { name: `§e« Back to ${target.name}'s inventory`, icon: icon("minecraft:arrow"), action: () => openInventory(viewer, playerId) };
+  const ui = enderUiReturn.get(viewer.id);
+  slots[45] = ui
+    ? { name: "§e« Back to Rubedo Settings", icon: icon("minecraft:arrow"), lore: [`§7Back to ${target.name}'s page in the menu`], action: () => (enderUiReturn.delete(viewer.id), ui()) }
+    : { name: `§e« Back to ${target.name}'s inventory`, icon: icon("minecraft:arrow"), action: () => openInventory(viewer, playerId) };
   slots[48] = { name: "§aRefresh", icon: icon("minecraft:clock"), action: () => openEnder(viewer, playerId) };
   slots[49] = playerHead(target, ["", `§7Viewing ${target.name}'s ender chest`]);
   if (target.id !== viewer.id && !whitelistBlocked(viewer, target)) {
@@ -1399,8 +1422,32 @@ function openPickSlot(player, playerId, myIndex, mySig) {
   openInventory(player, playerId);
 }
 
+/** Opened from Rubedo Settings (the UI): where "« Back" goes instead of the chest menus */
+const uiReturn = new Map();
+const enderUiReturn = new Map();
+
+/**
+ * Open a player's inventory from the UI: its back button returns to the UI.
+ * @param {Player} viewer @param {string} playerId @param {() => void} back
+ */
+export function openInventoryFromUI(viewer, playerId, back) {
+  uiReturn.set(viewer.id, back);
+  enderUiReturn.delete(viewer.id);
+  openInventory(viewer, playerId);
+}
+/**
+ * Open a player's ender chest from the UI: its back button returns to the UI.
+ * @param {Player} viewer @param {string} playerId @param {() => void} back
+ */
+export function openEnderFromUI(viewer, playerId, back) {
+  enderUiReturn.set(viewer.id, back);
+  openEnder(viewer, playerId);
+}
+
 /** Open the GUI (the players page). @param {Player} player */
 export function openGui(player) {
+  uiReturn.delete(player.id);
+  enderUiReturn.delete(player.id);
   if (!isStaff(player)) {
     player.sendMessage(`${PREFIX} §cOnly Rubedo staff can use the GUI`);
     return;
@@ -1410,6 +1457,8 @@ export function openGui(player) {
 }
 /** @param {Player} player */
 export function openMenu(player) {
+  uiReturn.delete(player.id);
+  enderUiReturn.delete(player.id);
   show(player, menuPage(player));
 }
 /** @param {Player} player */

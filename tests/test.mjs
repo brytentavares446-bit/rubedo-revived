@@ -1290,4 +1290,35 @@ if (!BETA_MODE) {
   expect(gone && gone.body.includes("Last seen") && !gone.body.includes("Online now") && (await via(op,hi))[1].buttons.some(b=>b.text.includes("Digger") && b.text.includes("ago")), "after leaving: Last seen … ago");
 }
 
+// ── chest pages opened from the UI go back to the UI; chest player list has heads + status
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  const { headIcon } = await import("../scripts/moderation/history.js");
+  const tg=makePlayer("Aaron"); join(tg); run(1);
+  const pIdx=btn((await via(op))[0],"Players");
+  const li=btn((await via(op,pIdx))[1],"Aaron");
+  const pg=(await via(op,pIdx,li))[2];
+  let f=await via(op,pIdx,li,btn(pg,"View inventory"));
+  const inv=f[3];
+  expect(inv && inv.buttons.length===54 && label(inv.buttons[45]).includes("Back to Rubedo Settings"), "View inventory from the UI: the chest page's back button says « Back to Rubedo Settings");
+  f=await via(op,pIdx,li,btn(pg,"View inventory"),45);
+  expect(f[4] && f[4].title==="Aaron" && !f[4].buttons.length===false && btn(f[4],"View inventory")>=0, "…and it goes back to the player's page in the UI");
+  f=await via(op,pIdx,li,btn(pg,"View ender chest"));
+  expect(f[3] && label(f[3].buttons[45]).includes("Back to Rubedo Settings"), "View ender chest from the UI: back to Rubedo Settings too");
+  // from the diamond: normal back to the chest player list
+  const k=shown.length; responses.push({selection:20}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(4);
+  const list=shown[k+1];
+  const ti=list.buttons.findIndex(b=>label(b).includes("§eAaron§r"));
+  expect(list.buttons[ti].icon===headIcon(tg.id) && label(list.buttons[ti]).includes("Member"), "chest player list: their own head picture and role");
+  const k2=shown.length; responses.push({selection:20},{selection:ti}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(6);
+  expect(label(shown[k2+2].buttons[45]).includes("Back to players"), "opened from the diamond: « Back to players as before");
+  cmd("freeze",op,[tg],"x"); run(1);
+  const k3=shown.length; responses.push({selection:20}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(4);
+  expect(label(shown[k3+1].buttons[ti]).includes("frozen"), "the chest player list shows their status (frozen)");
+  cmd("unfreeze",op,[tg]); leave(tg);
+}
+
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");
