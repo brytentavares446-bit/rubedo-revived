@@ -1,4 +1,4 @@
-import { world, system, Player } from "@minecraft/server";
+import { world, system, Player, BlockTypes } from "@minecraft/server";
 import { DEFAULT_REGION_PERMISSIONS } from "../config.js";
 import { db_regions } from "../core/db.js";
 import { isTrusted } from "../core/utils.js";
@@ -6,25 +6,41 @@ import { BETA } from "../core/beta.js";
 
 /**
  * Protected regions (port of Rubedo's Region model). Regions are x/z
- * rectangles covering the full world height. Inside one, non-staff can't
- * break, place or use blocks, except doors/switches and containers if
- * the region allows them. PvP is blocked unless "pvp" is on, and
- * explosions don't destroy region blocks.
+ * rectangles covering the full world height. Each region has switches for
+ * what members may do inside: mine, place, doors & switches, containers,
+ * other blocks, PvP, and whether explosions destroy blocks. Staff and higher
+ * can always build. Manage them in Rubedo Settings → Regions or -region.
  */
 
-/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS}} RegionData */
+/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number}} RegionData */
 
 export const PERMISSION_KEYS = Object.keys(DEFAULT_REGION_PERMISSIONS);
 
-/** @returns {RegionData[]} */
-export function getAllRegions() {
-  return db_regions.values();
+/** Older regions get the new switches with their default value. @param {RegionData} r */
+function withDefaults(r) {
+  return { ...r, permissions: { ...DEFAULT_REGION_PERMISSIONS, ...(r.permissions ?? {}) } };
 }
 
-export function createRegion(from, to, dimension, name) {
-  const key = Date.now().toString(36);
+/** @returns {RegionData[]} */
+export function getAllRegions() {
+  return db_regions.values().map(withDefaults);
+}
+
+/** @param {string} key */
+export function getRegion(key) {
+  const r = db_regions.get(key);
+  return r ? withDefaults(r) : undefined;
+}
+
+/** @param {string} key */
+export function deleteRegion(key) {
+  return db_regions.delete(key);
+}
+
+export function createRegion(from, to, dimension, name, by = "") {
+  const key = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
   /** @type {RegionData} */
-  const region = { key, name: name || key, from, to, dimension, permissions: { ...DEFAULT_REGION_PERMISSIONS } };
+  const region = { key, name: name || key, from, to, dimension, permissions: { ...DEFAULT_REGION_PERMISSIONS }, by, date: Date.now() };
   db_regions.set(key, region);
   return region;
 }
@@ -37,6 +53,11 @@ export function regionAt(loc, dimension) {
       loc.x >= Math.min(r.from.x, r.to.x) && loc.x <= Math.max(r.from.x, r.to.x) + 1 &&
       loc.z >= Math.min(r.from.z, r.to.z) && loc.z <= Math.max(r.from.z, r.to.z) + 1,
   );
+}
+
+/** Players standing in a region right now. @param {RegionData} r */
+export function playersIn(r) {
+  return world.getPlayers().filter((p) => p.dimension.id === r.dimension && regionAt(p.location, p.dimension.id)?.key === r.key);
 }
 
 export function removeRegionAt(loc, dimension) {
@@ -68,22 +89,49 @@ function regionAtCached(loc, dimension) {
 
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   if (isTrusted(ev.player)) return;
-  if (regionAtCached(ev.block.location, ev.dimension.id)) ev.cancel = true;
+  const region = regionAtCached(ev.block.location, ev.dimension.id);
+  if (region && !region.permissions.break) ev.cancel = true;
 });
+
+/** Is this item a block that gets placed? @param {string | undefined} id */
+function isBlockItem(id) {
+  if (!id) return false;
+  try {
+    return !!BlockTypes.get(id);
+  } catch {
+    return false;
+  }
+}
 
 world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   if (isTrusted(ev.player)) return;
   const region = regionAtCached(ev.block.location, ev.block.dimension.id);
   if (!region) return;
   const id = ev.block.typeId;
-  if (DOORS_SWITCHES.test(id) && region.permissions.doorsAndSwitches && !ev.player.isSneaking) return;
-  if (CONTAINERS.test(id) && region.permissions.openContainers && !ev.player.isSneaking) return;
-  ev.cancel = true; // blocks placing, using items on blocks, opening things
+  const p = region.permissions;
+  // Sneaking with a block in hand = placing it, even against a door or chest
+  const placing = isBlockItem(ev.itemStack?.typeId) && (ev.player.isSneaking || !(DOORS_SWITCHES.test(id) || CONTAINERS.test(id)));
+  if (placing) {
+    if (!p.place) ev.cancel = true;
+    return;
+  }
+  if (DOORS_SWITCHES.test(id)) {
+    if (!p.doorsAndSwitches) ev.cancel = true;
+    return;
+  }
+  if (CONTAINERS.test(id)) {
+    if (!p.openContainers) ev.cancel = true;
+    return;
+  }
+  if (!p.useBlocks) ev.cancel = true; // crafting tables, anvils, beds, using items on blocks
 });
 
 world.beforeEvents.explosion.subscribe((ev) => {
   const blocks = ev.getImpactedBlocks();
-  const kept = blocks.filter((b) => !regionAtCached(b.location, ev.dimension.id));
+  const kept = blocks.filter((b) => {
+    const r = regionAtCached(b.location, ev.dimension.id);
+    return !r || r.permissions.explosions;
+  });
   if (kept.length !== blocks.length) ev.setImpactedBlocks(kept);
 });
 

@@ -761,7 +761,7 @@ days/weeks/years` and the original short forms (`secs`, `mins`, `hrs`, `d`, `w`â
 | `-region add <from_x> <from_z> <to_x> <to_z> [name]` | Protect an area (full height) |
 | `-region remove` | Remove the region you're standing in |
 | `-region list` | List regions and their permissions |
-| `-region permission set <doorsAndSwitches\|openContainers\|pvp> <true\|false>` | Set a permission for the region you're in |
+| `-region permission set <break\|place\|doorsAndSwitches\|openContainers\|useBlocks\|pvp\|explosions> <true\|false>` | Set a switch for the region you're in (easier: Rubedo Settings â†’ Regions) |
 | `-flags [player]` | Violation levels + the last 10 flags |
 | `-clearflags [player]` | Reset violation levels |
 | `-module <name> [true\|false]` | Show or toggle a module |

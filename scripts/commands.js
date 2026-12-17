@@ -789,7 +789,7 @@ export const COMMANDS = [
     run: (origin, fx, fz, tx, tz, name) => {
       const dim = senderOf(origin)?.dimension.id ?? "minecraft:overworld";
       system.run(() => {
-        const r = createRegion({ x: fx, z: fz }, { x: tx, z: tz }, dim, name);
+        const r = createRegion({ x: fx, z: fz }, { x: tx, z: tz }, dim, name, byName(origin));
         reply(origin, `§aCreated region §e${r.name}§a from ${fx} -64 ${fz} to ${tx} 320 ${tz} in ${dim}`);
       });
       return undefined;

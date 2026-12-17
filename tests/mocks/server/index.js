@@ -61,3 +61,4 @@ export function leave(p){players.splice(players.indexOf(p),1); world.afterEvents
 export function setReadOnly(v){readOnly=v}
 export class Container{}
 export const ItemTypes={get(id){return id==="rubedo:gui"||id.startsWith("minecraft:")?{id}:undefined}};
+export const BlockTypes={get(id){return /(block|stone|dirt|planks|brick|tnt|_ore|glass|wool|log|sand)$/.test(String(id).replace("minecraft:",""))?{id}:undefined}};

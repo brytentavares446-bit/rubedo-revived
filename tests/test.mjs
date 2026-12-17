@@ -1542,4 +1542,63 @@ if (!BETA_MODE) {
   expect(sc.title==="Self-check" && sc.body.includes("Commands") && sc.body.includes("Saving") && sc.body.includes("Resource pack") && btn(sc,"Run again")>=0, "the Self-check page lists every check, with Run again");
 }
 
+// ── Regions in Rubedo Settings: corners, switches per region, who's inside
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const reg=await import("../scripts/moderation/region.js"); const log=await import("../scripts/core/adminlog.js");
+  expect(btn((await via(staff))[0],"Regions")<0, "staff don't see Regions (admins and up)");
+  const ri=btn((await via(op))[0],"Regions");
+  const rp=(await via(op,ri))[1];
+  expect(rp.title==="Regions" && rp.buttons[0].text.includes("Make a region") && rp.buttons.every(b=>b.icon?.startsWith("textures/")), "Regions page: + Make a region, every button with a picture");
+  // corner 1 here, walk, corner 2 there, name it
+  op.location={x:8000.5,y:64,z:8000.5};
+  await via(op,ri,0);
+  op.location={x:8020.5,y:64,z:8010.5};
+  const before=reg.getAllRegions().length;
+  await via(op,ri,0,{formValues:["Base"]});
+  const base=reg.getAllRegions().find(r=>r.name==="Base");
+  expect(reg.getAllRegions().length===before+1 && base && base.from.x===8000 && base.to.x===8020 && base.to.z===8010 && base.by==="Owner", "stand on corner 1, walk to corner 2, name it: region 'Base' made by Owner");
+  expect(log.adminLog().some(e=>e.action.includes('made region "Base"')), "making it is in the Admin Log");
+  // second region to show switches are separate
+  op.location={x:9000.5,y:64,z:9000.5}; await via(op,ri,0); op.location={x:9005.5,y:64,z:9005.5}; await via(op,ri,0,{formValues:["Market"]});
+  const market=reg.getAllRegions().find(r=>r.name==="Market");
+  // region page
+  const bi=btn((await via(op,ri))[1],"Base");
+  const page=(await via(op,ri,bi))[2];
+  expect(page.title==="Region: Base" && ["Mining","Placing","Doors & switches","Containers","Using blocks","PvP","Explosions"].every(t=>btn(page,t)>=0) && page.buttons.every(b=>b.icon?.startsWith("textures/")), "a region's page: a switch with a picture for mining, placing, doors, containers, using blocks, PvP, explosions");
+  expect(page.body.includes("Made by: §fOwner") && page.body.includes("Inside now") && page.body.includes("this region only"), "it shows who made it and who's inside");
+  // members inside: rules
+  const mem=makePlayer("Renter"); mem.location={x:8010.5,y:64,z:8005.5}; join(mem); run(1);
+  const brk=(x)=>world.beforeEvents.playerBreakBlock.fire({player:mem,block:{typeId:"minecraft:stone",location:{x,y:63,z:8005},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+  const use=(id,item)=>world.beforeEvents.playerInteractWithBlock.fire({player:mem,block:{typeId:id,location:{x:8010,y:63,z:8005},dimension:{id:"minecraft:overworld"}},itemStack:item?{typeId:item}:undefined,cancel:false});
+  expect(brk(8010).cancel && use("minecraft:stone","minecraft:dirt").cancel && use("minecraft:crafting_table").cancel && !use("minecraft:oak_door").cancel && !use("minecraft:chest").cancel, "default: no mining, placing or using blocks; doors and chests OK");
+  const page2=(await via(op,ri,btn((await via(op,ri))[1],"Base")))[2];
+  expect(page2.body.includes("Renter") && (await via(op,ri))[1].buttons[btn((await via(op,ri))[1],"Base")].text.includes("1 inside"), "Renter shows as inside Base");
+  // turn on mining for Base only
+  await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Mining"));
+  expect(reg.getRegion(base.key).permissions.break===true && reg.getRegion(market.key).permissions.break===false, "switches are per region: Mining on for Base, still off for Market");
+  expect(!brk(8010).cancel, "now members can mine in Base");
+  await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Placing"));
+  expect(!use("minecraft:stone","minecraft:dirt").cancel, "…and place blocks once Placing is on");
+  expect(log.adminLog().some(e=>e.action.includes('region "Base": Mining allowed')), "switch changes are in the Admin Log");
+  // explosions
+  const blocks=[{location:{x:8005,y:63,z:8005}},{location:{x:7000,y:63,z:7000}}]; let kept;
+  world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b}});
+  expect(kept && kept.length===1 && kept[0].location.x===7000, "explosions off: TNT doesn't destroy blocks inside the region");
+  await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions")); kept=undefined;
+  world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b}});
+  expect(kept===undefined, "explosions on: TNT works normally there");
+  // staff always build
+  const sb=world.beforeEvents.playerBreakBlock.fire({player:staff,block:{typeId:"minecraft:stone",location:{x:9002,y:63,z:9002},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+  expect(!sb.cancel, "staff and higher can always build inside");
+  // delete asks first
+  const mi=btn((await via(op,ri))[1],"Market"); const mp=(await via(op,ri,mi))[2];
+  await via(op,ri,mi,btn(mp,"Delete"),1); expect(reg.getRegion(market.key), "Cancel keeps it");
+  await via(op,ri,mi,btn(mp,"Delete"),0); expect(!reg.getRegion(market.key) && log.adminLog().some(e=>e.action.includes('deleted region "Market"')), "Yes deletes it (logged)");
+  deleteRegion: { const { deleteRegion } = reg; deleteRegion(base.key); }
+  op.location={x:0.5,y:64,z:0.5}; leave(mem);
+}
+
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

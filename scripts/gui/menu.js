@@ -20,6 +20,7 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
+import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, playersIn } from "../moderation/region.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
@@ -110,6 +111,7 @@ export function openSettingsMenu(player) {
   buttons.push([`Admin Log\n§8What staff did (${adminLog().length})`, "textures/items/book_written", () => openAdminLog(player)]);
   buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
+  if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
   if (admin) buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
@@ -930,6 +932,136 @@ function removeSuspect(player, id, back) {
     alertStaff(`§e${player.name}§7 removed the X-RAY SUSPECT mark from §f${name}`);
   }
   back();
+}
+
+// ── Regions (Admins and up) ──────────────────────────────────────────
+
+/** The switches each region has, with a picture */
+const REGION_SWITCHES = /** @type {[string, string, string, string][]} */ ([
+  ["break", "Mining", "Breaking blocks", "textures/items/iron_pickaxe"],
+  ["place", "Placing", "Placing blocks", "textures/blocks/brick"],
+  ["doorsAndSwitches", "Doors & switches", "Doors, trapdoors, buttons, levers, gates", "textures/items/door_wood"],
+  ["openContainers", "Containers", "Chests, barrels, furnaces, hoppers…", "textures/blocks/chest_front"],
+  ["useBlocks", "Using blocks", "Crafting tables, anvils, beds, items on blocks…", "textures/blocks/crafting_table_front"],
+  ["pvp", "PvP", "Players hurting players", "textures/items/diamond_sword"],
+  ["explosions", "Explosions", "TNT and creepers destroying blocks", "textures/blocks/tnt_side"],
+]);
+
+/** First corner while making a region: player id -> {x, z, dim} */
+const corners = new Map();
+
+/** @param {import("../moderation/region.js").RegionData} r */
+const regionSize = (r) => `${Math.abs(r.to.x - r.from.x) + 1}×${Math.abs(r.to.z - r.from.z) + 1}`;
+
+/** @param {Player} player */
+function openRegions(player) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const all = getAllRegions();
+  const c1 = corners.get(player.id);
+  const here = regionAt(player.location, player.dimension.id);
+  const { x, z } = player.location;
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (!c1) {
+    buttons.push(["§2+ Make a region\n§8Set corner 1 where you stand", "textures/items/sign", () => {
+      corners.set(player.id, { x: Math.floor(player.location.x), z: Math.floor(player.location.z), dim: player.dimension.id });
+      tell(player, `§aCorner 1 set at §f${Math.floor(player.location.x)}, ${Math.floor(player.location.z)}§a. Walk to the opposite corner, then open Regions again.`);
+      openRegions(player);
+    }]);
+  } else {
+    buttons.push([`§2Set corner 2 here\n§8Corner 1: ${c1.x}, ${c1.z} · here: ${Math.floor(x)}, ${Math.floor(z)}`, "textures/items/sign", () => {
+      const a = corners.get(player.id);
+      if (!a) return openRegions(player);
+      if (a.dim !== player.dimension.id) {
+        tell(player, "§cBoth corners must be in the same dimension");
+        return openRegions(player);
+      }
+      const b = { x: Math.floor(player.location.x), z: Math.floor(player.location.z) };
+      const form = new ModalFormData().title("Name the region").textField(`From ${a.x}, ${a.z} to ${b.x}, ${b.z} (${Math.abs(b.x - a.x) + 1}×${Math.abs(b.z - a.z) + 1} blocks, full height)`, "Spawn", { defaultValue: "" });
+      showForm(player, form, (res) => {
+        if (!isAdmin(player)) return;
+        const name = String(res.formValues?.[0] ?? "").replace(/§./g, "").trim().slice(0, 32) || `Region ${getAllRegions().length + 1}`;
+        const r = createRegion({ x: a.x, z: a.z }, b, a.dim, name, player.name);
+        corners.delete(player.id);
+        logAction(player.name, `made region "${name}"`, "", `${regionSize(r)}`);
+        alertAdmins(`§e${player.name}§7 made the region §f${name}§7 (${regionSize(r)})`);
+        openRegion(player, r.key);
+      });
+    }]);
+    buttons.push(["§cCancel the new region", "textures/blocks/barrier", () => {
+      corners.delete(player.id);
+      openRegions(player);
+    }]);
+  }
+  if (here) buttons.push([`Region I'm standing in\n§8${here.name}`, "textures/items/map_filled", () => openRegion(player, here.key)]);
+  for (const r of all) {
+    const inside = playersIn(r).length;
+    buttons.push([`${r.name}\n§8${regionSize(r)} · ${inside ? `§a${inside} inside§8` : "nobody inside"}${r.by ? ` · by ${r.by}` : ""}`, "textures/items/map_filled", () => openRegion(player, r.key)]);
+  }
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
+  menu(
+    player,
+    "Regions",
+    [
+      "§7Protected areas (full height). Inside, members can only do what the region's switches allow. Staff and higher can always build.",
+      c1 ? `\n§eMaking a region: corner 1 is at ${c1.x}, ${c1.z}. Walk to the opposite corner and tap Set corner 2.` : "",
+      all.length ? "" : "\n§8No regions yet.",
+    ].join(""),
+    buttons,
+  );
+}
+
+/** @param {Player} player @param {string} key */
+function openRegion(player, key) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const r = getRegion(key);
+  if (!r) {
+    tell(player, "§cThat region was deleted");
+    return openRegions(player);
+  }
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = REGION_SWITCHES.map(([k, label, , pic]) => {
+    const on = !!(/** @type {any} */ (r.permissions)[k]);
+    return /** @type {[string, string | undefined, () => void]} */ ([`${on ? "§a" : "§c"}${label}: ${on ? "allowed" : "blocked"}\n§8Tap to ${on ? "block" : "allow"}`, pic, () => {
+      const cur = getRegion(key);
+      if (!cur || !isAdmin(player)) return openRegions(player);
+      setRegionPermission(cur, k, !on);
+      logAction(player.name, `region "${cur.name}": ${label} ${!on ? "allowed" : "blocked"}`);
+      openRegion(player, key);
+    }]);
+  });
+  buttons.push(["Teleport there\n§8To the middle of the region", "textures/items/ender_pearl", () => {
+    try {
+      const mx = (r.from.x + r.to.x) / 2 + 0.5, mz = (r.from.z + r.to.z) / 2 + 0.5;
+      const dim = world.getDimension(r.dimension);
+      const top = dim.getTopmostBlock?.({ x: mx, z: mz });
+      player.teleport({ x: mx, y: (top?.location.y ?? 100) + 1, z: mz }, { dimension: dim });
+    } catch {
+      tell(player, "§cCouldn't teleport there (is that area loaded?)");
+    }
+  }]);
+  buttons.push(["§4Delete this region", "textures/blocks/barrier", () => menu(player, "Delete region?", `§7Delete §f${r.name}§7? The area won't be protected anymore.`, [
+    ["§c§lYes, delete it", "textures/blocks/barrier", () => {
+      if (!isAdmin(player)) return;
+      deleteRegion(key);
+      logAction(player.name, `deleted region "${r.name}"`);
+      alertAdmins(`§e${player.name}§7 deleted the region §f${r.name}`);
+      openRegions(player);
+    }],
+    ["Cancel", "textures/items/arrow", () => openRegion(player, key)],
+  ])]);
+  buttons.push([BACK, "textures/items/arrow", () => openRegions(player)]);
+  const body = [
+    `§f§l${r.name}§r`,
+    `§7From §f${r.from.x}, ${r.from.z}§7 to §f${r.to.x}, ${r.to.z}§7 (${regionSize(r)} blocks, full height) §8${r.dimension.replace("minecraft:", "")}`,
+    `§7Made by: §f${r.by || "unknown (older region)"}${r.date ? ` §8(${formatMs(Date.now() - r.date)} ago)` : ""}`,
+    `§7Inside now: ${((ps) => (ps.length ? `§a${ps.map((p) => p.name).join(", ")}` : "§8nobody"))(playersIn(r))}`,
+    "§8These switches are for this region only.",
+    "",
+    "§7What members may do inside. Tap a switch to change it:",
+    ...REGION_SWITCHES.map(([k, label, desc]) => `${(/** @type {any} */ (r.permissions))[k] ? "§a✔" : "§c✘"} §f${label}§8: ${desc}`),
+  ].join("\n");
+  menu(player, `Region: ${r.name}`, body, buttons);
 }
 
 // ── Self-check ───────────────────────────────────────────────────────

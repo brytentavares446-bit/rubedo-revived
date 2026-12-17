@@ -106,9 +106,13 @@ export const CANCEL_WATCHDOG = true;
 
 /** Default permissions given to new regions */
 export const DEFAULT_REGION_PERMISSIONS = {
+  break: false, // members may mine (break blocks)
+  place: false, // members may place blocks
   doorsAndSwitches: true,
   openContainers: true,
+  useBlocks: false, // other blocks: crafting tables, anvils, beds, using items on blocks…
   pvp: false,
+  explosions: false, // TNT/creepers may destroy blocks inside
 };
 
 /**
