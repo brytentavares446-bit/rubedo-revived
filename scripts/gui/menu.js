@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData, FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES, ORE_ALERTS, LIVE, BETA_CHECKS } from "../config.js";
+import { PREFIX, VERSION, MODULES, ORE_ALERTS, LIVE, BETA_CHECKS, ANTI_GRIEF } from "../config.js";
 import { isStaff, isAdmin, moduleOn, alertAdmins, moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "../core/utils.js";
 import { db_settings } from "../core/db.js";
 import { BETA } from "../core/beta.js";
@@ -111,6 +111,7 @@ export function openSettingsMenu(player) {
   buttons.push([`Admin Log\n§8What staff did (${adminLog().length})`, "textures/items/book_written", () => openAdminLog(player)]);
   buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
+  if (admin) buttons.push([`Anti-Grief\n§8${ANTI_GRIEF.enabled ? "§aon" : "off"} · explosions and explosives`, "textures/blocks/tnt_side", () => openAntiGrief(player)]);
   if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
   buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
   buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, crownIcon(), () => openOperators(player)]);
@@ -870,6 +871,45 @@ function openOreAlerts(player) {
     ...(admin ? [] : ["", "§8Only Admins and up can change these settings."]),
   ].join("\n");
   menu(player, "Ore Alerts", body, buttons);
+}
+
+/**
+ * Anti-Grief [BETA]: explosions that don't break blocks, and explosives for
+ * Admins only. Its own menu (Nerd Settings is big enough). Admins and up.
+ * @param {Player} player
+ */
+function openAntiGrief(player) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const on = ANTI_GRIEF.enabled;
+  /** @type {[string, string, string, string][]} key, label, what it does, picture */
+  const SWITCHES = [
+    ["noBlockDamage", "Explosions don't break blocks", "TNT, fireballs, end crystals, anchors, beds", "textures/blocks/tnt_side"],
+    ["creepers", "Creepers don't break blocks", "Hostile mobs: their own switch", "textures/items/gunpowder"],
+    ["noFire", "Remove fire from explosions", "Puts out what a blast sets on fire", "textures/items/flint_and_steel"],
+    ["adminExplosives", "Only Admins can have explosives", "Taken from everyone else", "textures/items/end_crystal"],
+  ];
+  /** @param {string} key @param {boolean} v @param {string} label */
+  const flip = (key, v, label) => {
+    if (!isAdmin(player)) return;
+    saveNerd({ [`antiGrief.${key}`]: v });
+    logAction(player.name, `Anti-Grief: ${label} ${v ? "on" : "off"}`);
+    alertAdmins(`§e${player.name}§7 turned Anti-Grief${key === "enabled" ? "" : `: ${label}`} ${v ? "§aON" : "§cOFF"}`);
+    openAntiGrief(player);
+  };
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [[on ? "§aAnti-Grief: ON\n§8Tap to turn off" : "§cAnti-Grief: OFF\n§8Tap to turn on", "textures/blocks/tnt_side", () => flip("enabled", !on, "Anti-Grief")]];
+  for (const [k, label, what, pic] of SWITCHES) {
+    const v = !!(/** @type {any} */ (ANTI_GRIEF)[k]);
+    buttons.push([`${!on ? "§8" : v ? "§a" : "§c"}${label}: ${v ? "on" : "off"}\n§8${what}`, pic, () => flip(k, !v, label)]);
+  }
+  buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
+  const body = [
+    `§7Anti-Grief §e[BETA]§7 is ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default; the switches below work once it's on)"}.`,
+    "§fExplosions don't break blocks:§7 TNT, fireballs, end crystals, respawn anchors, beds and TNT minecarts still explode, hurt and push players, but the ground stays. Even an Admin's TNT, until Anti-Grief is off.",
+    "§fCreepers:§7 their own switch, because they're hostile mobs.",
+    "§fOnly Admins can have explosives:§7 TNT, end crystals, fire charges, respawn anchors and TNT minecarts are taken from Members and Staff, they can't pick them up, and ones they place or light are removed.",
+  ].join("\n");
+  menu(player, "Anti-Grief", body, buttons);
 }
 
 /** @param {Player} player @param {import("../moderation/ores.js").OreFind} f */

@@ -179,6 +179,14 @@ From weakest to strongest. You can only punish or change players **below** you.
   (stone, logs, dirt…) is blocked; 2 in a row are flagged. Glass, fences, doors, slabs and
   other blocks you can see or hit through don't count, and a target you can see any part of
   (its head over a 1-block wall) is fine.
+  **Anti-Grief [BETA]** (new, **off by default**, Rubedo Settings → **Anti-Grief**, Admins
+  and up): **explosions don't break blocks** — TNT, fireballs, end crystals, respawn anchors,
+  beds and TNT minecarts still blow up, hurt and push players, but the ground stays (even an
+  Admin's TNT, until Anti-Grief is off). **Creepers** have their own switch (off), since
+  they're hostile mobs. **Remove fire from explosions** puts out what a blast sets on fire.
+  **Only Admins can have explosives**: TNT, end crystals, fire charges, respawn anchors and
+  TNT minecarts are taken from Members and Staff, they can't pick them up (beta build), and
+  ones they place or set off are removed.
   **PvP combat control** (new Nerd Settings page): **Normal** (default) or **Relaxed**.
   Relaxed only catches obvious hackers: hit reach 5.5 blocks against players (4.5 on
   Normal), KillAura angle 140° and 4 targets (100° and 3), 25 clicks a second (20),
@@ -428,6 +436,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `fly` | Survival flight, hovering, high jumps, ground spoof, blink, Click TP (blink 4–64 blocks in a tick, long teleports **[BETA]** over 64; `tag @p add rubedo:tp` before a command block `tp`), NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied), ElytraFly **[BETA]** (climbing, hovering or racing with an elytra and no firework) | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
 | `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
+| Anti-Grief **[BETA]** (Rubedo Settings → Anti-Grief, off by default) | Explosions don't break blocks (creepers: own switch), fire from explosions put out, explosives for Admins only | blocks kept, items removed |
 | `vehicle` **[BETA]** | EntityFly, EntitySpeed and EntityJesus: a boat, horse, pig, strider, camel or minecart flying, too fast or walking on water | put back, kick at VL 20 |
 | `jesus` **[BETA]** | Jesus: standing or walking on top of water or lava (swimming, lily pads, Frost Walker ice and boats are fine) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |

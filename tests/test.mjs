@@ -2073,6 +2073,45 @@ if (!BETA_MODE) {
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
 }
+// ── Anti-Grief: explosions that don't break blocks, explosives for Admins only
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const viaMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
+  const { ANTI_GRIEF } = await import("../scripts/config.js");
+  const { ItemStack } = await import("@minecraft/server");
+  const boom=(src)=>{ let kept="untouched"; world.beforeEvents.explosion.fire({dimension:op.dimension,source:src,getImpactedBlocks:()=>[{location:{x:46000,y:63,z:46000}}],setImpactedBlocks(b){kept=b}}); return kept; };
+  const gm=makePlayer("Griefer"); join(gm); gm.location={x:46000.5,y:64,z:46000.5}; run(45);
+  expect(!ANTI_GRIEF.enabled && boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}})==="untouched", "Anti-Grief is off by default: TNT breaks blocks like normal");
+  gm.inv[0]=new ItemStack("minecraft:tnt"); run(25);
+  expect(gm.inv[0]?.typeId==="minecraft:tnt", "…and Members can have TNT");
+  // the Admin turns it on in Rubedo Settings → Anti-Grief
+  let f=await viaMenu(op); const ag=f[0].buttons.findIndex(b=>b.text.includes("Anti-Grief"));
+  const staffMain=(await viaMenu(staff))[0];
+  expect(ag>=0 && !staffMain.buttons.some(b=>b.text.includes("Anti-Grief")), "Anti-Grief is its own button in Rubedo Settings (Admins and up)");
+  f=await viaMenu(op,ag,0);
+  expect(ANTI_GRIEF.enabled && f[1].title==="Anti-Grief" && f[1].body.includes("[BETA]") && f[1].buttons.length===6, "tapping it turns Anti-Grief on; the page has its 4 switches and says [BETA]");
+  const kept=boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}});
+  expect(Array.isArray(kept) && kept.length===0, "on: TNT explodes but breaks no blocks");
+  expect(boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}})==="untouched", "creepers still break blocks (their own switch, off)");
+  f=await viaMenu(op,ag,2); // the creeper switch
+  expect(ANTI_GRIEF.creepers && boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}}).length===0, "the creeper switch makes creepers not break blocks either");
+  // fire from the blast is put out
+  setBlock(46002,64,46000,"minecraft:fire"); boom({typeId:"minecraft:fireball",location:{x:46001,y:64,z:46000}}); run(25);
+  expect(world.getDimension("overworld").getBlock({x:46002,y:64,z:46000}).typeId==="minecraft:air", "fire an explosion leaves is put out");
+  // explosives: taken from Members, Admins keep them
+  gm.inv[0]=new ItemStack("minecraft:tnt"); gm.inv[5]=new ItemStack("minecraft:end_crystal"); gm.inv[6]=new ItemStack("minecraft:diamond"); op.inv[0]=new ItemStack("minecraft:tnt"); run(25);
+  expect(!gm.inv[0] && !gm.inv[5] && gm.inv[6] && op.inv[0]?.typeId==="minecraft:tnt" && gm.msgs.some(m=>m.includes("Only Admins can have explosives")), "Members lose TNT and end crystals (and are told); Admins keep theirs");
+  const blk={typeId:"minecraft:tnt",location:{x:46001,y:64,z:46000},dimension:gm.dimension,setType(t){this.typeId=t}}; world.afterEvents.playerPlaceBlock.fire({player:gm,block:blk,dimension:gm.dimension});
+  let removed=false; world.afterEvents.entitySpawn.fire({entity:{typeId:"minecraft:ender_crystal",location:{x:46001,y:64,z:46001},dimension:gm.dimension,isValid:true,remove(){removed=true}}});
+  expect(blk.typeId==="minecraft:air" && removed, "TNT a Member places and an end crystal they set up are removed");
+  op.location={x:47000.5,y:64,z:47000.5}; let opRemoved=false;
+  world.afterEvents.entitySpawn.fire({entity:{typeId:"minecraft:tnt",location:{x:47000,y:64,z:47001},dimension:op.dimension,isValid:true,remove(){opRemoved=true}}});
+  expect(!opRemoved, "an Admin's TNT is fine (it still won't break blocks)");
+  f=await viaMenu(op,ag,0);
+  expect(!ANTI_GRIEF.enabled && boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}})==="untouched", "turned off: explosions break blocks again");
+  const { saveNerd } = await import("../scripts/core/nerd.js"); saveNerd({"antiGrief.creepers":false});
+  op.inv[0]=undefined; op.location={x:0.5,y:64,z:0.5}; leave(gm);
+}
 // ── PvP: knockback (TNT, hits) isn't fly, and PvP combat control (Normal / Relaxed, per region)
 {
   const kb=makePlayer("TntLaunched"); join(kb); kb.location={x:44000.5,y:64,z:44000.5}; run(45);

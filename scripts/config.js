@@ -256,6 +256,21 @@ export const COMBAT = {
   velocityBuffer: 3, // Velocity: hits in a row they don't move at all after
 };
 
+/**
+ * Anti-Grief (Rubedo Settings → Anti-Grief). Off by default.
+ * noBlockDamage: TNT, fireballs, end crystals, respawn anchors, beds and TNT
+ * minecarts still explode (hurt and push) but break no blocks, even an Admin's.
+ * creepers: creepers don't break blocks either. noFire: put out the fire an
+ * explosion leaves. adminExplosives: only Admins and up can have explosives.
+ */
+export const ANTI_GRIEF = {
+  enabled: false,
+  noBlockDamage: true,
+  creepers: false,
+  noFire: true,
+  adminExplosives: true,
+};
+
 /** Chat filter (Nerd Settings → Chat filter). {word} is the word that was blocked. */
 export const CHAT_FILTER = {
   message: '§cHey! Sorry, but "§f{word}§c" is offensive here!',

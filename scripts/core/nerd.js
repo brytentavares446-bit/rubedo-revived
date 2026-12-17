@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT, VEHICLE, CHAT_FILTER } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT, VEHICLE, CHAT_FILTER, ANTI_GRIEF } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -154,6 +154,12 @@ const SETTINGS = [
       "§7Both: movement checks wait until you land after a hit, TNT, end crystal, wind charge or fishing rod pull.\n" +
       "§8A region can have its own: Regions → a region → PvP combat control.",
   },
+  // Anti-Grief has its own menu (Rubedo Settings → Anti-Grief), not a Nerd page
+  { key: "antiGrief.enabled", page: "antigrief", label: "Anti-Grief", kind: "bool", obj: ANTI_GRIEF, prop: "enabled" },
+  { key: "antiGrief.noBlockDamage", page: "antigrief", label: "Explosions don't break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "noBlockDamage" },
+  { key: "antiGrief.creepers", page: "antigrief", label: "Creepers don't break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "creepers" },
+  { key: "antiGrief.noFire", page: "antigrief", label: "Remove fire from explosions", kind: "bool", obj: ANTI_GRIEF, prop: "noFire" },
+  { key: "antiGrief.adminExplosives", page: "antigrief", label: "Only Admins can have explosives", kind: "bool", obj: ANTI_GRIEF, prop: "adminExplosives" },
   { key: "chatFilter.message", page: "chatfilter", label: "Message to the player ({word} = the blocked word)", kind: "text", obj: CHAT_FILTER, prop: "message", maxLen: 120 },
   { key: "chatFilter.blocked", page: "chatfilter", label: "Also block these words (comma-separated)", kind: "text", obj: CHAT_FILTER, prop: "blocked", maxLen: 1000, hint: "noob, ez, trash" },
   { key: "chatFilter.allowed", page: "chatfilter", label: "Let these words through (comma-separated)", kind: "text", obj: CHAT_FILTER, prop: "allowed", maxLen: 1000, hint: "hell, damn" },
