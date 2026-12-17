@@ -2217,17 +2217,32 @@ if (!BETA_MODE) {
   const rt=makePlayer("MenuTP"); join(rt); rt.location={x:32000.5,y:64,z:32000.5}; run(45);
   noteTeleport(rt); rt.location={x:32200.5,y:64,z:32000.5}; run(5);
   expect(!logs.some(l=>l.includes("MenuTP failed")), "Rubedo's own teleports (menu buttons, freeze, sky jail) aren't flagged");
+  // ender pearls: followed until they land, however long (water, PvP)
+  const throwPearl=(p,at)=>{ world.afterEvents.itemUse.fire({source:p,itemStack:new ItemStack("minecraft:ender_pearl")}); const e={id:"pearl-"+Math.random(),typeId:"minecraft:ender_pearl",location:{...at},dimension:p.dimension,isValid:true,getComponent:(c)=>c==="minecraft:projectile"?{owner:p}:undefined}; world.afterEvents.entitySpawn.fire({entity:e}); return e; };
   const pe=makePlayer("Pearler"); join(pe); pe.location={x:33000.5,y:64,z:33000.5}; run(45);
-  world.afterEvents.itemUse.fire({source:pe,itemStack:new ItemStack("minecraft:ender_pearl")}); run(5); pe.location={x:33100.5,y:64,z:33000.5}; run(5);
-  expect(!logs.some(l=>l.includes("Pearler failed")), "ender pearls aren't flagged");
+  const pl=throwPearl(pe,{x:33000.5,y:65.5,z:33000.5});
+  run(300,()=>{ if(pl.location.x<33090) pl.location={...pl.location,x:pl.location.x+1}; });   // 15 seconds bobbing in water
+  pl.isValid=false; pe.location={x:pl.location.x,y:64,z:33000.5}; run(5);
+  expect(!logs.some(l=>l.includes("Pearler failed")), "an ender pearl that takes 15 seconds (water) isn't flagged when it lands");
+  // a Click TP while a pearl is in the air (somewhere else) is caught
+  const pe2=makePlayer("PearlFaker"); join(pe2); pe2.location={x:33500.5,y:64,z:33500.5}; run(45);
+  const pl2=throwPearl(pe2,{x:33500.5,y:65.5,z:33500.5}); run(3); pe2.location={x:33700.5,y:64,z:33500.5}; run(3);
+  expect(logs.some(l=>l.includes("PearlFaker failed fly [BETA] (teleported 200")), "a Click TP while their pearl is still in the air (somewhere else) is caught");
+  pl2.isValid=false;
+  // after a pearl, standing still, then a Click TP: the pearl isn't a lag allowance
   run(110); pe.location={x:33300.5,y:64,z:33000.5}; run(3);
-  expect(logs.some(l=>l.includes("Pearler failed fly [BETA] (teleported 200")), "after a pearl, standing still, then a Click TP: still caught (the pearl isn't a lag allowance)");
-  // a command block / operator teleport: tag rubedo:tp first, then /tp
+  expect(logs.some(l=>l.includes("Pearler failed fly [BETA] (teleported 2")), "after a pearl, standing still, then a Click TP: still caught (the pearl isn't a lag allowance)");
+  // a command block teleport: tag rubedo:tp first, then tp, even after lots of lag
   const cb=makePlayer("CmdBlockTP"); join(cb); cb.location={x:34000.5,y:64,z:34000.5}; run(45);
   cb.addTag("rubedo:tp"); cb.location={x:34500.5,y:64,z:34000.5}; run(5);
-  expect(!logs.some(l=>l.includes("CmdBlockTP failed")) && !cb.hasTag("rubedo:tp"), "a teleport right after 'tag <player> add rubedo:tp' isn't flagged, and the tag is used up");
-  cb.addTag("rubedo:tp"); run(30); cb.location={x:34900.5,y:64,z:34000.5}; run(3);
-  expect(!cb.hasTag("rubedo:tp") && logs.some(l=>l.includes("CmdBlockTP failed fly [BETA] (teleported 400")), "the tag only lasts a second (a teleport later is flagged)");
+  expect(!logs.some(l=>l.includes("CmdBlockTP failed")) && !cb.hasTag("rubedo:tp"), "a teleport right after 'tag @p add rubedo:tp' isn't flagged, and the tag is removed on arrival");
+  cb.addTag("rubedo:tp"); run(100); cb.location={x:34900.5,y:64,z:34000.5}; run(3);
+  expect(!logs.some(l=>l.includes("CmdBlockTP failed")) && !cb.hasTag("rubedo:tp"), "a laggy server: the teleport 5 seconds after the tag still isn't flagged");
+  // staff / an operator teleports a Member to themselves
+  const tm=makePlayer("TpdMember"); join(tm); tm.location={x:34200.5,y:64,z:34200.5}; run(45);
+  const sv2=staff.location; staff.location={x:34600.5,y:64,z:34600.5}; tm.location={x:34601.5,y:64,z:34600.5}; run(5);
+  expect(!logs.some(l=>l.includes("TpdMember failed")), "a Member teleported next to a staff member (/tp <player> @s) isn't flagged");
+  staff.location=sv2; leave(tm); leave(pe2);
   { const { settingsOn } = await import("../scripts/core/nerd.js");
     expect(!settingsOn("general").some(x=>x.prop==="allowLongTeleports") && !("allowLongTeleports" in cfg.LIVE), "the 'Allow long teleports' switch is gone"); }
   // a block placed right where a walking player is: being pushed out isn't phase

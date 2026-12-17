@@ -192,11 +192,13 @@ From weakest to strongest. You can only punish or change players **below** you.
   **Click TP** (in the **Fly** check): teleports over 64 blocks used to be allowed, so
   **Click TP** hacks got through. Now a jump over 64 blocks in one tick is flagged as a
   **long teleport [BETA]**, and 4–64 blocks as **blink**, both pulled back, unless Rubedo
-  knows it's legit (its own teleport buttons, freeze, sky jail, ender pearls, chorus fruit,
-  respawning, portals).
+  knows it's legit: its own teleport buttons, freeze, sky jail, chorus fruit, respawning,
+  portals, **ender pearls** (Rubedo follows your pearl until it lands, however long it
+  takes in water, and you must land where it did) and **staff or operators teleporting a
+  Member to themselves** (`/tp <player> @s`: landing right next to them).
   > **Using command blocks?** Put `tag @p add rubedo:tp` right before the `tp` (a chain
-  > command block works). Rubedo then lets that teleport through, at any distance. The tag
-  > removes itself when they're teleported, or after 1 second. Players can't add tags
+  > command block works). Rubedo then lets that teleport through, at any distance, however
+  > long a laggy server takes. The tag is removed when they arrive. Players can't add tags
   > without cheats, so hackers can't use it. The tip is also in the Fly check's description.
   **[BETA] labels**: new checks that may still have bugs say **[BETA]** in the chest GUI,
   in Rubedo Settings → Auto Mod and in their alerts (*"failed phase [BETA] (…)"*). In

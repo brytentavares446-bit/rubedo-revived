@@ -1,6 +1,6 @@
 import { world, system, Player } from "@minecraft/server";
 import { MODULES, MOVEMENT as M, LIVE } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, effectLevel, teleportedByRubedo, skipNotice, isValid } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, effectLevel, teleportedByRubedo, skipNotice, isValid, isStaff, isOperator } from "../core/utils.js";
 import { isFrozen } from "../moderation/freeze.js";
 
 /**
@@ -31,12 +31,12 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, tpTagSince?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 /**
- * Command blocks and operators: `tag <player> add rubedo:tp` right before a
- * `/tp` and Rubedo lets that teleport through (the tag goes after 1 second).
+ * Command blocks: `tag @p add rubedo:tp` right before the `tp` and Rubedo lets
+ * that teleport through, however long the server lags (removed on arrival).
  * Players can't add tags without cheats, so Click TP hacks are still caught.
  */
 export const TP_TAG = "rubedo:tp";
@@ -211,6 +211,72 @@ function blockTopUnder(player, depth) {
   return undefined;
 }
 
+/**
+ * Ender pearls they threw, followed until they land: pearl id → where it is.
+ * A teleport to where their pearl landed is fine, however long it flew.
+ * @type {Map<string, {owner: string, entity: import("@minecraft/server").Entity, loc: import("@minecraft/server").Vector3, dim: string, landedAt?: number}>}
+ */
+const pearls = new Map();
+
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+  try {
+    if (entity.typeId !== "minecraft:ender_pearl") return;
+    let owner;
+    try {
+      owner = /** @type {any} */ (entity.getComponent("minecraft:projectile"))?.owner?.id;
+    } catch {}
+    if (!owner) {
+      // No owner given: the player who just threw a pearl right next to it
+      const now = system.currentTick;
+      const near = world.getPlayers().find((p) => {
+        const s = states.get(p.id);
+        const l = p.location, e = entity.location;
+        return s && now - s.lastPearl < 5 && p.dimension.id === entity.dimension.id && Math.hypot(l.x - e.x, l.y + 1.5 - e.y, l.z - e.z) < 4;
+      });
+      owner = near?.id;
+    }
+    if (owner) pearls.set(entity.id, { owner, entity, loc: { ...entity.location }, dim: entity.dimension.id });
+  } catch {}
+});
+
+/** Follow each pearl; keep a landed one for a second, so the teleport can match it */
+function trackPearls() {
+  const now = system.currentTick;
+  for (const [id, p] of pearls) {
+    let valid = false;
+    try {
+      valid = p.entity.isValid;
+      if (valid) p.loc = { ...p.entity.location };
+    } catch {}
+    if (!valid) {
+      p.landedAt ??= now;
+      if (now - p.landedAt > 20) pearls.delete(id);
+    }
+    if (!world.getPlayers().some((pl) => pl.id === p.owner)) pearls.delete(id);
+  }
+}
+
+/** Did they land where one of their pearls is (or just was)? Uses it up. @param {Player} player @param {V3} loc */
+function pearlLanded(player, loc) {
+  for (const [id, p] of pearls) {
+    if (p.owner !== player.id || p.dim !== player.dimension.id) continue;
+    if (Math.hypot(p.loc.x - loc.x, p.loc.y - loc.y, p.loc.z - loc.z) <= 4) {
+      pearls.delete(id);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Teleported right next to a staff member or operator (they ran /tp <player> @s). @param {Player} player @param {V3} loc */
+function nextToStaff(player, loc) {
+  return world.getPlayers().some((p) => {
+    if (p.id === player.id || p.dimension.id !== player.dimension.id) return false;
+    const l = p.location;
+    return Math.hypot(l.x - loc.x, l.y - loc.y, l.z - loc.z) <= 4 && (isStaff(p) || isOperator(p));
+  });
+}
+
 /** @param {Player} player */
 function supported(player) {
   const { x, y, z } = player.location;
@@ -349,25 +415,20 @@ function check(player) {
   if (belowId.includes("ice")) s.lastIce = now;
   if (belowId.includes("slime") || belowId.endsWith("bed")) s.bounceUntil = now + 60;
 
-  // The rubedo:tp tag only lasts a second (it's for the teleport right after it)
-  if (player.hasTag(TP_TAG)) {
-    s.tpTagSince ??= now;
-    if (now - s.tpTagSince > 20) {
-      player.removeTag(TP_TAG);
-      s.tpTagSince = undefined;
-    }
-  } else s.tpTagSince = undefined;
-
   // Blink / teleport
   if (flyOn) {
     const limit = (gliding ? M.maxTickDistance * 2 : M.maxTickDistance) + lagAllowance;
     if (h > limit || dy > 5) {
-      if (now - s.lastPearl < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
-      // A command block or operator teleport: they add the rubedo:tp tag first
+      if (now - (s.lastChorus ?? -1e9) < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
+      // Their ender pearl landed here (however long it took: water, PvP...)
+      if (pearlLanded(player, loc)) return reset(s, loc, dim.id, now);
+      // A command block teleport: it adds the rubedo:tp tag first (removed now, on arrival)
       if (player.hasTag(TP_TAG)) {
         player.removeTag(TP_TAG);
         return reset(s, loc, dim.id, now);
       }
+      // Staff or an operator teleported them to themselves (/tp <player> @s)
+      if (nextToStaff(player, loc)) return reset(s, loc, dim.id, now);
       const lim = MODULES.crasher.maxCoordinate;
       if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
       // Over 64 blocks: a Click TP hack or an untagged command block /tp
@@ -512,6 +573,7 @@ function check(player) {
 }
 
 system.runInterval(() => {
+  trackPearls();
   for (const player of world.getPlayers()) {
     try {
       check(player);
@@ -574,7 +636,7 @@ world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
   if (itemStack.typeId === "minecraft:wind_charge" || itemStack.typeId === "minecraft:firework_rocket") s.lastLaunch = system.currentTick;
 });
 world.afterEvents.itemCompleteUse.subscribe(({ source, itemStack }) => {
-  if (itemStack.typeId === "minecraft:chorus_fruit") getState(source).lastPearl = system.currentTick;
+  if (itemStack.typeId === "minecraft:chorus_fruit") getState(source).lastChorus = system.currentTick;
 });
 world.afterEvents.itemReleaseUse.subscribe(({ source, itemStack }) => {
   if (itemStack?.typeId === "minecraft:trident") getState(source).lastLaunch = system.currentTick;
