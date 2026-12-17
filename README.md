@@ -49,7 +49,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   spectator **after** joining is cancelled and **bans** them (1 hour by default). To give
   someone creative, use Rubedo Settings → Players → Gamemode: it whitelists them.
   **Don't use `/gamemode creative` on members:** Rubedo can't tell who ran it and bans
-  them (see [Giving someone creative](#️-giving-someone-creative-use-the-menu-not-gamemode)).
+  them (see [Giving someone creative](#%EF%B8%8F-giving-someone-creative-use-the-menu-not-gamemode)).
   Fixed a red `InvalidEntityError` in the server log when players join a server.
   **Step 1 / Step 2:** like the original Rubedo, **nothing works until an operator runs
   `/function rubedo/start`** (Step 1): not the anti-cheat, Rubedo Settings, the GUI or the
