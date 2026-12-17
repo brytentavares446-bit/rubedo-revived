@@ -211,6 +211,8 @@ expect(e.cancel, "breaking bedrock cancelled");
   expect(op.msgs.length===n, "it stops after one run (no repeating messages)");
   expect(cmd("bans",op).status===0, "unlocked: commands work");
   // an operator who isn't staff yet: Step 1 tells them Step 2; /function rubedo/op gives the diamond
+  // (this world already has an Owner, so turn off "take operator away from Members" for this part)
+  const LIVEc=(await import("../scripts/config.js")).LIVE; LIVEc.deopMembers=false; nop2.playerPermissionLevel=2;
   const s1=nop2.msgs.length; system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:nop2}); run(15*16);
   expect(!nop2.inv[4] && nop2.msgs.slice(s1).some(m=>m.includes("Next") && m.includes("/function rubedo/op") && m.includes("GUI diamond")), "not Owner/Admin yet: Step 1 says 'Next: /function rubedo/op to get the GUI diamond'");
   const held=new ItemStack("rubedo:gui"); nop2.inv[6]=held; run(4);
@@ -220,6 +222,7 @@ expect(e.cancel, "breaking bedrock cancelled");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:nop2}); run(2);
   expect(nop2.hasTag("Op") && nop2.inv[4]?.typeId==="rubedo:gui" && nop2.inv.some((x,i)=>i!==4 && x?.typeId==="minecraft:stone"), "Step 2: /function rubedo/op puts the GUI diamond in the middle of the hotbar (what was there moves)");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:nop2}); run(1);
+  LIVEc.deopMembers=true;
   // after unlocking, the self-check shows by itself when an admin joins (after loading)
   const lateAdmin=makePlayer("LateAdmin"); lateAdmin.addTag("Op"); join(lateAdmin); run(300);
   expect(lateAdmin.msgs.some(m=>m.includes("Self-check")), "after unlocking, Owners/Admins see the self-check when they join");
@@ -1612,19 +1615,32 @@ if (!BETA_MODE) {
   const { exempt } = await import("../scripts/core/utils.js");
   const opM=makePlayer("OpGuy",{playerPermissionLevel:2}); join(opM);
   const opS=makePlayer("OpStaff",{playerPermissionLevel:2}); opS.addTag("Staff"); join(opS);
-  commands.length=0; run(45);
-  expect(commands.includes('deop "OpGuy"') && opM.msgs.some(m=>m.includes("removed your operator status")), "on by default: a game operator with the Member role loses operator");
+  commands.length=0; run(2);
+  expect(commands.includes('deop "OpGuy"'), "checked right when they spawn: no time to run /function rubedo/op or /tag first");
+  run(45);
+  expect(opM.playerPermissionLevel===1 && opM.msgs.some(m=>m.includes("removed your operator status")), "on by default: a game operator with the Member role loses operator");
   expect(!commands.includes('deop "OpStaff"'), "Staff and higher keep operator");
   expect(staff.msgs.some(m=>m.includes("OpGuy") && m.includes("operator removed")), "staff are told");
   commands.length=0; run(45);
   expect(!commands.includes('deop "OpGuy"'), "not repeated every check");
+  opM.playerPermissionLevel=2; commands.length=0; run(15);
+  expect(commands.includes('deop "OpGuy"'), "made operator again: removed again");
+  // the world host / Realm owner can't lose operator: tried once, told once, then left alone
+  mockFlags.cantDeop.add("HostGuy");
+  const host=makePlayer("HostGuy",{playerPermissionLevel:2}); join(host);
+  commands.length=0; run(200);
+  const tries=commands.filter(c=>c==='deop "HostGuy"').length;
+  expect(tries===1 && host.msgs.filter(m=>m.includes("can't remove it")).length===1 && !host.msgs.some(m=>m.includes("removed your operator")), "host / Realm owner: tried once, told once, no false 'removed' message");
+  expect(staff.msgs.filter(m=>m.includes("HostGuy") && m.includes("can't lose operator")).length===1, "staff told once");
+  leave(host);
   LIVE.deopMembers=false; commands.length=0; run(300);
   expect(!commands.some(c=>c.startsWith("deop")), "the switch turned off: nobody loses operator");
-  LIVE.deopMembers=true;
-  expect(exempt(opM,"fly") && exempt(opS,"fly"), "by default the anti-cheat skips operators");
+  expect(exempt(opS,"fly"), "staff are skipped");
+  opM.playerPermissionLevel=2; // an operator again (switch still off)
+  expect(exempt(opM,"fly"), "by default the anti-cheat skips operators");
   LIVE.checkOperators=true;
   expect(!exempt(opM,"fly") && !exempt(opM,"spam") && exempt(opS,"fly"), "checking operators on: an operator with the Member role is checked, Staff still skipped");
-  LIVE.checkOperators=false;
+  LIVE.checkOperators=false; LIVE.deopMembers=true;
   leave(opM); leave(opS);
 }
 // ── Self-check in Rubedo Settings (Admins and up)

@@ -85,7 +85,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   **Members can't be game operators:** an operator can `/give`, `/gamemode` and `/kill`,
   and the anti-cheat skips them, so a hacker made operator was unstoppable. Once there's
   an Owner, Rubedo now **takes operator away from Members** (on by default; Staff and
-  higher keep it). And a new switch (off by default) makes **the anti-cheat check
+  higher keep it). It's checked the moment they spawn, so there's no time to run
+  `/function rubedo/op` first. The world host and a Realm owner can't lose operator:
+  they and staff are told once, and Rubedo stops trying. And a new switch (off by default) makes **the anti-cheat check
   operators** whose role is Member. Both are in Nerd Settings → General.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
