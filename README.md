@@ -440,7 +440,7 @@ minute, so it doesn't cause lag.
 
 **The self-check** (Rubedo checks itself):
 
-* After it's unlocked, each **Owner, Admin or operator** sees one line when they join
+* After it's enabled, each **Owner, Admin or operator** sees one line when they join
   (after loading), like *"✔ Self-check: all checks passed (8/8)"*, or the problems with
   how to fix them, like *"⚠ Two Rubedo packs are running → remove one"*. Members never see it.
 * **Rubedo Settings → Self-check** (Admins and up) shows every check, with **Run again**.
