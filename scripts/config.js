@@ -286,7 +286,7 @@ export const BETA_CHECKS = {
   fastBreak: true,
   nuker: { part: "Through walls", detail: "through walls:" },
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
-  fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
+  fly: { part: "NoFall", detail: "nofall:" },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
 export function isBetaFlag(module, detail) {
@@ -422,10 +422,6 @@ export const LIVE = {
   // punishments) go to everyone, Members too, and game operators are checked
   // by the anti-cheat. Off by default; turning it off undoes both.
   alertsToEveryone: false,
-  // Teleports over 64 blocks are flagged (Click TP hacks) unless Rubedo knows
-  // they're legit. Turn this on if your world teleports players with command
-  // blocks or another add-on (spawn teleporters, minigames, /spreadplayers).
-  allowLongTeleports: false,
   // Anti-Bot: CAPTCHA for new players, and kick anyone who connects but never
   // spawns in (ad bots). Off by default. Numbers in ANTI_BOT.
   antiBot: false,

@@ -189,16 +189,17 @@ From weakest to strongest. You can only punish or change players **below** you.
   (Movement, Combat, Block, Item and player, Chat checks); click one to see its checks and
   switches. So there's room for more checks. Rubedo Settings → Auto Mod has the same
   category headings.
-  **Long teleports** (in the **Fly** check): teleports over 64 blocks used to be allowed,
-  so **Click TP** hacks got through. Now they're flagged and pulled back, unless Rubedo
-  knows they're legit (its own teleport buttons, freeze, sky jail, ender pearls, chorus
-  fruit, respawning, portals). **If your world teleports players with command blocks or
-  another add-on** (spawn teleporters, minigames, `/spreadplayers`), turn on **Nerd
-  Settings → General → Allow long teleports**.
+  **Click TP** (in the **Fly** check): teleports over 64 blocks used to be allowed, so
+  **Click TP** hacks got through. Now moving more than 4 blocks in one tick is **blink** at
+  any distance, flagged and pulled back, unless Rubedo knows it's legit (its own teleport
+  buttons, freeze, sky jail, ender pearls, chorus fruit, respawning, portals). **Command
+  blocks and operators**: run `tag <player> add rubedo:tp` right before the `/tp` and Rubedo
+  lets that teleport through (the tag goes away after 1 second; players can't add tags
+  without cheats, so hackers can't use it).
   **[BETA] labels**: new checks that may still have bugs say **[BETA]** in the chest GUI,
   in Rubedo Settings → Auto Mod and in their alerts (*"failed phase [BETA] (…)"*). In
   v2.15.0 that's **Phase**, **Jesus**, **Chest Stealer**, **Fast Break**, and the new parts **scaffold**
-  (Placing), **GhostHand** (Combat), **through walls** (Nuker), **long teleports** and **NoFall** (Fly) and **enchanted food** (Illegal Items). Got a false flag from one? Please
+  (Placing), **GhostHand** (Combat), **through walls** (Nuker), **NoFall** (Fly) and **enchanted food** (Illegal Items). Got a false flag from one? Please
   report it on Discord. The label comes off once a check has proven itself.
   **Nuker** now flags more than **10** blocks a second (was 15; blocks you can legitimately
   mine instantly, like stone with Efficiency V + Haste II, don't count) and breaking blocks
@@ -219,6 +220,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   * **Bunny-hopping up leaves** (or a staircase of blocks) could be flagged as fly
     (*"rose 1.42 blocks"*) when the game skipped the tick you landed. Going down and then
     up again with a block just under your feet now counts as landing on it.
+  * **After a teleport** (ender pearl, Rubedo's own teleport), standing still for a moment
+    and then Click TP-ing could slip through: the teleport was counted as their speed for
+    the lag allowance. It isn't any more.
   * **The world host over the kick limit** got *"was kicked"* in chat on every flag (the
     host can't be kicked). It now says *"couldn't be kicked (world host)"* once a minute.
   * **Under the map**, a hacker could claim to be standing on the ground in the void
@@ -386,7 +390,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 |---|---|---|
 | `cbe` | Banned items, 32k enchants, oversized stacks, crash names, command block minecarts | remove item, kick at VL 5 |
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
-| `fly` | Survival flight, hovering, high jumps, ground spoof, blink, NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied), long teleports **[BETA]** | setback, kick at VL 30 |
+| `fly` | Survival flight, hovering, high jumps, ground spoof, blink, Click TP (any teleport over 4 blocks in a tick; `tag <player> add rubedo:tp` before a command block `/tp`), NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied) | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
 | `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | `jesus` **[BETA]** | Jesus: standing or walking on top of water or lava (swimming, lily pads, Frost Walker ice and boats are fine) | set back, kick at VL 20 |
@@ -862,7 +866,7 @@ of its checks are on (it glows when all of them are):
 
 | Category | Checks |
 |---|---|
-| **Movement checks** | Fly (with NoFall **[BETA]**, ground spoof, blink and long teleports **[BETA]**), Speed, Phase, Jesus |
+| **Movement checks** | Fly (with NoFall **[BETA]**, ground spoof, blink and Click TP), Speed, Phase, Jesus |
 | **Combat checks** | Reach, Combat (killaura, autoclicker) |
 | **Block checks** | Nuker, Fast Break, Placing (with scaffold), Chest Stealer |
 | **Item and player checks** | Illegal Items (CBE), Crasher, Gamemode, Name Spoof |

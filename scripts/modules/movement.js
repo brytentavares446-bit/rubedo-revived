@@ -31,9 +31,16 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, tpTagSince?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
+/**
+ * Command blocks and operators: `tag <player> add rubedo:tp` right before a
+ * `/tp` and Rubedo lets that teleport through (the tag goes after 1 second).
+ * Players can't add tags without cheats, so Click TP hacks are still caught.
+ */
+export const TP_TAG = "rubedo:tp";
+
 const states = new Map();
 
 /** @param {Player} player */
@@ -236,6 +243,9 @@ function reset(s, loc, dim, now) {
   s.airTicks = 0;
   s.hover = 0;
   s.groundY = loc.y;
+  // A teleport isn't their speed: it mustn't become a huge lag allowance
+  s.lastSpeed = 0;
+  s.still = 0;
   // After a teleport or join, being inside a block is "stuck", not phase
   s.phaseBuf = 0;
   s.wasInside = true;
@@ -339,20 +349,29 @@ function check(player) {
   if (belowId.includes("ice")) s.lastIce = now;
   if (belowId.includes("slime") || belowId.endsWith("bed")) s.bounceUntil = now + 60;
 
+  // The rubedo:tp tag only lasts a second (it's for the teleport right after it)
+  if (player.hasTag(TP_TAG)) {
+    s.tpTagSince ??= now;
+    if (now - s.tpTagSince > 20) {
+      player.removeTag(TP_TAG);
+      s.tpTagSince = undefined;
+    }
+  } else s.tpTagSince = undefined;
+
   // Blink / teleport
   if (flyOn) {
     const limit = (gliding ? M.maxTickDistance * 2 : M.maxTickDistance) + lagAllowance;
     if (h > limit || dy > 5) {
       if (now - s.lastPearl < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
-      // Over 64 blocks: a /tp, a teleporter or a Click TP hack. Flagged unless
-      // long teleports are allowed (worlds with command block teleporters).
-      if (h > 64 || dy > 64) {
-        const lim = MODULES.crasher.maxCoordinate;
-        if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
-        if (LIVE.allowLongTeleports) return reset(s, loc, dim.id, now);
-        return fail(player, "fly", `teleported ${Math.hypot(h, dy).toFixed(0)} blocks in 1 tick (allow it: Nerd Settings → General)`, s, 2);
+      // A command block or operator teleport: they add the rubedo:tp tag first
+      if (player.hasTag(TP_TAG)) {
+        player.removeTag(TP_TAG);
+        return reset(s, loc, dim.id, now);
       }
-      return fail(player, "fly", `blink: moved ${h.toFixed(2)} blocks in 1 tick`, s, 2);
+      const lim = MODULES.crasher.maxCoordinate;
+      if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
+      // Any distance (Click TP is one jump, like a /tp): blink
+      return fail(player, "fly", `blink: moved ${Math.hypot(h, dy).toFixed(2)} blocks in 1 tick`, s, 2);
     }
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
   }
