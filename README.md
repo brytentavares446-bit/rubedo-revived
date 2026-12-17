@@ -18,9 +18,42 @@ See Rubedo Revived in action: **https://youtu.be/kO-U4VojqsQ**
 
 Join the Discord: **https://discord.gg/XXj2pdAUfh**
 
-* Suggest new features and vote on what comes next
-* Report bugs: say what happened, which file (Stable or Beta) and your Minecraft version
+* Suggest new features and vote on what comes next (see [Suggestions](#-suggestions))
+* Report bugs (see [Reporting a bug](#-reporting-a-bug))
 * Get help setting up Rubedo on your World, Realm or Server
+
+### 💡 Suggestions
+
+* Search the suggestions channel first: if someone already had the idea, react 👍 to it instead.
+* One idea per post, so it's easy to talk about and vote on.
+* Write **what** you want (a check, setting, menu, command…), **why** (what problem it
+  solves on your server), **who** uses it (Members, Staff, Admins, Owner), **where** it
+  should go (Rubedo Settings, Nerd Settings, a command…) and whether it should be **on or
+  off by default**. Screenshots and examples help a lot.
+* Example: *"Spam mutes should get longer each time (1m, 2m, 3m…) so repeat spammers
+  learn. Admins should be able to reset it. Settings in Nerd Settings."* (now in v2.15.0)
+
+### 🐞 Reporting a bug
+
+**Before testing**
+
+1. Use the **newest** Rubedo version, and only **one** Rubedo pack in the world (the self-check warns if there are two).
+2. Use the **Beta** build with **Beta APIs** on, so every check works.
+3. **No other** anti-cheat or movement add-ons in the world.
+4. **On a server:** `correct-player-movement=false` (so the hack isn't hidden by Minecraft's own correction) and `content-log-console-output-enabled=true` (so Rubedo's lines are in the log) in `server.properties`. A single-player world doesn't need this.
+5. Turn on **Beta testing** (Rubedo Settings → Nerd Settings → General): you see every alert with the exact place and time.
+6. Test as a **Member**: run `/function rubedo/deop` and check with `/rubedo:role`. Staff and higher are never checked.
+7. Wait **30 seconds** after joining: new players aren't checked right away (join grace).
+
+**What to send**
+
+* What you did, and what happened: caught when it shouldn't be (a false positive), or a hack that wasn't caught.
+* The alerts: a screenshot or the log lines, with the place and time.
+* How often it happened, like *"caught 2 out of 9 times"*.
+* Your device (Windows, Linux, phone, console), and the hack client and setting if a hack wasn't caught.
+* Your Minecraft and Rubedo version (the self-check line shows both).
+
+**When you're done:** turn **Beta testing** off and run `/function rubedo/op` again.
 
 ## 👥 Roles at a glance
 
