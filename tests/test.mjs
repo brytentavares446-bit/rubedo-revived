@@ -150,7 +150,9 @@ expect(e.cancel, "breaking bedrock cancelled");
   // a brand-new world: not enabled
   (await import("../scripts/core/unlock.js")).relock();
   let r=cmd("ban",op,[bob],1,"minutes","x");
-  expect(r.status===1 && r.message.includes("/function rubedo/start") && r.message.includes("isn't enabled") && !kicked("Bob"), "not enabled: commands say to run /function rubedo/start first");
+  expect(r.status===1 && r.message.includes("/function rubedo/start") && r.message.includes("isn't enabled") && !kicked("Bob"), "not enabled: /rubedo: commands say to run /function rubedo/start first");
+  if (BETA_MODE) { const ce=world.beforeEvents.chatSend.fire({sender:op,message:"-help",cancel:false}); run(2);
+    expect(!ce.cancel && !op.msgs.some(m=>m.includes("Rubedo Revived Commands")), "not enabled: '-help' isn't a command at all, it's just normal chat"); }
   expect(cmd("bans",null).status===0, "the server console isn't locked");
   const rg=cmd("gui",op);
   const m0=op.msgs.length; world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); run(2); await tick(3);
@@ -165,7 +167,7 @@ expect(e.cancel, "breaking bedrock cancelled");
   // the reminder waits until they've loaded in (slow device / slow internet)
   expect(!nop.msgs.some(m=>m.includes("Step 1")), "no reminder while they're still loading (floating, under 30 s)");
   nop.isOnGround=true; run(500);
-  expect(nop.msgs.some(m=>m.includes("NOT enabled") && m.includes("Step 1") && m.includes("/function rubedo/start")) && nop.titles.some(t=>t.subtitle?.includes("Step 1")), "once loaded: 'Rubedo is NOT enabled yet! Step 1' in chat and on screen");
+  expect(nop.msgs.some(m=>m.includes("NOT enabled") && m.includes("Step 1") && m.includes("/function rubedo/start")) && !nop.titles.some(t=>t.subtitle?.includes("Step 1")) && !nop.actionbars.some(a=>a.includes("Step 1")), "once loaded: 'Rubedo is NOT enabled yet! Step 1' in chat only (no title or action bar)");
   expect(!bob.msgs.some(m=>m.includes("Step 1")) && !bad.msgs.some(m=>m.includes("Step 1")), "members don't get it");
   const n1=nop.msgs.filter(m=>m.includes("Step 1")).length; leave(nop); const nop2=makePlayer("NewOp",{playerPermissionLevel:2}); join(nop2); run(300);
   expect(nop2.msgs.some(m=>m.includes("Step 1")), "it repeats every join until it's done");
@@ -1574,8 +1576,8 @@ if (!BETA_MODE) {
     await via(op,ri,0); await crouch(op,9500.5,9500.5); await via(op,ri,0);
     await crouch(op,9510.5,9510.5);
     expect(reg.getAllRegions().length===n && op.msgs.some(m=>m.includes("was cancelled")), "Cancel making a region: crouching does nothing after that");
-    await via(op,ri,0); run(3*60*20+10);
-    expect(op.msgs.at(-1).includes("longer than 3 minutes"), "it gives up by itself after 3 minutes"); }
+    const g0=op.msgs.length; await via(op,ri,0); run(3*60*20+10);
+    expect(op.msgs.slice(g0).some(m=>m.includes("longer than 3 minutes")), "it gives up by itself after 3 minutes"); }
   // region page
   const bi=btn((await via(op,ri))[1],"Base");
   const page=(await via(op,ri,bi))[2];

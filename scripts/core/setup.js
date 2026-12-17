@@ -16,7 +16,7 @@ import { runChecks, reportLines, summary } from "./selfcheck.js";
 | where every step is a real check, enables Rubedo, puts the GUI diamond in
 | the middle of their hotbar, and shows the welcome with Step 2
 | (/function rubedo/op, needed to use the diamond). Until then, operators are
-| reminded when they join (once they've finished loading) and every 10 minutes.
+| reminded in chat when they join (once they've finished loading) and every 10 minutes.
 */
 
 /** Has /function rubedo/start unlocked Rubedo in this world? */
@@ -130,13 +130,9 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   }, 20);
 });
 
-/** "Rubedo isn't enabled yet: Step 1" in chat and on screen. @param {Player} player */
+/** "Rubedo isn't enabled yet: Step 1", in chat only (no title or action bar). @param {Player} player */
 function remind(player) {
   player.sendMessage(`§l§4[§cRubedo§4]§r §c§lRubedo is NOT enabled yet! §r§e§lStep 1: §r§fRun §e/function rubedo/start §fto enable it.\n§7Until then nothing works: no anti-cheat, no Rubedo Settings, no GUI, no commands. §8Step 2 after that: /function rubedo/op`);
-  try {
-    player.onScreenDisplay.setTitle("§cRubedo is NOT enabled", { subtitle: "§eStep 1: /function rubedo/start", fadeInDuration: 10, stayDuration: 100, fadeOutDuration: 20 });
-    player.onScreenDisplay.setActionBar("§eStep 1: run /function rubedo/start to enable Rubedo");
-  } catch {}
 }
 
 // And every 10 minutes after that, until it's enabled.

@@ -1,6 +1,7 @@
 import { world, system, Player, CustomCommandParamType as T, CustomCommandSource } from "@minecraft/server";
 import { LIVE } from "./config.js";
 import { rankTag } from "./moderation/roles.js";
+import { isUnlocked } from "./core/unlock.js";
 import { BETA } from "./core/beta.js";
 import { moduleOn, exempt, flag } from "./core/utils.js";
 import { toMs } from "./core/time.js";
@@ -172,6 +173,9 @@ const PROFANITY_RE = new RegExp(
 if (BETA.chat) {
   /** @type {any} */ (world.beforeEvents).chatSend.subscribe((data) => {
     const { sender, message } = data;
+    // Until /function rubedo/start, Rubedo doesn't touch chat at all:
+    // "-" messages are just normal chat, no commands, filters or ranks.
+    if (!isUnlocked()) return;
 
     // 1. Commands
     if (message.startsWith(LIVE.chatPrefix)) {

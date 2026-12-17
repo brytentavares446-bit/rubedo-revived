@@ -470,9 +470,11 @@ and up), or with the `-region` commands.
   it a habit, and its self-check shows everything works on your end. The server console
   can still run commands.
 * Every operator/admin is told **"Rubedo is NOT enabled yet! Step 1: /function
-  rubedo/start"** in chat and on screen when they join (**once they've finished
-  loading**, so slow devices or slow internet don't miss it), and again **every 10
-  minutes** until it's done.
+  rubedo/start"** in chat (just chat, no title or action bar) when they join (**once
+  they've finished loading**, so slow devices or slow internet don't miss it), and again
+  **every 10 minutes** until it's done.
+* Until then, **`-` chat commands don't exist at all**: `-help` is just a normal chat
+  message. `/rubedo:` slash commands answer that Rubedo isn't enabled yet.
 * It runs the **self-check** with a progress bar where every step is a real check, then
   **enables** Rubedo, puts the **Rubedo GUI diamond in the middle of the hotbar** and
   shows the welcome with **Step 2: `/function rubedo/op`**. The diamond only opens after
