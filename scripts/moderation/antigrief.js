@@ -14,6 +14,8 @@ import { regionAtCached, regionExplosionRule, regionExplosives } from "./region.
  *   In the world they're all on (normal Minecraft) until you change them.
  * - Regions have their own switches (all off: protected) that win inside the
  *   border, even over a thing that's blocked in the world.
+ * - Hurt mobs (per thing, world and regions): off = mobs aren't hurt by it
+ *   (players still are). A Never hurt list keeps some mobs safe from all.
  * - Block lists: blocks explosions never break, and blocks they can still break.
  * - The fire an explosion leaves is put out.
  * - Only Admins and up can have explosives (a blacklist you pick from: TNT,
@@ -114,6 +116,47 @@ world.beforeEvents.explosion.subscribe((ev) => {
     for (const delay of [1, 5, 20]) system.runTimeout(() => putOutFire(dim, where, 7), delay);
   }
 });
+
+// ── Explosions hurting mobs ─────────────────────────────────────────
+/**
+ * Should this explosion damage to a mob be stopped? Players are never
+ * protected here (that's PvP / the explode switch).
+ * @param {import("@minecraft/server").Entity} hurt @param {any} damageSource
+ */
+function mobSafe(hurt, damageSource) {
+  const cause = String(damageSource?.cause ?? "");
+  if (cause !== "entityExplosion" && cause !== "blockExplosion") return false;
+  if (!hurt || hurt.typeId === "minecraft:player") return false;
+  let src;
+  if (cause === "blockExplosion") src = "bed";
+  else {
+    const by = damageSource.damagingEntity?.typeId;
+    src = sourceOf(by) ?? (by === "minecraft:player" ? "tnt" : undefined); // TNT lit by a player
+  }
+  if (!src) return false;
+  let r;
+  try {
+    r = regionAtCached(hurt.location, hurt.dimension.id);
+  } catch {}
+  const rule = r ? regionExplosionRule(r, src) : worldRule(src);
+  if (!rule) return false; // Anti-Grief off, outside regions
+  if (blockList(ANTI_GRIEF.neverHurt).has(hurt.typeId)) return true;
+  return !rule.hurtMobs;
+}
+if (BETA.hurt) {
+  world.beforeEvents.entityHurt.subscribe((ev) => {
+    if (mobSafe(ev.hurtEntity, ev.damageSource)) ev.cancel = true;
+  });
+} else {
+  // older games: heal it back
+  world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource, damage }) => {
+    if (!mobSafe(hurtEntity, damageSource)) return;
+    try {
+      const h = /** @type {any} */ (hurtEntity.getComponent("minecraft:health"));
+      if (h) h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + damage));
+    } catch {}
+  });
+}
 
 /** @param {import("@minecraft/server").Dimension} dim @param {import("@minecraft/server").Vector3} c @param {number} r */
 function putOutFire(dim, c, r) {

@@ -260,7 +260,8 @@ export const COMBAT = {
  * Anti-Grief (Rubedo Settings → Anti-Grief). Off by default.
  * sources: each exploding thing (anyone can light TNT) has two switches for the
  * world: explode (off: nothing happens, it just disappears) and breakBlocks
- * (off: it still hurts and pushes players, but the ground stays). All on =
+ * (off: it still hurts and pushes players, but the ground stays) and hurtMobs
+ * (off: mobs aren't hurt; players still are). All on =
  * normal Minecraft. Regions have their own (all off by default) that win
  * inside their border.
  * neverBreak / alwaysBreak: block IDs (comma-separated) explosions never break
@@ -271,15 +272,16 @@ export const COMBAT = {
 export const ANTI_GRIEF = {
   enabled: false,
   sources: {
-    creeper: { explode: true, breakBlocks: true },
-    ghast: { explode: true, breakBlocks: true },
-    wither: { explode: true, breakBlocks: true },
-    tnt: { explode: true, breakBlocks: true },
-    tnt_minecart: { explode: true, breakBlocks: true },
-    crystal: { explode: true, breakBlocks: true },
-    bed: { explode: true, breakBlocks: true },
+    creeper: { explode: true, breakBlocks: true, hurtMobs: true },
+    ghast: { explode: true, breakBlocks: true, hurtMobs: true },
+    wither: { explode: true, breakBlocks: true, hurtMobs: true },
+    tnt: { explode: true, breakBlocks: true, hurtMobs: true },
+    tnt_minecart: { explode: true, breakBlocks: true, hurtMobs: true },
+    crystal: { explode: true, breakBlocks: true, hurtMobs: true },
+    bed: { explode: true, breakBlocks: true, hurtMobs: true },
   },
   neverBreak: "",
+  neverHurt: "", // mob IDs explosions never hurt (villager, wolf, horse…)
   alwaysBreak: "",
   noFire: true,
   adminExplosives: true,

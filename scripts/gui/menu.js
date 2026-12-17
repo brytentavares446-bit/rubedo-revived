@@ -896,13 +896,13 @@ function blockIcon(id) {
 /**
  * Explode / break blocks for one exploding thing, in the world or a region.
  * @param {Player} player @param {string} key
- * @param {{title: string, get: (k: string) => {explode: boolean, breakBlocks: boolean}, set: (k: string, field: "explode" | "breakBlocks", v: boolean) => void, warn?: (k: string) => string, back: () => void, self: () => void}} scope
+ * @param {{title: string, get: (k: string) => {explode: boolean, breakBlocks: boolean, hurtMobs: boolean}, set: (k: string, field: "explode" | "breakBlocks" | "hurtMobs", v: boolean) => void, warn?: (k: string) => string, back: () => void, self: () => void}} scope
  */
 function openExplosionSource(player, key, scope) {
   if (!isAdmin(player)) return openSettingsMenu(player);
   const [, name, mob] = /** @type {readonly [string, string, boolean, string]} */ (EXPLOSION_SOURCES.find((x) => x[0] === key));
   const r = scope.get(key);
-  /** @param {"explode" | "breakBlocks"} field @param {string} label */
+  /** @param {"explode" | "breakBlocks" | "hurtMobs"} field @param {string} label */
   const flip = (field, label) => {
     if (!isAdmin(player)) return;
     const v = !scope.get(key)[field];
@@ -914,23 +914,25 @@ function openExplosionSource(player, key, scope) {
     `§f§l${name}§r §8(${mob ? "a hostile mob" : "not a mob: anyone can set it off"})`,
     `§7Explode §f${r.explode ? "§aon" : "§coff"}§7: off = nothing happens, ${mob ? "it disappears right before it would blow up" : "it just disappears"}.`,
     `§7Break blocks §f${r.breakBlocks ? "§aon" : "§coff"}§7: off = it still hurts and pushes players, but the ground stays.`,
+    `§7Hurt mobs §f${r.hurtMobs ? "§aon" : "§coff"}§7: off = mobs aren't hurt by it (players still are). The Never hurt list is always safe.`,
     scope.warn?.(key) ?? "",
   ].join("\n");
   menu(player, `${name} · ${scope.title}`, body, [
     [`${r.explode ? "§aExplode: on" : "§cExplode: off"}\n§8Tap to turn ${r.explode ? "off" : "on"}`, "textures/blocks/tnt_side", () => flip("explode", "explode")],
     [`${r.breakBlocks ? "§aBreak blocks: on" : "§cBreak blocks: off"}\n§8Tap to turn ${r.breakBlocks ? "off" : "on"}`, "textures/blocks/stone", () => flip("breakBlocks", "break blocks")],
+    [`${r.hurtMobs ? "§aHurt mobs: on" : "§cHurt mobs: off"}\n§8Tap to turn ${r.hurtMobs ? "off" : "on"}`, "textures/items/beef_raw", () => flip("hurtMobs", "hurt mobs")],
     [BACK, "textures/items/arrow", scope.back],
   ]);
 }
 
-/** @param {{explode: boolean, breakBlocks: boolean}} r */
-const ruleText = (r) => (!r.explode ? "§cdoesn't explode" : r.breakBlocks ? "§aexplodes, breaks blocks" : "§eexplodes, blocks safe");
+/** @param {{explode: boolean, breakBlocks: boolean, hurtMobs: boolean}} r */
+const ruleText = (r) => (!r.explode ? "§cdoesn't explode" : `${r.breakBlocks ? "§abreaks blocks" : "§eblocks safe"}§8 · ${r.hurtMobs ? "§ahurts mobs" : "§emobs safe"}`);
 
 /** The world's Anti-Grief switches for the source pages */
 const WORLD_SCOPE = (/** @type {Player} */ player) => ({
   title: "World",
   get: (/** @type {string} */ k) => ({ .../** @type {any} */ (ANTI_GRIEF.sources)[k] }),
-  set: (/** @type {string} */ k, /** @type {"explode" | "breakBlocks"} */ f, /** @type {boolean} */ v) => saveNerd({ [`antiGrief.${k}.${f}`]: v }),
+  set: (/** @type {string} */ k, /** @type {"explode" | "breakBlocks" | "hurtMobs"} */ f, /** @type {boolean} */ v) => saveNerd({ [`antiGrief.${k}.${f}`]: v }),
   back: () => openAntiGrief(player),
   self: () => {},
 });
@@ -962,6 +964,7 @@ function openAntiGrief(player) {
   const never = blockList(ANTI_GRIEF.neverBreak), always = blockList(ANTI_GRIEF.alwaysBreak);
   buttons.push([dim(`Never destroyed (${never.size})\n§8Blocks explosions never break`), "textures/blocks/obsidian", () => openBlockList(player, "neverBreak")]);
   buttons.push([dim(`Can still be destroyed (${always.size})\n§8Even when breaking is off`), "textures/blocks/dirt", () => openBlockList(player, "alwaysBreak")]);
+  buttons.push([dim(`Never hurt (${blockList(ANTI_GRIEF.neverHurt).size})\n§8Mobs explosions never hurt`), "textures/items/lead", () => openBlockList(player, "neverHurt")]);
   buttons.push([dim(`${ANTI_GRIEF.noFire ? "§a" : "§c"}Remove fire from explosions: ${ANTI_GRIEF.noFire ? "on" : "off"}\n§8Puts out what a blast sets on fire`), "textures/items/flint_and_steel", () => flip("noFire", !ANTI_GRIEF.noFire, "Remove fire from explosions")]);
   {
     const n = EXPLOSIVE_ITEMS.filter((id) => /** @type {any} */ (ANTI_GRIEF.explosiveItems)[id]).length;
@@ -977,18 +980,19 @@ function openAntiGrief(player) {
   menu(player, "Anti-Grief", body, buttons);
 }
 
-/** @param {Player} player @param {"neverBreak" | "alwaysBreak"} which */
+/** @param {Player} player @param {"neverBreak" | "alwaysBreak" | "neverHurt"} which */
 function openBlockList(player, which) {
+  const mobs = which === "neverHurt";
   if (!isAdmin(player)) return openSettingsMenu(player);
   const ids = [...blockList(ANTI_GRIEF[which])];
-  const title = which === "neverBreak" ? "Never destroyed" : "Can still be destroyed";
+  const title = which === "neverBreak" ? "Never destroyed" : which === "neverHurt" ? "Never hurt" : "Can still be destroyed";
   /** @param {string[]} list */
   const save = (list) => saveNerd({ [`antiGrief.${which}`]: list.join(", ") });
   /** @param {string} raw */
   const add = (raw) => {
     const id = raw.trim().toLowerCase();
     if (!/^[a-z0-9_:.-]+$/.test(id)) {
-      tell(player, `§c"${raw}" isn't a block ID. Use letters, numbers and _ like §fchest`);
+      tell(player, `§c"${raw}" isn't a ${mobs ? "mob" : "block"} ID. Use letters, numbers and _ like §f${mobs ? "villager" : "chest"}`);
       return;
     }
     const full = id.includes(":") ? id : `minecraft:${id}`;
@@ -997,31 +1001,32 @@ function openBlockList(player, which) {
   };
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = [
-    ["§2+ Add a block\n§8Type its ID", "textures/items/sign", () => {
-      showForm(player, new ModalFormData().title(title).textField("Block ID, like §fchest§r or §fminecraft:beacon", "chest"), (res) => {
+    [`§2+ Add a ${mobs ? "mob" : "block"}\n§8Type its ID`, "textures/items/sign", () => {
+      showForm(player, new ModalFormData().title(title).textField(mobs ? "Mob ID, like §fvillager§r, §fwolf§r or §fminecraft:horse" : "Block ID, like §fchest§r or §fminecraft:beacon", mobs ? "villager" : "chest"), (res) => {
         const t = String(res.formValues?.[0] ?? "").trim();
         if (t) add(t);
         openBlockList(player, which);
       });
     }],
-    ["§2+ Add the block in my hand", "textures/items/stick", () => {
+    ...(mobs ? [] : [/** @type {[string, string | undefined, () => void]} */ (["§2+ Add the block in my hand", "textures/items/stick", () => {
       const held = player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex);
       if (!held) tell(player, "§cYou're not holding anything");
       else add(held.typeId);
       openBlockList(player, which);
-    }],
-    ...ids.map((id) => /** @type {[string, string | undefined, () => void]} */ ([`${id.replace("minecraft:", "")}\n§8Tap to remove`, blockIcon(id), () => {
+    }])]),
+    ...ids.map((id) => /** @type {[string, string | undefined, () => void]} */ ([`${id.replace("minecraft:", "")}\n§8Tap to remove`, mobs ? "textures/items/spawn_egg" : blockIcon(id), () => {
       save(ids.filter((x) => x !== id));
       logAction(player.name, `Anti-Grief: removed ${id} from ${title}`);
       openBlockList(player, which);
     }])),
     [BACK, "textures/items/arrow", () => openAntiGrief(player)],
   ];
-  const body =
-    which === "neverBreak"
+  const body = mobs
+    ? "§7Explosions never hurt these mobs (in the world when Anti-Grief is on, and in regions). Good for villagers, pets, horses and iron golems. Players can't be added."
+    : which === "neverBreak"
       ? "§7Explosions never break these blocks, even where breaking blocks is on (in the world and in regions)."
       : "§7Explosions can still break these blocks, even where breaking blocks is off (in the world and in regions). Blocks on the Never destroyed list stay safe.";
-  menu(player, title, `${body}\n§7${ids.length} block${ids.length === 1 ? "" : "s"}. Tap one to remove it.`, buttons);
+  menu(player, title, `${body}\n§7${ids.length} ${mobs ? "mob" : "block"}${ids.length === 1 ? "" : "s"}. Tap one to remove it.`, buttons);
 }
 
 const EXPLOSIVE_NAMES = /** @type {Record<string, string>} */ ({ "minecraft:tnt": "TNT", "minecraft:end_crystal": "End crystals", "minecraft:fire_charge": "Fire charges", "minecraft:respawn_anchor": "Respawn anchors", "minecraft:tnt_minecart": "TNT minecarts" });
@@ -1098,9 +1103,9 @@ function openRegionExplosions(player, key) {
       title: r.name,
       get: (/** @type {string} */ s) => {
         const cur = getRegion(key);
-        return cur ? regionExplosionRule(cur, s) : { explode: false, breakBlocks: false };
+        return cur ? regionExplosionRule(cur, s) : { explode: false, breakBlocks: false, hurtMobs: false };
       },
-      set: (/** @type {string} */ s, /** @type {"explode" | "breakBlocks"} */ f, /** @type {boolean} */ v) => {
+      set: (/** @type {string} */ s, /** @type {"explode" | "breakBlocks" | "hurtMobs"} */ f, /** @type {boolean} */ v) => {
         const cur = getRegion(key);
         if (cur) setRegionExplosionRule(cur, s, f, v);
       },
@@ -1127,7 +1132,7 @@ function openRegionExplosions(player, key) {
   menu(player, `Explosions · ${r.name}`, [
     `§7What each exploding thing may do inside §f${r.name}§7. Regions are protected by default: nothing explodes and no blocks break until you turn it on here.`,
     "§7These win over the world's Anti-Grief switches inside the border. §e⚠§7 = blocked in the world but allowed here.",
-    "§7The block lists (Never destroyed / Can still be destroyed) count here too.",
+    "§7The lists (Never destroyed, Can still be destroyed, Never hurt) count here too.",
   ].join("\n"), buttons);
 }
 

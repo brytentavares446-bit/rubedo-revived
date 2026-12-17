@@ -13,7 +13,7 @@ import { BETA } from "../core/beta.js";
  * can always build. Manage them in Rubedo Settings → Regions or -region.
  */
 
-/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed", antiGrief?: Record<string, {explode?: boolean, breakBlocks?: boolean}>, explosives?: {sync?: boolean, allowed?: string[]}}} RegionData */
+/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed", antiGrief?: Record<string, {explode?: boolean, breakBlocks?: boolean, hurtMobs?: boolean}>, explosives?: {sync?: boolean, allowed?: string[]}}} RegionData */
 
 /**
  * A region's explosion rule for one exploding thing. Regions are protected by
@@ -24,10 +24,10 @@ import { BETA } from "../core/beta.js";
 export function regionExplosionRule(r, source) {
   const own = r.antiGrief?.[source] ?? {};
   const old = !!r.permissions.explosions;
-  return { explode: own.explode ?? old, breakBlocks: own.breakBlocks ?? old };
+  return { explode: own.explode ?? old, breakBlocks: own.breakBlocks ?? old, hurtMobs: own.hurtMobs ?? old };
 }
 
-/** @param {RegionData} region @param {string} source @param {"explode" | "breakBlocks"} field @param {boolean} value */
+/** @param {RegionData} region @param {string} source @param {"explode" | "breakBlocks" | "hurtMobs"} field @param {boolean} value */
 export function setRegionExplosionRule(region, source, field, value) {
   region.antiGrief = { ...(region.antiGrief ?? {}) };
   region.antiGrief[source] = { ...regionExplosionRule(region, source), [field]: value };

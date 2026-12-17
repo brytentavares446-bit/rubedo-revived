@@ -2108,7 +2108,7 @@ if (!BETA_MODE) {
   expect(ag>=0 && !staffMain.buttons.some(b=>b.text.includes("Anti-Grief")), "Anti-Grief is its own button in Rubedo Settings (Admins and up)");
   f=await viaMenu(op,ag,0);
   const page=f[1];
-  expect(ANTI_GRIEF.enabled && page.title==="Anti-Grief" && page.body.includes("[BETA]") && page.buttons.length===13 && page.buttons[1].text.includes("Creepers") && page.buttons[4].text.includes("TNT") && page.buttons[4].icon==="textures/blocks/tnt_side" && page.buttons[7].text.includes("Beds"), "tapping it turns Anti-Grief on; every exploding thing has a button with its picture");
+  expect(ANTI_GRIEF.enabled && page.title==="Anti-Grief" && page.body.includes("[BETA]") && page.buttons.length===14 && page.buttons[1].text.includes("Creepers") && page.buttons[4].text.includes("TNT") && page.buttons[4].icon==="textures/blocks/tnt_side" && page.buttons[7].text.includes("Beds"), "tapping it turns Anti-Grief on; every exploding thing has a button with its picture");
   expect(boom("minecraft:tnt").kept==="untouched" && boom("minecraft:creeper").kept==="untouched", "on, but every switch starts on: explosions are still normal until you change one");
   f=await viaMenu(op,ag,4,1); // TNT → Break blocks off
   expect(f[2].title.startsWith("TNT") && !ANTI_GRIEF.sources.tnt.breakBlocks && boom("minecraft:tnt").kept.length===0 && boom("minecraft:creeper").kept==="untouched", "TNT break blocks off: TNT explodes but breaks nothing; creepers are separate");
@@ -2145,13 +2145,29 @@ if (!BETA_MODE) {
   expect(!gm.inv[0] && !gm.inv[5] && gm.inv[6] && op.inv[0]?.typeId==="minecraft:tnt" && gm.msgs.some(m=>m.includes("Only Admins can have some explosives")), "Members lose TNT and end crystals (and are told); Admins keep theirs");
   const blk={typeId:"minecraft:tnt",location:{x:46001,y:64,z:46000},dimension:gm.dimension,setType(t){this.typeId=t}}; world.afterEvents.playerPlaceBlock.fire({player:gm,block:blk,dimension:gm.dimension});
   expect(blk.typeId==="minecraft:air", "TNT a Member places is removed");
+  // Hurt mobs: per exploding thing, plus the Never hurt list
+  { const hurt=(mob,cause,by,loc=at)=>{ const e={id:"m"+Math.random(),typeId:mob,location:loc,dimension:op.dimension,isValid:true,getComponent:()=>undefined};
+      return world.beforeEvents.entityHurt.fire({hurtEntity:e,damageSource:{cause,damagingEntity:by?{typeId:by,location:loc}:undefined},damage:10,cancel:false}).cancel; };
+    expect(!hurt("minecraft:cow","entityExplosion","minecraft:tnt"), "Hurt mobs is on by default: TNT hurts mobs");
+    f=await viaMenu(op,ag,4,2); // TNT → Hurt mobs off
+    expect(f[2].buttons.length===4 && !ANTI_GRIEF.sources.tnt.hurtMobs && hurt("minecraft:cow","entityExplosion","minecraft:tnt") && !hurt("minecraft:player","entityExplosion","minecraft:tnt") && !hurt("minecraft:cow","entityExplosion","minecraft:creeper") && !hurt("minecraft:cow","entityAttack","minecraft:zombie"), "TNT Hurt mobs off: TNT doesn't hurt mobs (players still, creepers still, normal hits still)");
+    await viaMenu(op,ag,10,0,{formValues:["villager"]});
+    expect(ANTI_GRIEF.neverHurt.includes("minecraft:villager") && hurt("minecraft:villager","entityExplosion","minecraft:creeper") && !hurt("minecraft:cow","entityExplosion","minecraft:creeper"), "Never hurt list: a villager is safe even from creepers that hurt mobs");
+    const { createRegion: cr2, setRegionExplosionRule: sr2, deleteRegion: dr2 } = await import("../scripts/moderation/region.js");
+    const pen=cr2({x:51000,z:51000},{x:51010,z:51010},"minecraft:overworld","Farm","test"); run(1);
+    const inPen={x:51005,y:64,z:51005};
+    expect(hurt("minecraft:cow","entityExplosion","minecraft:creeper",inPen), "regions: Hurt mobs is off by default (protected)");
+    sr2(pen,"creeper","hurtMobs",true); run(1);
+    expect(!hurt("minecraft:cow","entityExplosion","minecraft:creeper",inPen), "a region can turn Hurt mobs on for its own area");
+    dr2(pen.key);
+    await viaMenu(op,ag,4,2); }
   // the explosive items blacklist: pick which ones
-  f=await viaMenu(op,ag,11);
+  f=await viaMenu(op,ag,12);
   expect(f[2].title==="Explosive items" && f[2].buttons.length===7 && f[2].buttons[1].text.includes("TNT") && f[2].buttons[1].icon==="textures/blocks/tnt_side", "Explosive items: a list of explosives with pictures");
-  await viaMenu(op,ag,11,1); // TNT → everyone
+  await viaMenu(op,ag,12,1); // TNT → everyone
   gm.inv[0]=new ItemStack("minecraft:tnt"); gm.inv[5]=new ItemStack("minecraft:end_crystal"); run(25);
   expect(gm.inv[0]?.typeId==="minecraft:tnt" && !gm.inv[5] && gm.inv[6]?.typeId==="minecraft:diamond", "TNT taken off the list: Members keep TNT; end crystals are still taken; nothing else is ever taken");
-  await viaMenu(op,ag,11,1); // TNT → Admins only again
+  await viaMenu(op,ag,12,1); // TNT → Admins only again
   // regions follow the list (synced) and can allow some there only
   { const { createRegion, setRegionExplosives, deleteRegion, getRegion } = await import("../scripts/moderation/region.js");
     const park=createRegion({x:50000,z:50000},{x:50010,z:50010},"minecraft:overworld","TNT Park","test"); run(1);
