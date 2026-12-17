@@ -1911,6 +1911,13 @@ if (!BETA_MODE) {
   const ib2=makePlayer("InstaBreak2"); join(ib2); ib2.location={x:27020.5,y:64,z:27000.5}; run(2);
   for(const x of [27020,27021]){ b=blk("cobblestone",x); brk(ib2,b,wood); hit(ib2,b); run(5); }
   expect(logs.some(l=>l.includes("InstaBreak2 failed fastBreak [BETA] (cobblestone in")), "breaking in the same tick as the first hit is flagged too");
+  expect(ib.msgs.some(m=>m.includes("broke too fast (instant break), so it was put back")), "the player is told the block was put back");
+  // the event doesn't say the item: the one in their hand is used
+  const sh=makePlayer("ShovelGuy"); join(sh); sh.location={x:27080.5,y:64,z:27000.5}; run(2);
+  const ns=new ItemStack("minecraft:netherite_shovel"); ns.ench.push({type:{id:"efficiency"},level:5}); sh.inv[0]=ns; sh.selectedSlotIndex=0;
+  let sc=0; for(let i=0;i<4;i++){ const d={typeId:"minecraft:dirt",location:{x:27080+i,y:63,z:27000},getTags:()=>["minecraft:is_shovel_item_destructible","dirt"]}; sh.view={x:0,y:-1,z:0}; sh.location={x:27080.5+i,y:64,z:27000.5}; hit(sh,d); run(1); if(brk(sh,d,undefined).cancel) sc++; run(3); }
+  expect(sc===0 && !logs.some(l=>l.includes("ShovelGuy failed fastBreak")), "Efficiency V Netherite shovel on dirt (instant) isn't fast break, even when the event doesn't say the item");
+  leave(sh);
   // holding the button: no new "started hitting" for each block
   const hd=makePlayer("HeldInsta"); join(hd); hd.location={x:27040.5,y:64,z:27000.5}; run(2);
   b=blk("stone",27040); hit(hd,b); run(23); brk(hd,b,wood);

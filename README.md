@@ -149,6 +149,7 @@ From weakest to strongest. You can only punish or change players **below** you.
   start hitting a block and works out how long it should take (the block, your tool,
   Efficiency, Haste, Mining Fatigue). Broken in less than **half** that time: the break
   is cancelled, and 2 in a row are flagged (*"failed fastBreak [BETA] (stone in 0.10s, needs 1.15s)"*).
+  The player is told *"That block broke too fast (instant break), so it was put back."*
   Real instant mining (like Efficiency V + Haste II on stone) is legit and never flagged.
   Change it in Nerd Settings → Check sensitivity.
   **Phase** (new module, in the chest GUI and in Rubedo Settings, on by default): catches

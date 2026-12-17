@@ -132,6 +132,29 @@ function fastFlag(player, name, took, need) {
 /** The tick each player last broke a block (for holding: no new "started hitting" then) @type {Map<string, number>} */
 const lastBreakTick = new Map();
 
+/** The item in the player's hand (when the event doesn't say) @param {import("@minecraft/server").Player} player */
+function heldItem(player) {
+  try {
+    return /** @type {any} */ (player.getComponent("minecraft:inventory"))?.container?.getItem(player.selectedSlotIndex);
+  } catch {
+    return undefined;
+  }
+}
+
+/** When each player was last told a block was put back @type {Map<string, number>} */
+const toldPutBack = new Map();
+/** @param {import("@minecraft/server").Player} player */
+function tellPutBack(player) {
+  const now = system.currentTick;
+  if (now - (toldPutBack.get(player.id) ?? -1e9) < 60) return;
+  toldPutBack.set(player.id, now);
+  system.run(() => {
+    try {
+      player.sendMessage("§c[Rubedo] §7That block broke too fast (instant break), so it was put back.");
+    } catch {}
+  });
+}
+
 /**
  * Fast break check. Returns true if the break should be cancelled.
  * @param {import("@minecraft/server").PlayerBreakBlockBeforeEvent} ev
@@ -142,7 +165,7 @@ function fastBreak(ev) {
   const prev = lastBreakTick.get(player.id);
   lastBreakTick.set(player.id, now);
   if (FAST_BREAK.percent <= 0) return false;
-  const need = breakTicks(player, block, ev.itemStack);
+  const need = breakTicks(player, block, ev.itemStack ?? heldItem(player));
   if (need === undefined || need < FAST_BREAK.minTicks) return false;
   const key = keyOf(block.location);
   const name = block.typeId.replace("minecraft:", "").replace(/_/g, " ");
@@ -162,6 +185,7 @@ function fastBreak(ev) {
   }
   if (took < (need * FAST_BREAK.percent) / 100) {
     fastFlag(player, name, took, need);
+    tellPutBack(player);
     return true;
   }
   fastBuf.set(player.id, Math.max(0, (fastBuf.get(player.id) ?? 0) - 1));
@@ -217,7 +241,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 
   // Nuker 2: too many blocks too fast. Blocks they can legitimately mine
   // instantly (Efficiency V + Haste II on stone) don't count.
-  if (breakTicks(player, block, ev.itemStack) === 0) return;
+  if (breakTicks(player, block, ev.itemStack ?? heldItem(player)) === 0) return;
   const now = Date.now();
   const old = lastBreak.get(player.id) ?? 0;
   lastBreak.set(player.id, now);
@@ -236,6 +260,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
   lastBreak.delete(playerId);
   lastBreakTick.delete(playerId);
+  toldPutBack.delete(playerId);
   lookBuf.delete(playerId);
   started.delete(playerId);
   unmatched.delete(playerId);
