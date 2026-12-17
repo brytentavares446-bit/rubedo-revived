@@ -1648,7 +1648,7 @@ if (!BETA_MODE) {
   const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
   const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
   const mm=(await via(op))[0]; const oi=btn(mm,"Operators");
-  expect(oi>=0 && mm.buttons[oi].icon==="textures/items/gold_helmet" && btn((await via(staff))[0],"Operators")<0, "admins have an Operators page (gold helmet); staff don't");
+  expect(oi>=0 && mm.buttons[oi].icon==="textures/ui/rubedo_crown" && btn((await via(staff))[0],"Operators")<0, "admins have an Operators page (crown); staff don't");
   const pgO=(await via(op,oi))[1];
   expect(pgO.title==="Operators" && btn(pgO,"Take operator away from Members: §aON")>=0 && btn(pgO,"Anti-cheat checks operators: §cOFF")>=0, "the Operators page shows both switches");
   await via(op,oi,btn(pgO,"Take operator away"));
