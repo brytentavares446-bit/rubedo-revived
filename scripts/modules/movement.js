@@ -427,8 +427,12 @@ function check(player) {
   }
 
   // Jesus: on top of water or lava without sinking (not swimming in it,
-  // nothing solid under the feet: lily pads, Frost Walker ice and boats are fine)
-  if (moduleOn("jesus") && !exempt(player, "jesus") && !inWater && !gliding && dy > -0.1 && onLiquid(player)) {
+  // nothing solid under the feet: lily pads, Frost Walker ice and boats are fine).
+  // Jesus hacks keep the feet a little under the surface, so the game says
+  // they're "in water": a real player floating there has their feet over a
+  // block deeper, so feet right at the surface and not bobbing is still Jesus.
+  const skimming = inWater && !player.isSwimming && Math.abs(dy) < 0.1;
+  if (moduleOn("jesus") && !exempt(player, "jesus") && (!inWater || skimming) && !gliding && dy > -0.1 && onLiquid(player)) {
     if (++s.jesus >= M.jesusTicks) {
       const what = belowId.includes("lava") ? "lava" : "water";
       const ticks = s.jesus;

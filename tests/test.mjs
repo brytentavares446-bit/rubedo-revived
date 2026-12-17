@@ -2031,12 +2031,22 @@ if (!BETA_MODE) {
   const je=makePlayer("WaterWalker"); join(je); je.location={x:36000.5,y:64,z:36002.5}; run(45);
   run(15,()=>{je.location={...je.location,x:je.location.x+0.2}});
   expect(logs.some(l=>l.includes("WaterWalker failed jesus [BETA] (walking on water for 10 ticks)")) && je.tp>0, "Jesus: walking on water is caught and set back");
+  // Horion's Jesus: feet a little under the surface, so the game says "in water"
+  const jh=makePlayer("HorionJesus"); join(jh); jh.location={x:36000.5,y:63.9,z:36001.5}; jh.isInWater=true; run(45);
+  run(15,()=>{jh.location={...jh.location,x:jh.location.x+0.2}});
+  expect(logs.some(l=>l.includes("HorionJesus failed jesus [BETA] (walking on water")), "Jesus: walking with the feet just under the surface (the game says 'in water') is caught");
+  // a real player floating in deep water (feet over a block down, bobbing) isn't
+  for(let x=36000;x<=36030;x++) for(let z=36000;z<=36004;z++) setBlock(x,62,z,"minecraft:water");
+  const fl=makePlayer("Floater"); join(fl); fl.location={x:36005.5,y:62.6,z:36003.5}; fl.isInWater=true; run(45);
+  let bob2=0; run(30,()=>{bob2++; fl.location={...fl.location,x:fl.location.x+0.1,y:62.6+(bob2%4<2?0.05:-0.05)}});
+  expect(!logs.some(l=>l.includes("Floater failed")), "a real player floating in deep water isn't Jesus");
+  leave(jh); leave(fl);
   for(let x=36100;x<=36130;x++) setBlock(x,63,36002,"minecraft:lava");
   const jl=makePlayer("LavaWalker"); join(jl); jl.location={x:36100.5,y:64,z:36002.5}; run(45);
   run(15,()=>{jl.location={...jl.location,x:jl.location.x+0.2}});
   expect(logs.some(l=>l.includes("LavaWalker failed jesus [BETA] (walking on lava")), "Jesus: walking on lava is caught");
   // swimming, lily pads and boats are fine
-  const sw=makePlayer("Swimmer"); join(sw); sw.location={x:36010.5,y:64,z:36000.5}; sw.isInWater=true; run(45);
+  const sw=makePlayer("Swimmer"); join(sw); sw.location={x:36010.5,y:63.4,z:36000.5}; sw.isInWater=true; sw.isSwimming=true; run(45);
   run(15,()=>{sw.location={...sw.location,x:sw.location.x+0.2}});
   for(let x=36000;x<=36030;x++) setBlock(x,64,36004,"minecraft:waterlily");
   const lp=makePlayer("LilyHopper"); join(lp); lp.location={x:36000.5,y:64.09,z:36004.5}; run(45);
