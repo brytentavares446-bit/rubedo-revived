@@ -1659,7 +1659,13 @@ if (!BETA_MODE) {
     // beta testing also checks operators (and turning it off undoes it)
     const opT=makePlayer("OpTester",{playerPermissionLevel:2}); LIVE.deopMembers=false; join(opT);
     expect(!exempt(opT,"fly") && !exempt(opT,"spam") && exempt(staff,"fly"), "beta testing: operators with the Member role are checked too (Staff still skipped)");
-    LIVE.alertsToEveryone=false;
+    {
+      const { settingsOn } = await import("../scripts/core/nerd.js");
+      const co=settingsOn("general").find(x=>x.key==="general.checkOperators");
+      expect(co.note().includes("on while Beta testing is on"), "Nerd Settings: the operators switch says (on while Beta testing is on)");
+      LIVE.alertsToEveryone=false;
+      expect(co.note()==="", "and not when Beta testing is off");
+    }
     expect(exempt(opT,"fly"), "beta testing off: operators are skipped again");
     LIVE.deopMembers=true; leave(opT);
     leave(tester); leave(watcher); leave(rem);
