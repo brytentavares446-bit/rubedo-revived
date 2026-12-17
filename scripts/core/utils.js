@@ -233,6 +233,20 @@ export function alertStaff(msg) {
   for (const p of world.getPlayers()) if (isStaff(p)) p.sendMessage(`${PREFIX} ${msg}`);
 }
 
+export const BETA_TESTING_REMINDER = "§e⚠ Beta testing is ON! §7Everyone sees anti-cheat alerts and operators are checked. To turn it off: §fRubedo Settings → Nerd Settings → General§7.";
+
+/**
+ * Remind that Beta testing is on: everyone every 10 minutes (testers are
+ * often Members while testing, and everyone sees the alerts anyway), and
+ * Staff when they close Rubedo Settings.
+ * @param {Player} [only]
+ */
+export function remindBetaTesting(only) {
+  if (!LIVE.alertsToEveryone) return;
+  for (const p of only ? [only] : world.getPlayers()) if (isValid(p)) p.sendMessage(`${PREFIX} ${BETA_TESTING_REMINDER}`);
+}
+system.runInterval(() => remindBetaTesting(), 12000);
+
 /**
  * An anti-cheat alert (a flag or an automatic punishment): Staff and up, or
  * everyone while "Beta testing" is on

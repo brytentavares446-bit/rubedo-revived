@@ -1655,6 +1655,10 @@ if (!BETA_MODE) {
     const c2=rc(); const bt=c2.find(x=>x.name==="Beta testing");
     expect(bt && bt.status==="warn" && bt.fix.includes("Nerd Settings") && sm2(c2).includes("problem"), "while it's on, the self-check warns: Beta testing is ON");
     const rem=makePlayer("RemindMe"); rem.addTag("Staff"); join(rem); run(300);
+    { const k1=tester.msgs.length, k2=rem.msgs.length; run(12000);
+      expect(tester.msgs.slice(k1).some(m=>m.includes("Beta testing is ON!") && m.includes("Nerd Settings → General")) && rem.msgs.slice(k2).some(m=>m.includes("Beta testing is ON!")), "every 10 minutes: 'Beta testing is ON! To turn it off: Rubedo Settings → Nerd Settings → General'"); }
+    { const ui=await import("@minecraft/server-ui"); const k=staff.msgs.length; ui.responses.push({canceled:true,cancelationReason:"UserClosed"}); cmd("gui",staff); for(let i=0;i<5;i++){system.step(); await new Promise(r=>setImmediate(r));}
+      expect(staff.msgs.slice(k).some(m=>m.includes("Beta testing is ON!")), "closing Rubedo Settings reminds you too"); }
     expect(rem.msgs.some(m=>m.includes("Beta testing is ON")), "staff are reminded when they join");
     // beta testing also checks operators (and turning it off undoes it)
     const opT=makePlayer("OpTester",{playerPermissionLevel:2}); LIVE.deopMembers=false; join(opT);

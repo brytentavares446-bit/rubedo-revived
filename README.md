@@ -97,8 +97,10 @@ From weakest to strongest. You can only punish or change players **below** you.
   sees the anti-cheat alerts, Members too, and **game operators** with the Member role
   are checked too. So you can `/function rubedo/deop` yourself (you stay an operator)
   and test your own anti-cheat. Turning it off undoes both. While it's on, the
-  self-check warns *"Beta testing is ON"* (Staff see it when they join), so nobody
-  forgets. Staff and higher are still never checked. Each alert also says **exactly
+  self-check warns *"Beta testing is ON"* (Staff see it when they join), everyone is
+  reminded every 10 minutes, and Staff are reminded each time they close Rubedo Settings:
+  *"Beta testing is ON! To turn it off: Rubedo Settings → Nerd Settings → General"*. So
+  nobody forgets. Staff and higher are still never checked. Each alert also says **exactly
   where and when**: *"at 120.4, -58.0, 340.7 (overworld) · 16:38:09 UTC · tick 123456"*,
   in chat and in the server log, so a bug can be found again.
   **Bug fixes in v2.15.0:**

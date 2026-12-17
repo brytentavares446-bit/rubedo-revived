@@ -27,7 +27,7 @@ import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, o
 import { openReports as reportsList } from "../moderation/report.js";
 import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
-import { permLevel, customRoles, isOperator } from "../core/utils.js";
+import { permLevel, customRoles, isOperator, remindBetaTesting } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -57,7 +57,7 @@ function showForm(player, form, then, attempt = 0) {
       if (res.canceled) {
         if (res.cancelationReason === FormCancelationReason.UserBusy && attempt < 100) {
           system.runTimeout(() => showForm(player, form, then, attempt + 1), 4);
-        }
+        } else remindBetaTesting(player); // closed Rubedo Settings
         return;
       }
       if (!isStaff(player)) return; // lost staff while the form was open
