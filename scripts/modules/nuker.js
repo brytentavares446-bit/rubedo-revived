@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, LIVE, FAST_BREAK, NUKER } from "../config.js";
 import { usesTouch, lookAngle } from "./place.js";
+import { isFullSolid } from "./movement.js";
 import { flag, exempt, moduleOn, gameModeOf, effectLevel, isValid, skipNotice } from "../core/utils.js";
 
 /**
@@ -199,6 +200,62 @@ const breaksPerSecond = new Map();
 /** Breaks of blocks they weren't looking at, in a row @type {Map<string, number>} */
 const lookBuf = new Map();
 
+/** Hidden blocks broken in a row (through walls) */
+const wallBuf = new Map();
+
+/**
+ * Can the player see any part of this block? Lines go from their eyes to the
+ * middle and corners of each side facing them; it's hidden only if every
+ * line passes through another full solid block (stone, logs, dirt…).
+ * @param {import("@minecraft/server").Player} player @param {import("@minecraft/server").Block} block
+ * @returns {string | undefined} the block in the way, if it's hidden
+ */
+function hiddenBehind(player, block) {
+  const eye = player.getHeadLocation();
+  const dim = player.dimension;
+  const at = (x, y, z) => {
+    try {
+      return dim.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) });
+    } catch {
+      return undefined;
+    }
+  };
+  const eyeB = at(eye.x, eye.y, eye.z);
+  if (eyeB && isFullSolid(eyeB.typeId)) return undefined; // head in a block (crawling, phase handles it)
+  const b = block.location;
+  const c = { x: b.x + 0.5, y: b.y + 0.5, z: b.z + 0.5 };
+  /** @type {import("@minecraft/server").Vector3[]} */
+  const points = [];
+  for (const axis of /** @type {const} */ (["x", "y", "z"])) {
+    const d = eye[axis] - c[axis];
+    if (Math.abs(d) < 0.5) continue; // this side doesn't face them
+    const face = { ...c, [axis]: c[axis] + Math.sign(d) * 0.49 };
+    const [u, v] = /** @type {const} */ (["x", "y", "z"]).filter((k) => k !== axis);
+    points.push(face);
+    for (const [du, dv] of [[0.4, 0.4], [0.4, -0.4], [-0.4, 0.4], [-0.4, -0.4]]) points.push({ ...face, [u]: face[u] + du, [v]: face[v] + dv });
+  }
+  if (!points.length) return undefined; // their eyes are inside its outline
+  let wall;
+  for (const p of points) {
+    const len = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+    const steps = Math.ceil(len / 0.1);
+    let blocked;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const x = eye.x + (p.x - eye.x) * t, y = eye.y + (p.y - eye.y) * t, z = eye.z + (p.z - eye.z) * t;
+      if (Math.floor(x) === b.x && Math.floor(y) === b.y && Math.floor(z) === b.z) break; // reached the block
+      const w = at(x, y, z);
+      if (w && isFullSolid(w.typeId)) {
+        blocked = w.typeId;
+        break;
+      }
+    }
+    if (!blocked) return undefined;
+    wall = blocked;
+  }
+  return wall;
+}
+
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   const { player, block } = ev;
   if (ev.cancel) return; // already cancelled (e.g. protected region): not a real break
@@ -212,6 +269,21 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
     ev.cancel = true;
     flag(player, "nuker", `tried to break ${block.typeId}`, 2);
     return;
+  }
+  // Nuker through walls (Fucker, bed breakers): breaking a block they can't see
+  if (nukerOn && NUKER.throughWalls) {
+    const wall = hiddenBehind(player, block);
+    if (wall) {
+      ev.cancel = true;
+      const n = (wallBuf.get(player.id) ?? 0) + 1;
+      wallBuf.set(player.id, n);
+      if (n >= 2) {
+        wallBuf.set(player.id, 0);
+        flag(player, "nuker", `through walls: broke ${block.typeId.replace("minecraft:", "").replace(/_/g, " ")} hidden behind ${wall.replace("minecraft:", "").replace(/_/g, " ")}`);
+      }
+      return;
+    }
+    wallBuf.set(player.id, Math.max(0, (wallBuf.get(player.id) ?? 0) - 0.5));
   }
   if (block.getTags().some((t) => FAST_BREAK_BLOCK_TAGS.includes(t))) return;
   // Blocks that break instantly (grass, flowers, torches...): swinging in a
@@ -258,6 +330,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 });
 
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  wallBuf.delete(playerId);
   lastBreak.delete(playerId);
   lastBreakTick.delete(playerId);
   toldPutBack.delete(playerId);

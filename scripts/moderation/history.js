@@ -189,7 +189,7 @@ export function addFlag(p, check) {
 
 /**
  * Remember a punishment (ban, kick, mute, freeze, sky jail).
- * @param {Player} p @param {string} type @param {string} by @param {string} reason
+ * @param {{id: string, name: string}} p @param {string} type @param {string} by @param {string} reason
  */
 export function addPunishment(p, type, by, reason) {
   const r = load(p.id, p.name);

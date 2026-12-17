@@ -95,6 +95,9 @@ system.runInterval(() => {
   for (const player of world.getPlayers()) enforce(player);
 }, 100);
 
+/** When we last said "couldn't be kicked" for player|check (once a minute) */
+const kickFailNoted = new Map();
+
 // Automatic punishments from the violation system
 setPunishHandler((player, module) => {
   const cfg = moduleConfig(module);
@@ -122,8 +125,21 @@ setPunishHandler((player, module) => {
     player.sendMessage(`§cYou have been muted for ${formatMs(ms)} (${module === "spam" ? "spamming" : "chat filter"}).`);
     alertCheck(`§e${player.name}§c was muted for ${formatMs(ms)} (${module})`);
   } else if (cfg.action === "kick") {
-    addPunishment(player, "kick", "Rubedo Anti Cheat", `Hacking: ${module}`);
-    kick(player, [MESSAGES.autoKickTitle, fill(MESSAGES.autoKickReason, { check: module, player: player.name })]);
-    alertCheck(`§c${player.name} was kicked for ${module}`);
+    // Only say (and record) the kick if it worked: the world host can't be kicked
+    const who = { id: player.id, name: player.name };
+    kick(
+      player,
+      [MESSAGES.autoKickTitle, fill(MESSAGES.autoKickReason, { check: module, player: player.name })],
+      () => {
+        const key = `${who.id}|${module}`;
+        if (system.currentTick - (kickFailNoted.get(key) ?? -1e9) < 1200) return;
+        kickFailNoted.set(key, system.currentTick);
+        alertCheck(`§e${who.name}§7 couldn't be kicked for ${module} §8(world host)`);
+      },
+      () => {
+        addPunishment(who, "kick", "Rubedo Anti Cheat", `Hacking: ${module}`);
+        alertCheck(`§c${who.name} was kicked for ${module}`);
+      },
+    );
   }
 });

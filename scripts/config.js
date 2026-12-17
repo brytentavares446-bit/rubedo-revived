@@ -254,8 +254,10 @@ export const FAST_BREAK = { percent: 50, buffer: 2, minTicks: 4 };
  *     legitimately, like stone with Efficiency V + Haste II, don't count)
  *   maxLookAngle / lookBuffer: breaking blocks they aren't looking at, this
  *     many in a row (touch players skipped)
+ *   throughWalls: breaking blocks hidden behind full solid blocks (Fucker,
+ *     bed breakers). Cancelled; 2 in a row are flagged.
  */
-export const NUKER = { maxPerSecond: 10, maxLookAngle: 75, lookBuffer: 3 };
+export const NUKER = { maxPerSecond: 10, maxLookAngle: 75, lookBuffer: 3, throughWalls: true };
 
 /**
  * Chest stealer / chest aura:
@@ -282,6 +284,7 @@ export const BETA_CHECKS = {
   chestSteal: true,
   place: { part: "Scaffold", detail: "scaffold:" },
   fastBreak: true,
+  nuker: { part: "Through walls", detail: "through walls:" },
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
   fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
 };

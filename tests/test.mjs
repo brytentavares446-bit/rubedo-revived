@@ -2041,6 +2041,35 @@ if (!BETA_MODE) {
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
 }
+// ── Nuker through walls (Fucker) and kick messages for the world host
+{
+  const brk=(p,x,y,z,id="minecraft:red_bed")=>world.beforeEvents.playerBreakBlock.fire({player:p,block:{typeId:id,location:{x,y,z},getTags:()=>[]},dimension:p.dimension,cancel:false});
+  const fk=makePlayer("BedFucker"); join(fk); fk.location={x:39000.5,y:64,z:39000.5}; run(45);
+  // a bed in a room with stone walls all around, 3 blocks away
+  for(let x=38999;x<=39001;x++) for(let y=64;y<=66;y++) setBlock(x,y,39002,"minecraft:stone");
+  setBlock(39000,64,39003,"minecraft:red_bed"); for(let y=64;y<=66;y++){ setBlock(38999,y,39003,"minecraft:stone"); setBlock(39001,y,39003,"minecraft:stone"); }
+  setBlock(39000,65,39003,"minecraft:stone");
+  fk.view={x:0,y:-0.3,z:0.95}; const w1=brk(fk,39000,64,39003); run(2); const w2=brk(fk,39000,64,39003); run(2);
+  expect(w1.cancel && w2.cancel && logs.some(l=>l.includes("BedFucker failed nuker [BETA] (through walls: broke red bed hidden behind stone)")), "Nuker through walls: breaking a bed hidden behind stone is cancelled and flagged [BETA]");
+  // the block right in front of you, a block you see over a 1-block wall, and digging down
+  const mk=(name,x)=>{ const p=makePlayer(name); join(p); p.location={x:x+0.5,y:64,z:39100.5}; run(45); return p; };
+  const m1=mk("HonestMiner",39100); setBlock(39100,64,39101,"minecraft:dirt"); m1.view={x:0,y:-0.5,z:0.85}; const o1=brk(m1,39100,64,39101,"minecraft:dirt");
+  const m2=mk("WallLooker",39110); setBlock(39110,64,39102,"minecraft:stone"); setBlock(39110,65,39103,"minecraft:oak_log"); m2.view={x:0,y:0,z:1}; const o2=brk(m2,39110,65,39103,"minecraft:oak_log");
+  const m3=mk("DigDown",39120); m3.view={x:0,y:-1,z:0}; const o3=brk(m3,39120,63,39100,"minecraft:stone");
+  expect(!o1.cancel && !o2.cancel && !o3.cancel && !logs.some(l=>/(HonestMiner|WallLooker|DigDown) failed/.test(l)), "breaking blocks you can see (in front, over a wall, under your feet) is fine");
+  const mn=m1; leave(m2); leave(m3);
+  leave(fk); leave(mn);
+  // the world host can't be kicked: say so once a minute, never "was kicked", no kick in their history
+  const hk=makePlayer("HostKick"); kickFails.add("HostKick"); join(hk); run(45);
+  const { flag } = await import("../scripts/core/utils.js");
+  for(let i=0;i<5;i++){ flag(hk,"fastBreak","coal ore in 0.05s, needs 4.50s",20); run(2); }
+  const kickedMsgs=logs.filter(l=>l.includes("HostKick was kicked for")).length;
+  const cant=[...staff.msgs,...logs].filter(m=>m.includes("HostKick§7 couldn't be kicked for fastBreak")).length;
+  expect(kickedMsgs===0 && cant===1, "world host over the kick VL: says 'couldn't be kicked' once, never 'was kicked'");
+  const { historyOf } = await import("../scripts/moderation/history.js");
+  expect(!(historyOf(hk.id)?.punishments??[]).some(x=>x.type==="kick"), "a failed kick isn't added to their history");
+  leave(hk);
+}
 // ── NoFall
 {
   const fall=(p,{hurt=false,from=75}={})=>{ const bx=Math.floor(p.location.x), bz=Math.floor(p.location.z); setBlock(bx,from-1,bz,"minecraft:stone"); p.location={x:p.location.x,y:from,z:p.location.z}; join(p); run(45); setBlock(bx,from-1,bz,"minecraft:air"); p.isOnGround=false; run(1);

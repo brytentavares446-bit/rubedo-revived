@@ -269,13 +269,15 @@ export function wildcard(pattern, text) {
  * @param {Player} player
  * @param {string[]} message
  * @param {() => void} [onFail] called if the kick fails (e.g. world host)
+ * @param {() => void} [onOk] called once they've been kicked
  */
-export function kick(player, message = [], onFail) {
+export function kick(player, message = [], onFail, onOk) {
   system.run(() => {
     const name = player.name.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     try {
       const res = world.getDimension("overworld").runCommand(`kick "${name}" §r\n${message.join("\n")}`);
       if (res.successCount === 0) onFail?.();
+      else onOk?.();
     } catch {
       onFail?.();
     }
