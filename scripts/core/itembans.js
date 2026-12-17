@@ -30,6 +30,48 @@ export function defaultBanned(typeId) {
   return BANNED_ITEMS.some((p) => wildcard(p, typeId));
 }
 
+/**
+ * A region's own banned items: sync (the world's bans count there too, on by
+ * default), allowed (world bans let through there only), banned (extra, there only).
+ * @typedef {{sync: boolean, allowed: string[], banned: string[]}} RegionItems
+ */
+/** @type {((player: import("@minecraft/server").Player) => RegionItems | undefined) | undefined} */
+let regionItemsOf;
+/** @type {(() => RegionItems[]) | undefined} */
+let allRegionItems;
+/**
+ * region.js tells us about regions' banned items
+ * @param {(player: import("@minecraft/server").Player) => RegionItems | undefined} at @param {() => RegionItems[]} all
+ */
+export function setRegionItemResolver(at, all) {
+  regionItemsOf = at;
+  allRegionItems = all;
+}
+
+/**
+ * Is this item banned for this player where they are? Inside a region its own
+ * list counts (plus the world's, when synced and not allowed there).
+ * @param {string} typeId @param {import("@minecraft/server").Player} [player]
+ */
+export function isItemBannedFor(typeId, player) {
+  let r;
+  try {
+    if (player) r = regionItemsOf?.(player);
+  } catch {}
+  if (!r) return isItemBanned(typeId);
+  if (r.banned.some((p) => wildcard(p, typeId))) return true;
+  return r.sync && isItemBanned(typeId) && !r.allowed.some((p) => wildcard(p, typeId));
+}
+
+/** Banned in the world but allowed in some region (taken away outside it, not flagged) @param {string} typeId */
+export function allowedInARegion(typeId) {
+  try {
+    return (allRegionItems?.() ?? []).some((r) => !r.sync || r.allowed.some((p) => wildcard(p, typeId)));
+  } catch {
+    return false;
+  }
+}
+
 /** @param {string} typeId */
 export function isItemBanned(typeId) {
   if (read("items.banned").some((p) => wildcard(p, typeId))) return true;

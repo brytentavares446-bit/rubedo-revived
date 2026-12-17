@@ -2,6 +2,7 @@ import { world, system, Player, BlockTypes } from "@minecraft/server";
 import { DEFAULT_REGION_PERMISSIONS } from "../config.js";
 import { db_regions } from "../core/db.js";
 import { isTrusted, isValid, setRegionPvpResolver } from "../core/utils.js";
+import { setRegionItemResolver, normalizeId } from "../core/itembans.js";
 import { ignoreMove } from "../modules/movement.js";
 import { BETA } from "../core/beta.js";
 
@@ -13,7 +14,7 @@ import { BETA } from "../core/beta.js";
  * can always build. Manage them in Rubedo Settings → Regions or -region.
  */
 
-/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed", antiGrief?: Record<string, {explode?: boolean, breakBlocks?: boolean}>}} RegionData */
+/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed", antiGrief?: Record<string, {explode?: boolean, breakBlocks?: boolean}>, items?: {sync?: boolean, allowed?: string[], banned?: string[]}}} RegionData */
 
 /**
  * A region's explosion rule for one exploding thing. Regions are protected by
@@ -115,6 +116,34 @@ export function setRegionPvpMode(region, mode) {
   forget();
 }
 setRegionPvpResolver((player) => regionAt(player.location, player.dimension.id)?.pvpMode);
+
+/** A region's banned items (synced with the world's by default) @param {RegionData} r */
+export function regionItems(r) {
+  return { sync: r.items?.sync ?? true, allowed: r.items?.allowed ?? [], banned: r.items?.banned ?? [] };
+}
+/**
+ * Change a region's banned items. @param {RegionData} region
+ * @param {{sync?: boolean, allow?: string, unallow?: string, ban?: string, unban?: string}} change
+ */
+export function setRegionItems(region, change) {
+  const cur = regionItems(region);
+  const id = (/** @type {string} */ x) => (x.includes("*") ? x.toLowerCase() : normalizeId(x));
+  if (change.sync !== undefined) cur.sync = change.sync;
+  if (change.allow) cur.allowed = [...new Set([...cur.allowed, id(change.allow)])];
+  if (change.unallow) cur.allowed = cur.allowed.filter((x) => x !== id(/** @type {string} */ (change.unallow)));
+  if (change.ban) cur.banned = [...new Set([...cur.banned, id(change.ban)])];
+  if (change.unban) cur.banned = cur.banned.filter((x) => x !== id(/** @type {string} */ (change.unban)));
+  region.items = cur;
+  db_regions.set(region.key, region);
+  forget();
+}
+setRegionItemResolver(
+  (player) => {
+    const r = regionAtCached(player.location, player.dimension.id);
+    return r ? regionItems(r) : undefined;
+  },
+  () => cachedRegions().map(regionItems),
+);
 
 /** @param {RegionData} region @param {string} key @param {boolean} value */
 export function setRegionPermission(region, key, value) {

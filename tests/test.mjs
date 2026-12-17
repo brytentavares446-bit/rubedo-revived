@@ -87,8 +87,9 @@ cmd("unfreeze",staff,[bob]); run(1);
 expect(bob.inputPermissions.isPermissionCategoryEnabled(2)===true, "unfreeze restores movement");
 
 // ── regions
-cmd("regionadd",staff,-10,-10,10,10,"Spawn"); run(1);
-expect(cmd("regionlist",staff).message.includes("Spawn"), "region created + listed");
+expect(cmd("regionadd",staff,-10,-10,10,10,"Nope").status===1, "Staff can't make regions with the command (Admins and up, like the menu)");
+cmd("regionadd",op,-10,-10,10,10,"Spawn"); run(1);
+expect(cmd("regionlist",staff).message.includes("Spawn") && !cmd("regionlist",staff).message.includes("Nope"), "region created + listed");
 let e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:stone",location:{x:2,y:63,z:2},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
 expect(e.cancel, "non-staff can't break blocks in region");
 bob.location={x:14.5,y:64,z:0.5}; e=world.beforeEvents.playerBreakBlock.fire({player:bob,block:{typeId:"minecraft:stone",location:{x:15,y:63,z:1},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
@@ -96,8 +97,8 @@ expect(!e.cancel, "breaking outside region allowed"); bob.location={x:0.5,y:64,z
 const ib=(id,x=1)=>world.beforeEvents.playerInteractWithBlock.fire({player:bob,block:{typeId:id,location:{x,y:64,z:1},dimension:{id:"minecraft:overworld"}},isFirstEvent:true,cancel:false}).cancel;
 expect(!ib("minecraft:oak_door") && !ib("minecraft:chest") && ib("minecraft:stone"), "doors/chests usable, placing blocked in region");
 bob.location={x:1.5,y:64,z:1.5};
-cmd("regionperm",staff,"openContainers",false); run(1);
-staff.location={x:1.5,y:64,z:1.5}; cmd("regionperm",staff,"openContainers",false); run(1);
+cmd("regionperm",op,"openContainers",false); run(1);
+{ const ol=op.location; op.location={x:1.5,y:64,z:1.5}; cmd("regionperm",op,"openContainers",false); run(1); op.location=ol; }
 expect(ib("minecraft:chest"), "regionperm openContainers=false blocks chests");
 const blocksX=[{location:{x:1,y:64,z:1}},{location:{x:40,y:64,z:40}}]; let kept;
 world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocksX,setImpactedBlocks(b){kept=b}});
@@ -449,13 +450,15 @@ if (BETA_MODE) {
   chat(staff,"-ban"); run(1); expect(last(staff).includes("Missing <player>") && last(staff).includes("Usage"), "missing args show usage");
   chat(staff,"-ban Nobody"); run(1); expect(last(staff).includes("not online"), "unknown player reported");
   // region via original sub-command syntax
-  staff.location={x:200.5,y:64,z:200.5};
-  chat(staff,"-region add 190 190 210 210 Arena"); run(2);
-  expect(last(staff).includes("Created region") && last(staff).includes("Arena"), "-region add (original syntax) works");
-  chat(staff,"-region permission set pvp true"); run(2);
-  expect(last(staff).includes("pvp to true"), "-region permission set (original syntax) works");
-  chat(staff,"-region permission set pvp maybe"); run(1);
-  expect(last(staff).includes("true or false"), "bad boolean rejected");
+  chat(staff,"-region add 190 190 210 210 Nope"); run(2);
+  expect(!last(staff).includes("Created region"), "Staff can't use -region add (Admins and up)");
+  { const ol=op.location; op.location={x:200.5,y:64,z:200.5};
+  chat(op,"-region add 190 190 210 210 Arena"); run(2);
+  expect(last(op).includes("Created region") && last(op).includes("Arena"), "-region add (original syntax) works");
+  chat(op,"-region permission set pvp true"); run(2);
+  expect(last(op).includes("pvp to true"), "-region permission set (original syntax) works");
+  chat(op,"-region permission set pvp maybe"); run(1);
+  expect(last(op).includes("true or false"), "bad boolean rejected"); op.location=ol; }
   // mute
   chat(staff,"-mute Bob 5 minutes spamming"); run(2);
   c=chat(bob,"hello everyone"); run(1);
@@ -1824,6 +1827,7 @@ if (!BETA_MODE) {
   { const tntIn={typeId:"minecraft:tnt",location:{x:8005,y:64,z:8005},isValid:true,remove(){this.gone=true}};
     let ev=world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},source:tntIn,getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b},cancel:false}); run(2);
     expect(ev.cancel && tntIn.gone, "a region is protected by default: TNT inside doesn't explode at all (it just disappears)");
+    expect(page2.buttons.some(b=>b.text.includes("Banned Items") && b.text.includes("Synced with the world")), "each region has a Banned Items button, synced with the world by default");
     const exPage=(await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions")))[3];
     expect(exPage.title.startsWith("Explosions") && exPage.buttons.length===8 && exPage.buttons[3].text.includes("TNT") && exPage.buttons[3].icon==="textures/blocks/tnt_side", "the region's Explosions page lists every exploding thing with its picture");
     await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions"),3,0); // TNT: explode on
@@ -2080,6 +2084,33 @@ if (!BETA_MODE) {
   setBlock(37100,64,37101,"minecraft:stone"); const n2=hitZ(ok); run(5);
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
+}
+// ── Banned items per region: synced with the world's, allow or ban there only
+{
+  const { banItem, unbanItem, isItemBanned } = await import("../scripts/core/itembans.js");
+  const { createRegion, setRegionItems, deleteRegion, getRegion } = await import("../scripts/moderation/region.js");
+  const { ItemStack } = await import("@minecraft/server");
+  banItem("minecraft:elytra");
+  const reg=createRegion({x:49000,z:49000},{x:49010,z:49010},"minecraft:overworld","Elytra Park","test"); run(1);
+  const m=makePlayer("ParkGoer"); join(m); m.location={x:49005.5,y:64,z:49005.5}; run(45);
+  const vl0=logs.filter(l=>l.includes("ParkGoer failed")).length;
+  m.inv[0]=new ItemStack("minecraft:elytra"); run(25);
+  expect(!m.inv[0] && logs.filter(l=>l.includes("ParkGoer failed cbe")).length>vl0, "sync is on by default: a world-banned item is banned inside the region too");
+  setRegionItems(getRegion(reg.key),{allow:"elytra"}); run(1);
+  m.inv[0]=new ItemStack("minecraft:elytra"); run(25);
+  expect(m.inv[0]?.typeId==="minecraft:elytra" && isItemBanned("minecraft:elytra"), "allowed in the region: they keep it there, and the world's list doesn't change");
+  const vl1=logs.filter(l=>l.includes("ParkGoer failed")).length;
+  m.location={x:49100.5,y:64,z:49100.5}; run(25);
+  expect(!m.inv[0] && logs.filter(l=>l.includes("ParkGoer failed")).length===vl1 && m.msgs.some(x=>x.includes("only allowed in some regions")), "taking it out of the region: it's taken away, but they aren't flagged");
+  setRegionItems(getRegion(reg.key),{ban:"minecraft:spyglass"}); run(1);
+  m.inv[1]=new ItemStack("minecraft:spyglass"); run(25);
+  expect(m.inv[1]?.typeId==="minecraft:spyglass", "an item banned only in the region is fine outside it");
+  m.location={x:49005.5,y:64,z:49005.5}; run(25);
+  expect(!m.inv[1] && !isItemBanned("minecraft:spyglass"), "…and taken inside it");
+  banItem("minecraft:trident"); setRegionItems(getRegion(reg.key),{sync:false}); run(1);
+  m.inv[2]=new ItemStack("minecraft:trident"); run(25);
+  expect(m.inv[2]?.typeId==="minecraft:trident", "sync off: new world bans don't carry into the region");
+  unbanItem("minecraft:elytra"); unbanItem("minecraft:trident"); deleteRegion(reg.key); leave(m);
 }
 // ── Anti-Grief: explode / break blocks per exploding thing, block lists, regions, explosives for Admins only
 {

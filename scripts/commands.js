@@ -783,6 +783,7 @@ export const COMMANDS = [
   {
     name: "regionadd",
     aliases: ["region add"],
+    opOnly: true, // Admins and up, like Rubedo Settings → Regions
     description: "Add a protection region (full height, x/z corners)",
     mandatory: [["from_x", T.Integer], ["from_z", T.Integer], ["to_x", T.Integer], ["to_z", T.Integer]],
     optional: [["name", T.String]],
@@ -798,6 +799,7 @@ export const COMMANDS = [
   {
     name: "regionremove",
     aliases: ["region remove"],
+    opOnly: true,
     description: "Remove the region you're standing in",
     run: (origin) => {
       const p = senderOf(origin);
@@ -824,6 +826,7 @@ export const COMMANDS = [
   {
     name: "regionperm",
     aliases: ["region permission set", "region perm"],
+    opOnly: true,
     description: "Set a permission on the region you're standing in",
     mandatory: [["rubedo:regionpermission", T.Enum], ["value", T.Boolean]],
     run: (origin, key, value) => {

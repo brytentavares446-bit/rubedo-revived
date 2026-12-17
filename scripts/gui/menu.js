@@ -20,7 +20,7 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
-import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, regionExplosionRule, setRegionExplosionRule, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
+import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, regionExplosionRule, setRegionExplosionRule, regionItems, setRegionItems, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
 import { EXPLOSION_SOURCES, blockList } from "../moderation/antigrief.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect, spamMutesOf, spamMutesSticky, resetSpamMutes } from "../moderation/history.js";
@@ -1021,6 +1021,73 @@ function openBlockList(player, which) {
   menu(player, title, `${body}\n§7${ids.length} block${ids.length === 1 ? "" : "s"}. Tap one to remove it.`, buttons);
 }
 
+/** A picture for an item ID (blocks have theirs under textures/blocks) @param {string} id */
+function itemIcon(id) {
+  const n = id.replace("minecraft:", "");
+  if (n.includes("*")) return "textures/items/spawn_egg";
+  const b = blockIcon(id);
+  return b === `textures/blocks/${n}` ? `textures/items/${n}` : b;
+}
+
+/**
+ * A region's banned items: synced with the world's (on by default; a world
+ * ban counts here too unless allowed here), plus its own extra bans. Changing
+ * them here never changes the world's list. @param {Player} player @param {string} key
+ */
+function openRegionItems(player, key) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const r = getRegion(key);
+  if (!r) return openRegions(player);
+  const it = regionItems(r);
+  /** @param {Parameters<typeof setRegionItems>[1]} change @param {string} what */
+  const change = (change, what) => {
+    const cur = getRegion(key);
+    if (!cur || !isAdmin(player)) return openRegions(player);
+    setRegionItems(cur, change);
+    logAction(player.name, `region "${cur.name}": ${what}`);
+    openRegionItems(player, key);
+  };
+  /** @param {string} raw */
+  const banHere = (raw) => {
+    const t = raw.trim();
+    if (!/^[a-z0-9_:.*-]+$/i.test(t)) return tell(player, `§c"${t}" isn't an item ID. Use letters, numbers and _ like §fdiamond_sword`);
+    change({ ban: t }, `banned ${t} here`);
+  };
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [
+    [`${it.sync ? "§aSync with the world: on" : "§cSync with the world: off"}\n§8${it.sync ? "World bans count here too" : "Only this region's list counts"}`, "textures/items/compass_item", () => change({ sync: !it.sync }, `sync with the world's banned items ${!it.sync ? "on" : "off"}`)],
+    ["§2+ Ban an item here\n§8Type its name", "textures/items/sign", () => {
+      showForm(player, new ModalFormData().title(`Ban an item in ${r.name}`).textField("Item ID, like §ftnt§r or §fminecraft:elytra§r (* = anything)", "tnt"), (res) => {
+        const t = String(res.formValues?.[0] ?? "").trim();
+        if (t) banHere(t);
+        else openRegionItems(player, key);
+      });
+    }],
+    ["§2+ Ban the item in my hand here", "textures/items/stick", () => {
+      const held = player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex);
+      if (!held) {
+        tell(player, "§cYou're not holding anything");
+        return openRegionItems(player, key);
+      }
+      banHere(held.typeId);
+    }],
+    ...it.banned.map((id) => /** @type {[string, string | undefined, () => void]} */ ([`§c${id.replace("minecraft:", "")}\n§8Banned here only · tap to unban`, itemIcon(id), () => change({ unban: id }, `unbanned ${id} here`)])),
+  ];
+  if (it.sync) {
+    for (const b of allBans()) {
+      const allowedHere = it.allowed.includes(b.id);
+      buttons.push([allowedHere ? `§a${b.id.replace("minecraft:", "")}\n§8World ban, allowed here · tap to ban again` : `§6${b.id.replace("minecraft:", "")}\n§8World ban · tap to allow here only`, itemIcon(b.id), () => change(allowedHere ? { unallow: b.id } : { allow: b.id }, `${allowedHere ? "banned" : "allowed"} ${b.id} here (world ban)`)]);
+    }
+  }
+  buttons.push([BACK, "textures/items/arrow", () => openRegion(player, key)]);
+  menu(player, `Banned Items · ${r.name}`, [
+    `§7Items members can't have inside §f${r.name}§7 (Staff and up keep theirs).`,
+    `§7Sync with the world (§fon by default§7): the world's Banned Items count here too, new ones included. Tap one to allow it here only; the world's list doesn't change.`,
+    "§7You can also ban extra items just for this region.",
+    "§8Taking an item that's only allowed here out of the region: it's taken away, but they aren't flagged.",
+  ].join("\n"), buttons);
+}
+
 /** A region's own explosion switches (protected by default) @param {Player} player @param {string} key */
 function openRegionExplosions(player, key) {
   if (!isAdmin(player)) return openSettingsMenu(player);
@@ -1310,6 +1377,10 @@ function openRegion(player, key) {
       openRegion(player, key);
     }]);
   });
+  {
+    const it = regionItems(r);
+    buttons.push([`Banned Items\n§8${it.sync ? "Synced with the world" : "Not synced"} · ${it.banned.length} extra · ${it.allowed.length} allowed`, "textures/items/nether_star", () => openRegionItems(player, key)]);
+  }
   buttons.push([`Explosions\n§8${EXPLOSION_SOURCES.filter(([k]) => regionExplosionRule(r, k).explode).length}/${EXPLOSION_SOURCES.length} can explode here`, "textures/blocks/tnt_side", () => openRegionExplosions(player, key)]);
   // PvP combat control for this region (a PvP arena can be Relaxed)
   const pvpNames = { normal: "§eNormal", relaxed: "§bRelaxed" };

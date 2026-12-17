@@ -196,6 +196,13 @@ From weakest to strongest. You can only punish or change players **below** you.
   blocks break inside), and a region's switches win over the world's inside its border, so
   a TNT arena can allow TNT even when the world blocks it (marked ⚠). Older regions with the
   Explosions switch on keep exploding and breaking blocks.
+  **Banned Items per region**: each region has a **Banned Items** page. **Sync with the world**
+  is on by default: the world's Banned Items (new ones too) count inside the region. Tap one
+  to **allow it there only**, or ban **extra items** just for that region; the world's list
+  never changes. Turn sync off and new world bans don't carry into that region. Taking an
+  item that's only allowed in a region out of it: it's taken away, but not flagged.
+  **Region commands are Admins and up** (`-region add`, `-region remove`,
+  `-region permission set`), like Rubedo Settings → Regions. Staff can still list regions.
   **PvP combat control** (new Nerd Settings page): **Normal** (default) or **Relaxed**.
   Relaxed only catches obvious hackers: hit reach 5.5 blocks against players (4.5 on
   Normal), KillAura angle 140° and 4 targets (100° and 3), 25 clicks a second (20),
