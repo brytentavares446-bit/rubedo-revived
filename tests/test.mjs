@@ -141,26 +141,35 @@ expect(e.cancel, "breaking bedrock cancelled");
 { const { MODULES } = await import("../scripts/config.js");
   expect(MODULES.nuker.action==="ban" && !MODULES.nuker.banMinutes, "nuker bans (forever) by default, it's too dangerous for a kick"); }
 
-// ── first-time setup (/function rubedo/start)
+// ── welcome + self-check (no /function rubedo/start needed)
 {
   const { isSetUp } = await import("../scripts/core/setup.js");
-  expect(!isSetUp() && op.msgs.some(m=>m.includes("Run §f/function rubedo/start")), "before setup, operators are reminded to run /function rubedo/start");
-  expect(!bob.msgs.some(m=>m.includes("rubedo/start")), "normal players don't get the setup reminder");
+  const all=op.msgs.join("\n");
+  expect(isSetUp() && all.includes("Worlds") && all.includes("Realms") && all.includes("Servers") && !all.includes("Run §f/function rubedo/start"), "no extra step: the first operator to join gets the welcome by itself (no 'run /function rubedo/start' reminder)");
+  expect(op.msgs.some(m=>m.includes("Self-check: 1 problem") && m.includes("Nobody is Owner yet") && m.includes("/function rubedo/op")), "the self-check runs by itself when an Owner/Admin joins (here: ⚠ nobody is Owner yet → /function rubedo/op)");
+  expect(!bob.msgs.some(m=>m.includes("Self-check")) && !bob.msgs.some(m=>m.includes("Worlds, Realms")), "members don't get the welcome or the self-check");
+  const n0=op.msgs.length; run(200);
+  expect(!op.msgs.slice(n0).some(m=>m.includes("Self-check")), "it's shown once per session, not repeated");
   const before=op.msgs.length;
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:op});
-  run(15*3);
+  run(15*4);
   const mid=op.msgs.slice(before);
-  expect(mid.some(m=>m.includes("Unpacking Rubedo Revived")) && !isSetUp(), "setup unpacks step by step");
-  run(15*5);
+  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")), "/function rubedo/start runs the self-check with a progress bar: each step is a real check");
+  run(15*12);
   const out=op.msgs.slice(before).join("\n");
-  expect(out.includes("Protection active") && out.includes("Worlds") && out.includes("Realms") && out.includes("Servers") && out.includes("/function rubedo/op"), "setup ends with the welcome message: Worlds, Realms and Servers + next steps");
-  expect(isSetUp(), "setup is remembered in the world");
-  const after=makePlayer("LateOp",{playerPermissionLevel:2}); join(after); run(3);
-  expect(!after.msgs.some(m=>m.includes("rubedo/start")), "no reminder once it's set up");
+  expect(out.includes("all checks passed") && out.includes("Resource pack") && out.includes("chest GUI"), "…ends with the result; the resource pack can't be checked, so it explains how to check it yourself");
   const n=op.msgs.length; run(60);
-  expect(op.msgs.length===n, "the setup stops after one run (no repeating messages)");
+  expect(op.msgs.length===n, "it stops after one run (no repeating messages)");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start"});
-  expect(logs.some(l=>l.includes("set up from the console")), "console can run it too");
+  expect(logs.some(l=>l.includes("set up from the console")) && logs.some(l=>l.includes("Self-check")), "console: the self-check result is in the server log");
+  // a problem shows as a warning with how to fix it
+  const { runChecks, summary } = await import("../scripts/core/selfcheck.js");
+  const { db_settings } = await import("../scripts/core/db.js");
+  db_settings.set("module.nuker", false);
+  const c=runChecks();
+  expect(summary(c).includes("1 problem") && c.some(x=>x.status==="warn" && x.name==="Anti-cheat" && x.fix.includes("Auto Mod")), "nuker off → ⚠ 1 problem, with how to fix it");
+  db_settings.delete("module.nuker");
+  expect(c.some(x=>x.name==="Pack items" && x.status==="ok") && c.some(x=>x.name==="Saving" && x.status==="ok") && c.some(x=>x.name==="Owner" && x.status==="ok"), "it really checks saving, the pack's items and the Owner");
 }
 
 // ── cbe
@@ -1480,6 +1489,19 @@ if (!BETA_MODE) {
   const realNow=Date.now; Date.now=()=>realNow()+2*3600_000; vein(xr,10,300); Date.now=realNow;
   expect(!hist.suspectOf(xr.id), "diamonds older than 1.5 hours don't count");
   ores.setOreAlerts(false); leave(xr);
+}
+
+// ── Self-check in Rubedo Settings (Admins and up)
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const mm=(await via(op))[0];
+  const si=btn(mm,"Self-check");
+  expect(si>=0 && mm.buttons[si].icon==="textures/items/spyglass", "Rubedo Settings has Self-check (spyglass) for admins");
+  expect(btn((await via(staff))[0],"Self-check")<0, "staff don't see it");
+  const sc=(await via(op,si))[1];
+  expect(sc.title==="Self-check" && sc.body.includes("Commands") && sc.body.includes("Saving") && sc.body.includes("Resource pack") && btn(sc,"Run again")>=0, "the Self-check page lists every check, with Run again");
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

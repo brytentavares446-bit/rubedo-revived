@@ -19,6 +19,7 @@ import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurv
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
+import { runChecks, reportLines, summary } from "../core/selfcheck.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
@@ -107,6 +108,7 @@ export function openSettingsMenu(player) {
   buttons.push([`Admin Log\n§8What staff did (${adminLog().length})`, "textures/items/book_written", () => openAdminLog(player)]);
   buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
+  if (admin) buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -926,6 +928,18 @@ function removeSuspect(player, id, back) {
     alertStaff(`§e${player.name}§7 removed the X-RAY SUSPECT mark from §f${name}`);
   }
   back();
+}
+
+// ── Self-check ───────────────────────────────────────────────────────
+
+/** Rubedo checks itself (Admins and up). @param {Player} player */
+function openSelfCheck(player) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const checks = runChecks();
+  menu(player, "Self-check", [`${summary(checks)}`, "", ...reportLines(checks)].join("\n"), [
+    ["Run again", "textures/items/spyglass", () => openSelfCheck(player)],
+    [BACK, "textures/items/arrow", () => openSettingsMenu(player)],
+  ]);
 }
 
 // ── Admin Log ────────────────────────────────────────────────────────

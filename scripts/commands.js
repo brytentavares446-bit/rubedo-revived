@@ -20,6 +20,7 @@ import { reportDuplicate } from "./core/instance.js";
 import { setWhitelist, whitelistBlocked, listWhitelist, WL_KINDS } from "./moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf, jailed } from "./moderation/skyjail.js";
 import { addPunishment } from "./moderation/history.js";
+import { setRegistration } from "./core/selfcheck.js";
 import { logAction, adminLog, actionsBy } from "./core/adminlog.js";
 import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
@@ -992,7 +993,11 @@ function helpText(origin, arg) {
 }
 
 // ── Slash command registration ──────────────────────────────────────
+/** How command registration went, for the self-check */
+export const REGISTRATION = { done: false, ok: 0, failed: /** @type {string[]} */ ([]) };
+
 system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
+  REGISTRATION.done = true;
   for (const [name, values] of Object.entries(ENUMS)) {
     try {
       reg.registerEnum(name, values);
@@ -1003,11 +1008,14 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   for (const cmd of COMMANDS) {
     try {
       registerOne(reg, cmd);
+      REGISTRATION.ok++;
     } catch (e) {
+      REGISTRATION.failed.push(cmd.name);
       reportDuplicate(`a pack that already registered /rubedo:${cmd.name}`);
       console.warn(`[Rubedo] could not register /rubedo:${cmd.name}: ${e}`);
     }
   }
+  setRegistration(REGISTRATION, COMMANDS.length);
 });
 
 /** @param {import("@minecraft/server").CustomCommandRegistry} reg @param {Cmd} cmd */

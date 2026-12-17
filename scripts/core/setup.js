@@ -1,24 +1,24 @@
 import { world, system } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
-import { VERSION, MODULES } from "../config.js";
+import { VERSION } from "../config.js";
 import { db_settings } from "./db.js";
 import { BETA } from "./beta.js";
-import { isOperator, isAdmin, moduleOn } from "./utils.js";
-import { allBans } from "./itembans.js";
+import { isOperator, isAdmin } from "./utils.js";
+import { runChecks, reportLines, summary } from "./selfcheck.js";
 
 /*
 |--------------------------------------------------------------------------
-| First-time setup: /function rubedo/start
+| Welcome + /function rubedo/start
 |--------------------------------------------------------------------------
-| Like installing an antivirus: a progress bar "unpacks" Rubedo step by step
-| (it really checks each part), then a welcome message explains what Rubedo
-| does and what to do next. It can be run again any time. Until someone has
-| run it, operators get a reminder when they join.
+| No extra step: the first time an Owner, Admin or operator joins, they get
+| the welcome message (what Rubedo does, what to do next), and the self-check
+| (core/selfcheck.js) runs by itself. /function rubedo/start runs the
+| self-check now, with a progress bar where every step is a real check.
 */
 
 const KEY = "setup";
 
-/** Has /function rubedo/start been run in this world? */
+/** Has the welcome been shown in this world? */
 export function isSetUp() {
   return !!db_settings.get(KEY);
 }
@@ -29,21 +29,11 @@ function bar(pct) {
   return `§a${"■".repeat(full)}§8${"■".repeat(10 - full)} §f${pct}%`;
 }
 
-/** Each step: progress, what it says. They run in order, one every ~0.75 s. @returns {[number, string][]} */
+/** Each step is a real self-check: progress, its line. @returns {[number, string][]} */
 function steps() {
-  const modules = Object.keys(MODULES);
-  const on = modules.filter((m) => moduleOn(/** @type {any} */ (m))).length;
-  const betaOn = Object.values(BETA).filter(Boolean).length;
-  const players = world.getPlayers().length;
-  return [
-    [10, `Unpacking Rubedo Revived v${VERSION}`],
-    [25, `Loading ${modules.length} anti-cheat checks (${on} on)`],
-    [40, BETA.chat ? `Beta build: ${betaOn}/6 beta features active` : `Normal build: no experiments needed (${betaOn} extra features)`],
-    [55, `Loading the banned items list (${allBans().length} entries)`],
-    [70, "Protecting inventories, ender chests and armor"],
-    [85, `Scanning ${players} online player${players === 1 ? "" : "s"}`],
-    [100, "Protection active"],
-  ];
+  const checks = runChecks();
+  const icon = { ok: "§a✔", warn: "§c⚠", info: "§b•" };
+  return checks.map((c, i) => [Math.round(((i + 1) / checks.length) * 100), `${icon[c.status]} §f${c.name}: §7${c.text}${c.fix ? `\n   §8→ ${c.status === "warn" ? "§e" : "§7"}${c.fix}` : ""}`]);
 }
 
 /** The message shown when it's done. @param {Player} player */
@@ -82,14 +72,14 @@ export function runSetup(player) {
   try {
     player.playSound("random.click");
   } catch {}
-  player.sendMessage("§l§4[§cRubedo§4]§r §7Starting setup...");
+  player.sendMessage("§l§4[§cRubedo§4]§r §7Running the self-check...");
   const id = system.runInterval(() => {
     if (!player.isValid) return system.clearRun(id);
     const [pct, text] = list[i];
     try {
-      player.onScreenDisplay.setActionBar(`§cRubedo §8| ${bar(pct)} §7${text}`);
+      player.onScreenDisplay.setActionBar(`§cRubedo §8| ${bar(pct)} §7Checking…`);
     } catch {}
-    player.sendMessage(`§8[${pct === 100 ? "§a✔" : "§e…"}§8] §7${text}`);
+    player.sendMessage(`§8[${pct}%] ${text}`);
     if (++i < list.length) return;
     system.clearRun(id);
     const first = !isSetUp();
@@ -98,8 +88,10 @@ export function runSetup(player) {
       player.onScreenDisplay.setTitle("§cRubedo §7Revived", { subtitle: "§aProtection active", fadeInDuration: 10, stayDuration: 60, fadeOutDuration: 20 });
       player.playSound("random.levelup");
     } catch {}
-    welcome(player);
-    console.warn(`[Rubedo] Setup ${first ? "completed" : "run again"} by ${player.name}`);
+    if (first) welcome(player);
+    const checks = runChecks();
+    player.sendMessage(`${summary(checks)}${checks.some((c) => c.status === "warn") ? "\n" + reportLines(checks.filter((c) => c.status === "warn")).join("\n") : ""}`);
+    console.warn(`[Rubedo] Self-check run by ${player.name}: ${summary(checks).replace(/§./g, "")}`);
   }, 15);
 }
 
@@ -112,10 +104,13 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   console.warn(`[Rubedo] Rubedo Revived v${VERSION} set up from the console. Protects Worlds, Realms and Servers.`);
 });
 
-// Until it's been set up, remind operators when they join
+// No extra step needed: the first time an Owner, Admin or operator joins,
+// they get the welcome message once (the self-check runs by itself too).
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   if (!initialSpawn || isSetUp() || !(isOperator(player) || isAdmin(player))) return;
   system.runTimeout(() => {
-    if (player.isValid && !isSetUp()) player.sendMessage("§l§4[§cRubedo§4]§r §eRubedo Revived is installed! Run §f/function rubedo/start §eto finish setting it up.");
+    if (!player.isValid || isSetUp()) return;
+    db_settings.set(KEY, { by: player.name, date: Date.now(), version: VERSION, auto: true });
+    welcome(player);
   }, 60);
 });

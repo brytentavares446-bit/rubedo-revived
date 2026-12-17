@@ -60,3 +60,4 @@ export function makePlayer(name,opts={}){const inv=new Array(36).fill(undefined)
 export function leave(p){players.splice(players.indexOf(p),1); world.afterEvents.playerLeave.fire({playerId:p.id,playerName:p.name})}
 export function setReadOnly(v){readOnly=v}
 export class Container{}
+export const ItemTypes={get(id){return id==="rubedo:gui"||id.startsWith("minecraft:")?{id}:undefined}};
