@@ -48,6 +48,8 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   survival (no punishment, the world or server may have done it). Getting creative or
   spectator **after** joining is cancelled and **bans** them (1 hour by default). To give
   someone creative, use Rubedo Settings → Players → Gamemode: it whitelists them.
+  **Don't use `/gamemode creative` on members:** Rubedo can't tell who ran it and bans
+  them (see [Giving someone creative](#️-giving-someone-creative-use-the-menu-not-gamemode)).
   Fixed a red `InvalidEntityError` in the server log when players join a server.
   **Step 1 / Step 2:** like the original Rubedo, **nothing works until an operator runs
   `/function rubedo/start`** (Step 1): not the anti-cheat, Rubedo Settings, the GUI or the
@@ -554,6 +556,22 @@ Tap a player for their options. You only see the ones you're allowed to use on t
 | **Gamemode** | Admins and up | Survival, Creative, Adventure, Spectator. Creative/spectator **whitelist them automatically** (fly + gamemode) until they're set back to survival or adventure |
 | **Whitelist** | Admins and up | Auto, Full (asks first) or Off |
 | **Wipe ender chest** | Admins and up | Asks first. Also on the chest GUI's ender chest page |
+
+### ⚠️ Giving someone creative: use the menu, not `/gamemode`
+
+Members aren't allowed in creative or spectator unless they're whitelisted:
+
+* **Joining** in creative or spectator: Rubedo quietly puts them in **survival**. No punishment.
+* Getting creative or spectator **after joining**: it's cancelled and they're **banned** (1 hour by default).
+
+Minecraft doesn't tell add-ons **who** ran a command, so if an operator types the normal
+**`/gamemode creative SomeMember`**, Rubedo can't tell it apart from a hack and **that member
+gets banned**. To give a member creative, use **Rubedo Settings → Players → their name →
+Gamemode**. It whitelists them for the **fly and gamemode checks only** (every other check
+still works), so they can stay in creative, even after rejoining, until you set them back
+to survival or adventure. Someone who already had creative before Rubedo was set up is put
+in survival on their next join; give it back once from the menu. Staff, Admins and the
+Owner aren't affected. To turn the rule off completely: Anti-Cheat Settings → **gamemode**.
 
 ### ⚠️ Whitelist safety
 
