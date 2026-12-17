@@ -35,6 +35,7 @@ import "./modules/place.js";
 import "./modules/cheststeal.js";
 import "./modules/reach.js";
 import "./modules/combat.js";
+import "./modules/vehicle.js";
 
 // Detect a second Rubedo pack in the same world
 import "./core/instance.js";

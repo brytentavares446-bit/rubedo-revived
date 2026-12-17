@@ -31,7 +31,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 /**
@@ -442,6 +442,36 @@ function check(player) {
       return fail(player, "fly", `blink: moved ${dist.toFixed(2)} blocks in 1 tick`, s, 2);
     }
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
+
+    // ElytraFly: a real elytra can't climb for long, hover, or go super fast
+    // without a boost (firework, trident, wind charge)
+    if (gliding && !recentLaunch && !inWater) {
+      // a real elytra pulling up trades speed for height: it always slows down
+      const speed3 = Math.hypot(h, dy);
+      const keepsSpeed = speed3 >= (s.glideSpeed ?? 0) - 0.01;
+      s.glideSpeed = speed3;
+      s.glideClimb = dy > 0.05 && keepsSpeed ? (s.glideClimb ?? 0) + 1 : 0;
+      s.glideHover = h < 0.1 && Math.abs(dy) < 0.05 ? (s.glideHover ?? 0) + 1 : 0;
+      s.glideFast = h > M.elytraMaxSpeed ? (s.glideFast ?? 0) + 1 : Math.max(0, (s.glideFast ?? 0) - 1);
+      if (s.glideClimb >= M.elytraClimbTicks) {
+        const secs = (s.glideClimb / 20).toFixed(1);
+        s.glideClimb = 0;
+        return fail(player, "fly", `elytra fly: climbing for ${secs}s without a firework`, s, 2);
+      }
+      if (s.glideHover >= 20) {
+        s.glideHover = 0;
+        return fail(player, "fly", "elytra fly: hovering while gliding", s, 2);
+      }
+      if (s.glideFast >= 5) {
+        s.glideFast = 0;
+        return fail(player, "fly", `elytra fly: ${h.toFixed(2)} blocks a tick without a firework (max ${M.elytraMaxSpeed})`, s, 2);
+      }
+    } else {
+      s.glideSpeed = 0;
+      s.glideClimb = 0;
+      s.glideHover = 0;
+      s.glideFast = 0;
+    }
   }
 
   // Phase / noclip: moving while inside full solid blocks. It only counts if

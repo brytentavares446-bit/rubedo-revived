@@ -143,6 +143,8 @@ export const MODULES = {
   phase: { enabled: true, action: "kick", vl: 20 },
   // Jesus: walking on water or lava. Sets you back, kicked after 20.
   jesus: { enabled: true, action: "kick", vl: 20 },
+  // Vehicle: boat / horse / pig flying, too fast, or walking on water (EntityFly, EntitySpeed, EntityJesus)
+  vehicle: { enabled: true, action: "kick", vl: 20 },
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
@@ -213,6 +215,8 @@ export const MOVEMENT = {
   longTeleport: 64, // a jump this far in 1 tick is a teleport (flagged only with LIVE.catchLongTeleports)
   pearlRadius: 4, // an ender pearl teleport must land this close to where the pearl did
   staffTpRadius: 4, // landing this close to staff or an operator = they /tp'd you (0 = off)
+  elytraClimbTicks: 40, // ElytraFly: ticks climbing while gliding without a boost
+  elytraMaxSpeed: 3.5, // ElytraFly: blocks per tick while gliding without a boost
   phaseTicks: 3, // ticks moving inside solid blocks before it counts as phase
   jesusTicks: 10, // ticks standing on top of water or lava before it counts as Jesus
   noFallBlocks: 8, // falls at least this high must hurt, or it's NoFall
@@ -231,6 +235,17 @@ export const MOVEMENT = {
  */
 export const SCAFFOLD = { maxLookAngle: 70, lookBuffer: 3, maxBridgePerSecond: 10, maxTowerPerSecond: 4 };
 
+/**
+ * Vehicle (riding) checks. Max speed in blocks per tick by what they ride
+ * (boats are fast on ice); airTicks: ticks a vehicle may rise or float in
+ * the air (horse jumps are fine).
+ */
+export const VEHICLE = {
+  speed: { boat: 4, horse: 1.1, donkey: 1.1, mule: 1.1, camel: 1.1, skeleton_horse: 1.1, zombie_horse: 1.1, pig: 0.6, strider: 0.6, minecart: 1.2 },
+  defaultSpeed: 1.5,
+  airTicks: 20,
+};
+
 export const COMBAT = {
   maxEntityReach: 4.5, // eye to hitbox, melee (4.0 blocked real hits in laggy PvP)
   maxBlockReach: 7, // original Rubedo MAX_REACH_LIMIT
@@ -238,6 +253,7 @@ export const COMBAT = {
   maxTargets: 3,
   targetWindowTicks: 5,
   maxCps: 20,
+  velocityBuffer: 3, // Velocity: hits in a row they don't move at all after
 };
 
 /** Anti nuker: a block broken faster than this after the last one is cancelled */
@@ -283,13 +299,14 @@ export const CHEST_STEAL = { maxLookAngle: 75, maxOpensPerSecond: 3, maxStacksPe
 export const BETA_CHECKS = {
   phase: true,
   jesus: true,
-  combat: { part: "GhostHand", detail: "ghosthand:" },
+  combat: { part: "GhostHand and Velocity", detail: ["ghosthand:", "velocity:"] },
+  vehicle: true,
   chestSteal: true,
   place: { part: "Scaffold", detail: "scaffold:" },
   fastBreak: true,
   nuker: { part: "Through walls", detail: "through walls:" },
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
-  fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
+  fly: { part: "Long teleports, NoFall and ElytraFly", detail: ["teleported ", "nofall:", "elytra fly:"] },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
 export function isBetaFlag(module, detail) {

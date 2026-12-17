@@ -1,9 +1,10 @@
-import { world, system } from "@minecraft/server";
+import { world, system, InputPermissionCategory } from "@minecraft/server";
 import { onAttack } from "../core/attack.js";
 import { COMBAT } from "../config.js";
 import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
 import { hitbox } from "./reach.js";
 import { isFullSolid } from "./movement.js";
+import { isFrozen } from "../moderation/freeze.js";
 
 /**
  * Anti KillAura / AutoClicker (new in Rubedo Revived)
@@ -116,3 +117,88 @@ onAttack((player, hitEntity, ctx) => {
 });
 
 world.afterEvents.playerLeave.subscribe(({ playerId }) => state.delete(playerId));
+
+/**
+ * Velocity [BETA] (anti-knockback)
+ * --------------------------------------------------------------------------
+ * A hit always knocks you back a bit (even full netherite only cuts it by
+ * 40%). Anti-knockback hacks don't move AT ALL. After a melee hit we watch
+ * the player for a few ticks; not moving even a tiny bit, COMBAT.velocityBuffer
+ * hits in a row, is flagged. Skipped when a block behind them stops the
+ * knockback, in cobwebs, riding, frozen, or with movement turned off.
+ * --------------------------------------------------------------------------
+ */
+const VELOCITY_TICKS = 6;
+/** @type {Map<string, {from: import("@minecraft/server").Vector3, until: number, moved: number, zeroHits: number, pending: boolean}>} */
+const kb = new Map();
+
+/** Would something stop the knockback? @param {import("@minecraft/server").Player} p @param {import("@minecraft/server").Entity} attacker */
+function knockbackBlocked(p, attacker) {
+  const { x, y, z } = p.location;
+  let dx = x - attacker.location.x,
+    dz = z - attacker.location.z;
+  const len = Math.hypot(dx, dz) || 1;
+  dx /= len;
+  dz /= len;
+  const STOPS = /fence|wall|pane|door|glass|leaves|slab|stairs|bars|web/;
+  for (const h of [0.1, 1.1, 1.7]) {
+    for (const d of [0, 0.7]) {
+      try {
+        const b = p.dimension.getBlock({ x: Math.floor(x + dx * d), y: Math.floor(y + h), z: Math.floor(z + dz * d) });
+        if (!b || b.isAir || b.isLiquid) continue;
+        if (d === 0 && /web/.test(b.typeId)) return true; // stuck in a cobweb
+        if (d > 0 && (isFullSolid(b.typeId) || STOPS.test(b.typeId))) return true;
+      } catch {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
+  if (hurtEntity.typeId !== "minecraft:player" || damageSource.cause !== "entityAttack") return;
+  const attacker = damageSource.damagingEntity;
+  const p = /** @type {import("@minecraft/server").Player} */ (hurtEntity);
+  if (!attacker || !isValid(attacker) || !isValid(p) || !moduleOn("combat") || exempt(p, "combat")) return;
+  const gm = gameModeOf(p);
+  if (gm === "creative" || gm === "spectator") return;
+  let s = kb.get(p.id);
+  if (s?.pending) return; // already watching the last hit
+  try {
+    if (p.getComponent("minecraft:riding")) return;
+    if (p.inputPermissions?.isPermissionCategoryEnabled?.(InputPermissionCategory.Movement) === false) return;
+  } catch {}
+  if (isFrozen(p) || knockbackBlocked(p, attacker)) return;
+  if (!s) kb.set(p.id, (s = { from: { ...p.location }, until: 0, moved: 0, zeroHits: 0, pending: false }));
+  s.from = { ...p.location };
+  s.until = system.currentTick + VELOCITY_TICKS;
+  s.moved = 0;
+  s.pending = true;
+});
+
+system.runInterval(() => {
+  if (!kb.size) return;
+  const now = system.currentTick;
+  for (const [id, s] of kb) {
+    if (!s.pending) continue;
+    const p = world.getPlayers().find((q) => q.id === id);
+    if (!p || !isValid(p)) {
+      kb.delete(id);
+      continue;
+    }
+    const l = p.location;
+    s.moved = Math.max(s.moved, Math.hypot(l.x - s.from.x, l.y - s.from.y, l.z - s.from.z));
+    if (now < s.until) continue;
+    s.pending = false;
+    if (s.moved >= 0.02) {
+      s.zeroHits = 0;
+      continue;
+    }
+    if (++s.zeroHits >= COMBAT.velocityBuffer) {
+      flag(/** @type {import("@minecraft/server").Player} */ (p), "combat", `velocity: didn't move after ${s.zeroHits} hits (anti-knockback)`);
+    }
+  }
+}, 1);
+
+world.afterEvents.playerLeave.subscribe(({ playerId }) => kb.delete(playerId));

@@ -287,6 +287,7 @@ export const MODULE_INFO = {
   fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"], tip: ["§bCatch long teleports (Click TP):", "§bNerd Settings → General, off.", "§bCommand blocks: add", "§ftag @p add rubedo:tp", "§bbefore the /tp so Members", "§baren't flagged."] },
   speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
   phase: { icon: "minecraft:ender_eye", name: "Phase", desc: ["Moving through solid blocks", "(noclip; sets you back)"] },
+  vehicle: { icon: "minecraft:saddle", name: "Vehicle", desc: ["Boats, horses, pigs: flying,", "too fast or on water (puts them back)"] },
   jesus: { icon: "minecraft:water_bucket", name: "Jesus", desc: ["Walking on water or lava", "(sets you back)"] },
   gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
   nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Fake or invalid names (Toolbox", "spoof, duplicates), on join"] },
@@ -305,7 +306,7 @@ export const MODULE_INFO = {
  * same groups as headings. A module in no category goes under "Other checks".
  */
 export const MODULE_CATEGORIES = [
-  { id: "movement", name: "Movement checks", icon: "minecraft:feather", modules: ["fly", "speed", "phase", "jesus"] },
+  { id: "movement", name: "Movement checks", icon: "minecraft:feather", modules: ["fly", "speed", "phase", "jesus", "vehicle"] },
   { id: "combat", name: "Combat checks", icon: "minecraft:diamond_sword", modules: ["reach", "combat"] },
   { id: "blocks", name: "Block checks", icon: "minecraft:diamond_pickaxe", modules: ["nuker", "fastBreak", "place", "chestSteal"] },
   { id: "items", name: "Item and player checks", icon: "minecraft:command_block", modules: ["cbe", "crasher", "gamemode", "nameSpoof"] },

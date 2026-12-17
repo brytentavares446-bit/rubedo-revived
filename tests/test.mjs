@@ -663,7 +663,7 @@ if (!BETA_MODE) {
   const catSlot=(m)=>CS[cats.indexOf(catOf(m))];
   const slotOf=(m)=>SS[catOf(m).modules.indexOf(m)];
   expect(cats.map(c=>c.name).join(",")==="Movement checks,Combat checks,Block checks,Item and player checks,Chat checks" && allMods.every(m=>catOf(m)), "the anti-cheat settings are grouped into 5 categories, and every check is in one");
-  expect(cats.every((c,i)=>label(st[0].buttons[CS[i]]).includes(c.name)) && label(st[0].buttons[CS[0]]).includes("(4/4 on)"), "the Anti-Cheat Settings page shows the categories with how many checks are on");
+  expect(cats.every((c,i)=>label(st[0].buttons[CS[i]]).includes(c.name)) && label(st[0].buttons[CS[0]]).includes("(5/5 on)"), "the Anti-Cheat Settings page shows the categories with how many checks are on");
   expect(catOf("phase").id==="movement" && catOf("chestSteal").id==="blocks", "Phase is under Movement checks, Chest Stealer under Block checks");
   const cat=async(m,...sel)=>{ const r=await settings(catSlot(m),...sel); return r.slice(1); }; // [category page, after click...]
   st=await cat("fly");
@@ -683,7 +683,7 @@ if (!BETA_MODE) {
   expect(!isOn("fly") && st[1] && label(st[1].buttons[slotOf("fly")+9]).includes("OFF") && op.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells admins), and you stay on the category page");
   expect(!gm.msgs.some(m=>m.includes("turned Fly")) && !staff.msgs.some(m=>m.includes("turned Fly")) && !bob.msgs.some(m=>m.includes("turned Fly")), "settings changes are NOT shown to staff or players, only admins");
   st=await settings();
-  expect(label(st[0].buttons[catSlot("fly")]).includes("(3/4 on)") && st[0].buttons[catSlot("fly")].enchanted!==true, "the category shows 3/4 on (and doesn't glow) when one is off");
+  expect(label(st[0].buttons[catSlot("fly")]).includes("(4/5 on)") && st[0].buttons[catSlot("fly")].enchanted!==true, "the category shows 4/5 on (and doesn't glow) when one is off");
   await cat("fly",slotOf("fly"));
   expect(isOn("fly"), "clicking the check's icon turns it back on");
   await cat("chatFilter",slotOf("chatFilter"));
@@ -2072,6 +2072,60 @@ if (!BETA_MODE) {
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
 }
+// ── ElytraFly, Vehicle (EntityFly/Speed/Jesus) and Velocity (anti-knockback)
+{
+  const glider=(name,x)=>{const p=makePlayer(name); join(p); p.location={x,y:120,z:41000.5}; p.isOnGround=false; p.isGliding=true; run(45,()=>{p.location={...p.location,x:p.location.x+1,y:p.location.y-0.3}}); return p};
+  const ec=glider("ElytraClimber",41000.5); run(45,()=>{ec.location={...ec.location,x:ec.location.x+1,y:ec.location.y+0.2}});
+  expect(logs.some(l=>l.includes("ElytraClimber failed fly [BETA] (elytra fly: climbing for")), "ElytraFly: climbing at the same speed for 2s is caught (beta part of fly)");
+  const eh=glider("ElytraHover",41100.5); run(25);
+  expect(logs.some(l=>l.includes("ElytraHover failed fly [BETA] (elytra fly: hovering")), "ElytraFly: hovering in the air while gliding is caught");
+  const ef=glider("ElytraFast",41200.5); run(8,()=>{ef.location={...ef.location,x:ef.location.x+5}});
+  expect(logs.some(l=>l.includes("ElytraFast failed fly [BETA] (elytra fly: 5.00 blocks a tick")), "ElytraFly: going 5 blocks a tick with no firework is caught");
+  // real gliding: pulling up out of a dive (slows down), and a firework boost
+  const eg=glider("RealGlider",41300.5); let sp=2.5;
+  run(45,()=>{sp-=0.05; eg.location={...eg.location,x:eg.location.x+sp,y:eg.location.y+0.3}}); leave(eg);
+  const fw=glider("FireworkFlyer",41400.5); world.afterEvents.itemUse.fire({source:fw,itemStack:{typeId:"minecraft:firework_rocket"}});
+  run(40,()=>{fw.location={...fw.location,x:fw.location.x+3,y:fw.location.y+0.5}});
+  expect(!logs.some(l=>/(RealGlider|FireworkFlyer) failed/.test(l)), "pulling up out of a dive and flying with a firework aren't ElytraFly");
+  for(const p of [ec,eh,ef,fw]) leave(p);
+
+  // Vehicle
+  const { MODULES: M3, BETA_CHECKS: BC } = await import("../scripts/config.js");
+  const { moduleCategories: mc } = await import("../scripts/gui/chestgui.js");
+  expect(M3.vehicle?.action==="kick" && BC.vehicle===true && mc().find(c=>c.id==="movement").modules.includes("vehicle"), "Vehicle is a [BETA] module under Movement checks");
+  const rider=(name,typeId,loc)=>{const p=makePlayer(name); join(p); p.location={...loc,y:loc.y+0.6};
+    const v={id:"v-"+name,typeId,location:{...loc},dimension:p.dimension,isValid:true,tp:0,teleport(l){this.location={...l};this.tp++}};
+    const orig=p.getComponent.bind(p); p.getComponent=(c)=>c==="minecraft:riding"?{entityRidingOn:v}:orig(c); run(15); return [p,v]};
+  const mv=(p,v,dx,dy=0)=>{v.location={...v.location,x:v.location.x+dx,y:v.location.y+dy}; p.location={...v.location,y:v.location.y+0.6}};
+  const [vf,hf]=rider("HorseFlyer","minecraft:horse",{x:42000.5,y:64,z:42000.5}); run(30,()=>mv(vf,hf,0.3,0.2));
+  expect(logs.some(l=>l.includes("HorseFlyer failed vehicle [BETA] (entity fly: horse in the air")) && hf.tp>0, "EntityFly: a horse flying up is caught and put back down");
+  const [vs,bs]=rider("BoatSpeeder","minecraft:oak_boat",{x:42100.5,y:64,z:42000.5}); run(20,()=>mv(vs,bs,6));
+  expect(logs.some(l=>l.includes("BoatSpeeder failed vehicle [BETA] (entity speed: boat at 6.00")), "EntitySpeed: a boat going 6 blocks a tick is caught");
+  for(let x=42200;x<=42240;x++) for(let z=41999;z<=42001;z++) setBlock(x,63,z,"minecraft:water");
+  const [vj,hj]=rider("HorseJesus","minecraft:horse",{x:42200.5,y:64,z:42000.5}); run(25,()=>mv(vj,hj,0.3));
+  expect(logs.some(l=>l.includes("HorseJesus failed vehicle [BETA] (entity jesus: horse walking on water")), "EntityJesus: a horse walking on water is caught");
+  // fine: a horse jump, a boat on water, an ice boat at 3.5, a horse galloping
+  const [lj,hl]=rider("HorseJumper","minecraft:horse",{x:42300.5,y:64,z:42000.5}); const jump=[0.5,0.4,0.3,0.2,0.1,0,-0.1,-0.2,-0.3,-0.4,-0.5];
+  run(40,(i)=>mv(lj,hl,0.5,jump[i%20] ?? 0));
+  const [lb,bb]=rider("BoatRower","minecraft:boat",{x:42210.5,y:63.9,z:42001.5}); run(25,()=>mv(lb,bb,0.4));
+  const [li,bi]=rider("IceBoater","minecraft:oak_chest_boat",{x:42400.5,y:64,z:42000.5}); run(30,()=>mv(li,bi,3.5));
+  expect(!logs.some(l=>/(HorseJumper|BoatRower|IceBoater) failed/.test(l)), "a horse jump, a boat on water and an ice boat at 3.5 blocks a tick are fine");
+  for(const p of [vf,vs,vj,lj,lb,li]) leave(p);
+
+  // Velocity
+  const atk={id:"atk-vel",typeId:"minecraft:zombie",isValid:true,location:{x:0,y:64,z:0}};
+  const hit=(p)=>{atk.location={x:p.location.x,y:64,z:p.location.z-1.5}; world.afterEvents.entityHurt.fire({hurtEntity:p,damageSource:{damagingEntity:atk,cause:"entityAttack"},damage:4})};
+  const nk=makePlayer("NoKnockback"); join(nk); nk.location={x:43000.5,y:64,z:43000.5}; run(45);
+  for(let i=0;i<3;i++){hit(nk); run(10)}
+  expect(logs.some(l=>l.includes("NoKnockback failed combat [BETA] (velocity: didn't move after 3 hits")), "Velocity: not moving at all after 3 hits is caught [BETA]");
+  const nt=makePlayer("Netherite"); join(nt); nt.location={x:43100.5,y:64,z:43100.5}; run(45);
+  for(let i=0;i<4;i++){hit(nt); run(2,()=>{nt.location={...nt.location,z:nt.location.z+0.03}}); run(8)}
+  for(let x=43199;x<=43201;x++) for(let y=64;y<=66;y++) setBlock(x,y,43201,"minecraft:stone");
+  const wl=makePlayer("AgainstWall"); join(wl); wl.location={x:43200.5,y:64,z:43200.5}; run(45);
+  for(let i=0;i<4;i++){hit(wl); run(10)}
+  expect(!logs.some(l=>/(Netherite|AgainstWall) failed/.test(l)), "a little knockback (netherite) and being pushed into a wall aren't Velocity");
+  for(const p of [nk,nt,wl]) leave(p);
+}
 // ── Nuker through walls (Fucker) and kick messages for the world host
 {
   const brk=(p,x,y,z,id="minecraft:red_bed")=>world.beforeEvents.playerBreakBlock.fire({player:p,block:{typeId:id,location:{x,y,z},getTags:()=>[]},dimension:p.dimension,cancel:false});
@@ -2276,7 +2330,7 @@ if (!BETA_MODE) {
   const phaseBtn=mv?.buttons[[10,11,12][cats[0].modules.indexOf("phase")]];
   expect(phaseBtn && lab(phaseBtn).includes("Phase §e[BETA]") && lab(phaseBtn).includes("may have"), "chest GUI: Phase says [BETA] and that it may have bugs");
   const flyBtn=mv?.buttons[10];
-  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports and NoFall are new") && lab(flyBtn).includes("tag @p add rubedo:tp"), "chest GUI: Fly isn't [BETA]; its long-teleport and NoFall parts and the command block tip are explained");
+  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports, NoFall and ElytraFly are new") && lab(flyBtn).includes("tag @p add rubedo:tp"), "chest GUI: Fly isn't [BETA]; its long-teleport, NoFall and ElytraFly parts and the command block tip are explained");
 }
 // ── PvP false flags: respawn, hills, heads, lag, reach, grass
 {

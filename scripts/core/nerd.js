@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT, VEHICLE } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -87,6 +87,11 @@ const SETTINGS = [
   { key: "antiBot.spawnSeconds", page: "sensitivity", label: "Anti-Bot: seconds to spawn in before they're kicked", kind: "int", obj: ANTI_BOT, prop: "spawnSeconds", min: 30, max: 600 },
   { key: "antiBot.captchaSeconds", page: "sensitivity", label: "Anti-Bot: seconds to type the CAPTCHA", kind: "int", obj: ANTI_BOT, prop: "captchaSeconds", min: 30, max: 600 },
   { key: "antiBot.tries", page: "sensitivity", label: "Anti-Bot: wrong CAPTCHA codes before they're kicked", kind: "int", obj: ANTI_BOT, prop: "tries", min: 1, max: 10 },
+  { key: "move.elytraClimbTicks", page: "sensitivity", label: "ElytraFly: ticks climbing while gliding without a firework", kind: "int", obj: MOVEMENT, prop: "elytraClimbTicks", min: 10, max: 200 },
+  { key: "move.elytraMaxSpeed", page: "sensitivity", label: "ElytraFly: blocks per tick while gliding without a firework", kind: "num", obj: MOVEMENT, prop: "elytraMaxSpeed", min: 1, max: 10 },
+  { key: "vehicle.airTicks", page: "sensitivity", label: "Vehicle: ticks a boat/horse may rise or float in the air", kind: "int", obj: VEHICLE, prop: "airTicks", min: 5, max: 100 },
+  { key: "vehicle.defaultSpeed", page: "sensitivity", label: "Vehicle: max blocks per tick (anything not listed in config.js)", kind: "num", obj: VEHICLE, prop: "defaultSpeed", min: 0.5, max: 10 },
+  { key: "combat.velocityBuffer", page: "sensitivity", label: "Velocity: hits in a row they don't move at all after", kind: "int", obj: COMBAT, prop: "velocityBuffer", min: 1, max: 10 },
   { key: "move.hoverTicks", page: "sensitivity", label: "Hovering allowed (ticks)", kind: "int", obj: MOVEMENT, prop: "hoverTicks", min: 4, max: 100 },
   { key: "combat.maxEntityReach", page: "sensitivity", label: "Hit reach (blocks)", kind: "num", obj: COMBAT, prop: "maxEntityReach", min: 3, max: 10 },
   { key: "combat.maxBlockReach", page: "sensitivity", label: "Block reach (blocks)", kind: "int", obj: COMBAT, prop: "maxBlockReach", min: 4, max: 15 },
