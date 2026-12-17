@@ -670,7 +670,6 @@ function doUnmute(player, id) {
   if (!t) return openPlayerList(player);
   unmute(t.name);
   logAction(player.name, "unmute", t.name);
-  t.sendMessage("§aYou have been unmuted");
   alertStaff(`§e${player.name}§7 unmuted §e${t.name}`);
   openPlayerPage(player, id);
 }

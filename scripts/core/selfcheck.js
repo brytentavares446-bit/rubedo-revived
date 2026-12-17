@@ -128,7 +128,10 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (!player.isValid) return system.clearRun(id);
     if (isJoining(player) && waited < 40 * 20) return; // still loading in
     system.clearRun(id);
-    if (shown.has(player.id) || !(isAdmin(player) || isOperator(player))) return;
+    // Admins and up. Game operators only while there's no Owner yet (they're
+    // the ones setting Rubedo up); after that an operator with the Member
+    // role doesn't see it.
+    if (shown.has(player.id) || !(isAdmin(player) || (isOperator(player) && !ownerRecord()))) return;
     shown.add(player.id);
     sendShort(player, runChecks());
   }, 20);

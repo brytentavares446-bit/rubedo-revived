@@ -56,11 +56,14 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   reached the **8-minute** mute the count stays until an Admin taps **Reset spam mutes**
   on their page (logged). Their page and Player History show *"Spam mutes: 5 (next: 14m)"*.
   Owners and Co-Owners can change all of it in Nerd Settings → Anti-spam, including
-  taking out the permanent mute.
+  taking out the permanent mute. When a mute runs out (or someone unmutes them), the
+  player is told right away: *"your chat has been given back"*.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
     now skipped and checked a moment later.
+  * A game operator with the **Member** role saw the self-check when joining. Now only
+    Admins and up do (operators too while nobody is Owner yet, since they're setting it up).
   * A member who joined in creative was **banned** once their join grace ended. Now they're
     just put in survival.
   * Using an item could cause a script error when the game didn't say which item it was.

@@ -339,7 +339,12 @@ if (BETA_MODE) {
     for(let i=0;i<4;i++) spamOnce(sp);
     expect(H.spamMutesOf(sp.id)===9 && getMute(sp) && getMute(sp).expire===null && sp.msgs.some(m=>m.includes("muted forever")), "after 1 hour comes a permanent mute");
     expect(H.resetSpamMutes(sp.id) && H.spamMutesOf(sp.id)===0, "Reset spam mutes: they start at 1 minute again");
-    unmute(sp.name);
+    let k=sp.msgs.length; unmute(sp.name); run(2);
+    expect(sp.msgs.slice(k).some(m=>m.includes("your chat has been given back")), "unmuted: they're told their chat has been given back");
+    spamOnce(sp); k=sp.msgs.length;
+    const realNow2=Date.now; Date.now=()=>realNow2()+2*3600_000; run(25); Date.now=realNow2;
+    expect(sp.msgs.slice(k).some(m=>m.includes("Your mute is over: your chat has been given back")) && !getMute(sp), "a mute running out: they're told right away");
+    run(25); expect(sp.msgs.slice(k).filter(m=>m.includes("given back")).length===1, "told only once");
   }
   const rp=makePlayer("Repeater"); join(rp); run(1);
   const { checkSpam } = await import("../scripts/moderation/spam.js");
@@ -1589,6 +1594,13 @@ if (!BETA_MODE) {
   ores.setOreAlerts(false); leave(xr);
 }
 
+// ── Self-check on join: Admins and up only once there's an Owner
+{
+  const { ownerRecord } = await import("../scripts/core/utils.js");
+  const opMember=makePlayer("OpMember",{playerPermissionLevel:2}); join(opMember); run(300);
+  expect(!!ownerRecord() && !opMember.msgs.some(m=>m.includes("Self-check")), "a game operator with the Member role doesn't see the self-check once there's an Owner");
+  leave(opMember);
+}
 // ── Self-check in Rubedo Settings (Admins and up)
 {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
