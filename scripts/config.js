@@ -142,7 +142,8 @@ export const MODULES = {
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
-  place: { enabled: true, action: "none", vl: 0 },
+  // Banned blocks and scaffold. Kicked after 20 (a scaffold hack piles these up fast).
+  place: { enabled: true, action: "kick", vl: 20 },
   reach: { enabled: true, action: "kick", vl: 20 },
   combat: { enabled: true, action: "kick", vl: 20 }, // killaura + autoclicker
   // Blocks chat messages containing words from lang/profanity.js (shipped with
@@ -204,6 +205,18 @@ export const MOVEMENT = {
 };
 
 /** Combat tuning */
+/**
+ * Scaffold (part of the "place" check): placing blocks without looking at
+ * them, or bridging / towering faster than a person can.
+ *   maxLookAngle: degrees between where they look and the block they placed.
+ *     A real player aims at what they place (usually under 40°). Touch
+ *     (phone/tablet) players can tap without aiming, so this part skips them.
+ *   lookBuffer: suspicious placements in a row before it counts (lag, quick turns)
+ *   maxBridgePerSecond: blocks placed under their feet while moving, per second
+ *   maxTowerPerSecond: blocks placed straight under themselves while going up, per second
+ */
+export const SCAFFOLD = { maxLookAngle: 70, lookBuffer: 3, maxBridgePerSecond: 10, maxTowerPerSecond: 4 };
+
 export const COMBAT = {
   maxEntityReach: 4.0, // eye to hitbox, melee
   maxBlockReach: 7, // original Rubedo MAX_REACH_LIMIT

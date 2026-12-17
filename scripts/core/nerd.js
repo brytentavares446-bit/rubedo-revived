@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -88,6 +88,10 @@ const SETTINGS = [
   { key: "combat.maxAngle", page: "sensitivity", label: "Killaura: max hit angle (degrees)", kind: "int", obj: COMBAT, prop: "maxAngle", min: 60, max: 180 },
   { key: "nuker.breakTime", page: "sensitivity", label: "Nuker: fastest break (ms)", kind: "int", obj: LIVE, prop: "impossibleBreakTime", min: 20, max: 300 },
   { key: "crasher.maxCoordinate", page: "sensitivity", label: "Crasher: coordinate limit", kind: "int", obj: MODULES.crasher, prop: "maxCoordinate", min: 30000, max: 30000000, hint: "Typed, not a slider" },
+  { key: "scaffold.maxLookAngle", page: "sensitivity", label: "Scaffold: max degrees between where they look and the block they place", kind: "int", obj: SCAFFOLD, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },
+  { key: "scaffold.lookBuffer", page: "sensitivity", label: "Scaffold: placements like that in a row before it counts", kind: "int", obj: SCAFFOLD, prop: "lookBuffer", min: 1, max: 20 },
+  { key: "scaffold.maxBridgePerSecond", page: "sensitivity", label: "Scaffold: blocks placed under their feet per second (bridging)", kind: "int", obj: SCAFFOLD, prop: "maxBridgePerSecond", min: 4, max: 40 },
+  { key: "scaffold.maxTowerPerSecond", page: "sensitivity", label: "Scaffold: blocks placed straight up under themselves per second (towering)", kind: "int", obj: SCAFFOLD, prop: "maxTowerPerSecond", min: 2, max: 40 },
   { key: "vl.decay", page: "sensitivity", label: "Violations forgiven every 10 s", kind: "num", obj: VL_DECAY, prop: "amount", min: 0, max: 10 },
   // Spam
   { key: "spam.maxMessages", page: "spam", label: "Messages allowed in the window", kind: "int", obj: SPAM, prop: "maxMessages", min: 1, max: 20 },

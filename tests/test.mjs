@@ -659,9 +659,9 @@ if (!BETA_MODE) {
   const slotOf=(n)=>[10,11,12,13,14,15,16,28,29,30,31,32,33,34][names.indexOf(n)];
   const sbtn=(n,off=0)=>st[0].buttons[slotOf(n)+off];
   expect(sbtn("fly").icon && String(sbtn("fly").icon)!==String(st[0].buttons[slotOf("chatFilter")].icon) && label(sbtn("fly")).includes("[ON]") && label(st[0].buttons[slotOf("chatFilter")]).includes("[OFF]"), "check icons say [ON]/[OFF]");
-  expect(label(sbtn("fly",9)).includes("Kick") && label(sbtn("crasher",9)).includes("Ban") && label(sbtn("place",9)).includes("No punishment") && label(sbtn("chatFilter",9)).includes("Chat"), "panes show the punishment: kick, ban, none, chat");
+  expect(label(sbtn("fly",9)).includes("Kick") && label(sbtn("crasher",9)).includes("Ban") && label(sbtn("place",9)).includes("Kick") && label(sbtn("chatFilter",9)).includes("Chat"), "panes show the punishment: kick, ban, chat (placing kicks now: scaffold)");
   const paneIcon=(n)=>String(sbtn(n,9).icon);
-  expect(paneIcon("fly")===paneIcon("reach") && paneIcon("fly")!==paneIcon("crasher") && paneIcon("fly")!==paneIcon("place") && paneIcon("chatFilter")!==paneIcon("fly") && paneIcon("place")!==paneIcon("crasher"), "each punishment has its own pane colour (white/yellow/red/black)");
+  expect(paneIcon("fly")===paneIcon("reach") && paneIcon("fly")!==paneIcon("crasher") && paneIcon("fly")===paneIcon("place") && paneIcon("chatFilter")!==paneIcon("fly") && paneIcon("place")!==paneIcon("crasher"), "each punishment has its own pane colour (yellow/red/black; white is tested below)");
   expect([50,51,52,53].every(i=>label(st[0].buttons[i]).includes("= this colour")), "colour key in the bottom row");
   st=await settings(flySlot+9);
   const { moduleOn: isOn } = await import("../scripts/core/utils.js");
@@ -1819,6 +1819,44 @@ if (!BETA_MODE) {
   await via(op,ri,mi,btn(mp,"Delete"),0); expect(!reg.getRegion(market.key) && log.adminLog().some(e=>e.action.includes('deleted region "Market"')), "Yes deletes it (logged)");
   deleteRegion: { const { deleteRegion } = reg; deleteRegion(base.key); }
   op.location={x:0.5,y:64,z:0.5}; leave(mem);
+}
+
+// ── Scaffold (part of the place check)
+{
+  const { getViolations: gv } = await import("../scripts/core/utils.js");
+  const place=(p,x,y,z)=>{ const b={typeId:"minecraft:cobblestone",location:{x,y,z},setType(t){this.typeId=t}}; world.afterEvents.playerPlaceBlock.fire({player:p,block:b,dimension:p.dimension}); return b; };
+  const lookAt=(p,b)=>{ const e=p.getHeadLocation(); const v={x:b.x+0.5-e.x,y:b.y+0.5-e.y,z:b.z+0.5-e.z}; const l=Math.hypot(v.x,v.y,v.z); p.view={x:v.x/l,y:v.y/l,z:v.z/l}; };
+  // 1. not looking: placing under your feet while looking straight ahead
+  const sc=makePlayer("Scaffolder"); join(sc); sc.location={x:20000.5,y:64,z:20000.5}; sc.view={x:0,y:0,z:1}; run(2);
+  // (walking forward, a block appears under them each step)
+  const b1=place(sc,20000,63,20000); run(10); sc.location={...sc.location,z:20001.5}; const b2=place(sc,20000,63,20001); run(10); sc.location={...sc.location,z:20002.5};
+  expect(b1.typeId==="minecraft:cobblestone" && b2.typeId==="minecraft:cobblestone" && !gv(sc).place, "one or two odd placements (lag, quick turns) don't count");
+  const b3=place(sc,20000,63,20002); run(2);
+  expect(b3.typeId==="minecraft:air" && gv(sc).place>=1 && logs.some(l=>l.includes("Scaffolder failed place (scaffold: placed a block") && l.includes("away from where they look")), "scaffold: blocks placed without looking at them are removed and flagged");
+  // legit: looking at the block you place
+  const lg=makePlayer("Builder"); join(lg); lg.location={x:21000.5,y:64,z:21000.5}; run(2);
+  for(let i=0;i<8;i++){ const t={x:21000,y:63,z:21000+i}; lookAt(lg,t); place(lg,t.x,t.y,t.z); lg.location={...lg.location,z:lg.location.z+1}; run(5); }
+  expect(!gv(lg).place, "normal bridging (looking at the block, 4 a second) is fine");
+  // touch controls: tapping without aiming isn't counted
+  const tp=makePlayer("PhoneGuy"); tp.inputInfo={lastInputModeUsed:"Touch"}; join(tp); tp.location={x:22000.5,y:64,z:22000.5}; tp.view={x:0,y:0,z:1}; run(2);
+  for(let i=0;i<5;i++){ place(tp,22000,63,22000+i); run(10); }
+  expect(!gv(tp).place, "phone/tablet (touch) players aren't checked for looking");
+  // 2. bridging too fast (even when looking)
+  const fb=makePlayer("FastBridge"); join(fb); fb.location={x:23000.5,y:64,z:23000.5}; run(2);
+  for(let i=0;i<12;i++){ const t={x:23000,y:63,z:23000+i}; lookAt(fb,t); place(fb,t.x,t.y,t.z); fb.location={...fb.location,z:fb.location.z+1}; run(1); }
+  expect(gv(fb).place>=1 && logs.some(l=>l.includes("FastBridge failed place (scaffold: bridged")), "bridging faster than 10 blocks a second is flagged");
+  // 3. towering too fast vs normal jump-towering
+  const tw=makePlayer("Tower"); join(tw); tw.location={x:24000.5,y:64,z:24000.5}; tw.view={x:0,y:-1,z:0}; run(2);
+  for(let i=0;i<6;i++){ place(tw,24000,63+i,24000); tw.location={...tw.location,y:tw.location.y+1}; run(3); }
+  expect(gv(tw).place>=1 && logs.some(l=>l.includes("Tower failed place (scaffold: towered")), "towering 6 blocks in 1 second is flagged");
+  const nt=makePlayer("NormalTower"); join(nt); nt.location={x:25000.5,y:64,z:25000.5}; nt.view={x:0,y:-1,z:0}; run(2);
+  for(let i=0;i<6;i++){ place(nt,25000,63+i,25000); nt.location={...nt.location,y:nt.location.y+1}; run(10); }
+  expect(!gv(nt).place, "normal jump-towering (2 a second) is fine");
+  // staff are never checked
+  const sv=staff.location; staff.location={x:26000.5,y:64,z:26000.5}; staff.view={x:0,y:0,z:1};
+  for(let i=0;i<5;i++){ place(staff,26000,63,26000+i); run(2); }
+  expect(!gv(staff).place, "staff are never checked"); staff.location=sv;
+  for(const p of [sc,lg,tp,fb,tw,nt]) leave(p);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");
