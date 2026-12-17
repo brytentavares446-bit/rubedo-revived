@@ -540,7 +540,7 @@ export function openPlayerPage(player, id) {
     ["History\n§8Ores, flags, punishments", headIcon(id), () => openHistoryOf(player, id, () => openPlayerPage(player, id))],
   ];
   const did = actionsBy(t.name).length;
-  if (permLevel(t) >= 1 || did) buttons.push([`Admin actions (${did})\n§8What ${t.name} did as staff`, "textures/items/book_written", () => openAdminLog(player, t.name, () => openPlayerPage(player, id))]);
+  if (permLevel(t) >= 1 || did) buttons.push([`Admin actions (${did})\n§8What ${t.name} did as ${roleOf(t).name}`, "textures/items/book_written", () => openAdminLog(player, t.name, () => openPlayerPage(player, id))]);
   if (punish) {
     buttons.push(
       ["§6Kick", "textures/items/iron_boots", () => openKickForm(player, id)],
@@ -943,7 +943,7 @@ function openAdminLog(player, only, back) {
   }
   buttons.push([BACK, "textures/items/arrow", goBack]);
   const body = only
-    ? `§7What §f${only}§7 did as staff, newest first (${all.length}).`
+    ? `§7What §f${only}§7 did${(() => { const p = world.getPlayers().find((x) => x.name === only); return p ? ` as ${roleOf(p).color}${roleOf(p).name}§7` : ""; })()}, newest first (${all.length}).`
     : `§7Everything staff did, newest first: bans, kicks, mutes, freezes, sky jail, whitelists, survival flying, gamemode changes, ender chest wipes, roles, lockdown, Auto Mod and Nerd Settings.\n§7Keeps the newest ${MAX_LOG}. ${permLevel(player) >= 4 ? "§7Only you (the Owner) can clear it." : "§8Only the Owner can clear it."}${all.length ? "" : "\n\n§aNothing yet."}`;
   menu(player, only ? `Admin actions: ${only}` : "Admin Log", body, buttons);
 }
@@ -1019,7 +1019,7 @@ function openHistoryOf(player, id, back) {
   }
   if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, id)]);
   const did = actionsBy(r.name).length;
-  if (did) buttons.push([`Admin actions (${did})\n§8What ${r.name} did as staff`, "textures/items/book_written", () => openAdminLog(player, r.name, () => openHistoryOf(player, id, back))]);
+  if (did) buttons.push([`Admin actions (${did})\n§8What ${r.name} did${online ? ` as ${roleOf(online).name}` : ""}`, "textures/items/book_written", () => openAdminLog(player, r.name, () => openHistoryOf(player, id, back))]);
   buttons.push([BACK, "textures/items/arrow", back]);
   menu(player, `History: ${r.name}`, body, buttons);
 }

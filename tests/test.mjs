@@ -1421,6 +1421,9 @@ if (!BETA_MODE) {
   const ap=(await via(op,pIdx,ai))[2];
   const aa=btn(ap,"Admin actions");
   expect(aa>=0 && ap.buttons[aa].text.includes("(4)"), "an admin's page has Admin actions (4)");
+  expect(ap.buttons[aa].text.includes("What Abuser did as Admin"), "it says their real role: What Abuser did as Admin");
+  { const op2=(await via(op,pIdx,btn((await via(op,pIdx))[1],"Owner")))[2]; const oa=btn(op2,"Admin actions");
+    expect(oa>=0 && op2.buttons[oa].text.includes("did as Owner"), "…and for the Owner: did as Owner"); }
   const al=(await via(op,pIdx,ai,aa))[3];
   expect(al.title==="Admin actions: Abuser" && al.buttons.filter(b=>String(b.text).includes("Abuser")).length===4, "…listing only what they did");
   // chest Player Status shows it on hover
