@@ -945,6 +945,7 @@ const REGION_SWITCHES = /** @type {[string, string, string, string][]} */ ([
   ["useBlocks", "Using blocks", "Crafting tables, anvils, beds, items on blocks…", "textures/blocks/crafting_table_front"],
   ["pvp", "PvP", "Players hurting players", "textures/items/diamond_sword"],
   ["explosions", "Explosions", "TNT and creepers destroying blocks", "textures/blocks/tnt_side"],
+  ["enter", "Entering", "Coming in at all (off = pushed back out)", "textures/items/door_iron"],
 ]);
 
 /** First corner while making a region: player id -> {x, z, dim} */

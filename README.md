@@ -56,7 +56,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   **Regions in the menu** (Rubedo Settings → Regions, Admins and up): make a region by
   standing on two corners (no typing coordinates), see who made it and who's inside,
   and flip a switch (with a picture) for each thing members may do inside: **mining,
-  placing, doors & switches, containers, using blocks, PvP, explosions (TNT)**. Every
+  placing, doors & switches, containers, using blocks, PvP, explosions (TNT), entering**. Every
   region has its own switches. See [Regions](#regions).
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
@@ -444,6 +444,7 @@ and up), or with the `-region` commands.
 | Using blocks | crafting table | blocked | crafting tables, anvils, beds, using items on blocks… |
 | PvP | sword | blocked | players hurting players |
 | Explosions | TNT | blocked | TNT and creepers destroying blocks inside |
+| Entering | iron door | allowed | coming in at all. Blocked: members who walk, fly, ride or teleport in are pushed back to where they were (*"You can't enter Base"*); anyone already inside is moved to the nearest edge |
 
 * **Teleport there**, and **Delete** (asks first). Making, changing and deleting regions
   goes in the **Admin Log**.

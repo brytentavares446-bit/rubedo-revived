@@ -1,7 +1,8 @@
 import { world, system, Player, BlockTypes } from "@minecraft/server";
 import { DEFAULT_REGION_PERMISSIONS } from "../config.js";
 import { db_regions } from "../core/db.js";
-import { isTrusted } from "../core/utils.js";
+import { isTrusted, isValid } from "../core/utils.js";
+import { ignoreMove } from "../modules/movement.js";
 import { BETA } from "../core/beta.js";
 
 /**
@@ -161,3 +162,64 @@ if (BETA.hurt) {
     /** @type {Player} */ (attacker).sendMessage("§cPvP is disabled in this region");
   });
 }
+
+// ── Entering ───────────────────────────────────────────────────────
+// Regions with "enter" off push members back out to where they just were
+// (or, if they were already inside, to the nearest edge). Checked 4×/second.
+
+/** @type {Map<string, {x: number, y: number, z: number, dim: string}>} last spot outside a closed region */
+const lastOutside = new Map();
+/** @type {Map<string, number>} */
+const lastNotice = new Map();
+
+/** Just outside the nearest edge of a region. @param {RegionData} r @param {{x: number, y: number, z: number}} loc */
+function nearestOutside(r, loc) {
+  const minX = Math.min(r.from.x, r.to.x), maxX = Math.max(r.from.x, r.to.x) + 1;
+  const minZ = Math.min(r.from.z, r.to.z), maxZ = Math.max(r.from.z, r.to.z) + 1;
+  const options = [
+    { d: loc.x - minX, x: minX - 1.5, z: loc.z },
+    { d: maxX - loc.x, x: maxX + 1.5, z: loc.z },
+    { d: loc.z - minZ, x: loc.x, z: minZ - 1.5 },
+    { d: maxZ - loc.z, x: loc.x, z: maxZ + 1.5 },
+  ].sort((a, b) => a.d - b.d);
+  return { x: options[0].x, y: loc.y, z: options[0].z };
+}
+
+system.runInterval(() => {
+  for (const p of world.getPlayers()) {
+    if (!isValid(p) || isTrusted(p)) continue;
+    const dim = p.dimension.id;
+    const r = regionAtCached(p.location, dim);
+    if (!r || r.permissions.enter) {
+      const { x, y, z } = p.location;
+      lastOutside.set(p.id, { x, y, z, dim });
+      continue;
+    }
+    const back = lastOutside.get(p.id);
+    const useBack = !!back && back.dim === dim && !regionAtCached(back, dim);
+    let to = useBack && back ? back : nearestOutside(r, p.location);
+    if (!useBack) {
+      // pushed to the edge: stand on top of the ground there
+      try {
+        const top = p.dimension.getTopmostBlock?.({ x: to.x, z: to.z });
+        if (top) to = { ...to, y: Math.max(to.y, top.location.y + 1) };
+      } catch {}
+    }
+    try {
+      ignoreMove(p);
+      p.teleport({ x: to.x, y: to.y, z: to.z });
+    } catch {}
+    const now = system.currentTick;
+    if (now - (lastNotice.get(p.id) ?? -100) >= 40) {
+      lastNotice.set(p.id, now);
+      try {
+        p.onScreenDisplay.setActionBar(`§cYou can't enter §f${r.name}`);
+      } catch {}
+    }
+  }
+}, 5);
+
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  lastOutside.delete(playerId);
+  lastNotice.delete(playerId);
+});

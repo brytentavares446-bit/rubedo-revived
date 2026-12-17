@@ -113,6 +113,7 @@ export const DEFAULT_REGION_PERMISSIONS = {
   useBlocks: false, // other blocks: crafting tables, anvils, beds, using items on blocks…
   pvp: false,
   explosions: false, // TNT/creepers may destroy blocks inside
+  enter: true, // members may come in (off = pushed back out)
 };
 
 /**

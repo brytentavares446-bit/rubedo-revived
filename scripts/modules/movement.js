@@ -79,6 +79,16 @@ function reset(s, loc, dim, now) {
   s.groundY = loc.y;
 }
 
+/**
+ * Rubedo moved this player on purpose (e.g. pushed out of a region): don't
+ * count it as speed/fly. @param {Player} player
+ */
+export function ignoreMove(player) {
+  const s = getState(player);
+  s.last = undefined;
+  s.ignoreUntil = system.currentTick + 10;
+}
+
 /** Teleport back to the last grounded location (original PreviousLocation.back). @param {Player} player @param {MoveState} s */
 function setback(player, s) {
   s.ignoreUntil = system.currentTick + 3;

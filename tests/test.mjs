@@ -1590,6 +1590,20 @@ if (!BETA_MODE) {
   await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions")); kept=undefined;
   world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b}});
   expect(kept===undefined, "explosions on: TNT works normally there");
+  // Entering: blocked → members are pushed back out
+  { const pg3=(await via(op,ri,btn((await via(op,ri))[1],"Base")))[2];
+    expect(btn(pg3,"Entering")>=0 && pg3.buttons[btn(pg3,"Entering")].icon==="textures/items/door_iron", "a region has an Entering switch (iron door)");
+    await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(pg3,"Entering"));
+    expect(reg.getRegion(base.key).permissions.enter===false, "Entering: blocked for Base");
+    const walker=makePlayer("Walker"); walker.location={x:7990.5,y:64,z:8005.5}; join(walker); run(6);
+    walker.location={x:8003.5,y:64,z:8005.5}; run(6);
+    expect(walker.location.x===7990.5 && walker.actionbars.some(a=>a.includes("can't enter") && a.includes("Base")), "a member walking in is pushed back to where they were, with \"You can't enter Base\"");
+    const tp=makePlayer("Inside"); tp.location={x:8010.5,y:64,z:8009.5}; join(tp); run(6);
+    expect(tp.location.z>8011 && !reg.regionAt(tp.location,"minecraft:overworld"), "someone already inside is moved out to the nearest edge");
+    staff.location={x:8005.5,y:64,z:8005.5}; run(6);
+    expect(staff.location.x===8005.5, "staff can still go in");
+    expect(!Object.keys(getV(walker)).length, "being pushed out doesn't flag them for speed/fly");
+    staff.location={x:0.5,y:64,z:0.5}; leave(walker); leave(tp); }
   // staff always build
   const sb=world.beforeEvents.playerBreakBlock.fire({player:staff,block:{typeId:"minecraft:stone",location:{x:9002,y:63,z:9002},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
   expect(!sb.cancel, "staff and higher can always build inside");
