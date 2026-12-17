@@ -260,7 +260,7 @@ function trackPearls() {
 function pearlLanded(player, loc) {
   for (const [id, p] of pearls) {
     if (p.owner !== player.id || p.dim !== player.dimension.id) continue;
-    if (Math.hypot(p.loc.x - loc.x, p.loc.y - loc.y, p.loc.z - loc.z) <= 4) {
+    if (Math.hypot(p.loc.x - loc.x, p.loc.y - loc.y, p.loc.z - loc.z) <= M.pearlRadius) {
       pearls.delete(id);
       return true;
     }
@@ -270,10 +270,11 @@ function pearlLanded(player, loc) {
 
 /** Teleported right next to a staff member or operator (they ran /tp <player> @s). @param {Player} player @param {V3} loc */
 function nextToStaff(player, loc) {
+  if (M.staffTpRadius <= 0) return false;
   return world.getPlayers().some((p) => {
     if (p.id === player.id || p.dimension.id !== player.dimension.id) return false;
     const l = p.location;
-    return Math.hypot(l.x - loc.x, l.y - loc.y, l.z - loc.z) <= 4 && (isStaff(p) || isOperator(p));
+    return Math.hypot(l.x - loc.x, l.y - loc.y, l.z - loc.z) <= M.staffTpRadius && (isStaff(p) || isOperator(p));
   });
 }
 
@@ -431,9 +432,13 @@ function check(player) {
       if (nextToStaff(player, loc)) return reset(s, loc, dim.id, now);
       const lim = MODULES.crasher.maxCoordinate;
       if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
-      // Over 64 blocks: a Click TP hack or an untagged command block /tp
+      // Long jumps: a Click TP hack or an untagged command block tp. Only
+      // flagged when Catch long teleports is on (Nerd Settings → General).
       const dist = Math.hypot(h, dy);
-      if (dist > 64) return fail(player, "fly", `teleported ${dist.toFixed(0)} blocks in 1 tick`, s, 2);
+      if (dist > M.longTeleport) {
+        if (!LIVE.catchLongTeleports) return reset(s, loc, dim.id, now);
+        return fail(player, "fly", `teleported ${dist.toFixed(0)} blocks in 1 tick`, s, 2);
+      }
       return fail(player, "fly", `blink: moved ${dist.toFixed(2)} blocks in 1 tick`, s, 2);
     }
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);

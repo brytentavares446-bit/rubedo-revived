@@ -190,8 +190,10 @@ From weakest to strongest. You can only punish or change players **below** you.
   switches. So there's room for more checks. Rubedo Settings → Auto Mod has the same
   category headings.
   **Click TP** (in the **Fly** check): teleports over 64 blocks used to be allowed, so
-  **Click TP** hacks got through. Now a jump over 64 blocks in one tick is flagged as a
-  **long teleport [BETA]**, and 4–64 blocks as **blink**, both pulled back, unless Rubedo
+  **Click TP** hacks got through. **Blink** (4–64 blocks in one tick) is always flagged and
+  pulled back. Jumps over 64 blocks are flagged as a **long teleport [BETA]** only if you turn
+  on **Nerd Settings → General → Fly: catch long teleports** (**off by default**, so command
+  blocks never trip it). Either way it isn't flagged when Rubedo
   knows it's legit: its own teleport buttons, freeze, sky jail, chorus fruit, respawning,
   portals, **ender pearls** (Rubedo follows your pearl until it lands, however long it
   takes in water, and you must land where it did) and **staff or operators teleporting a
@@ -579,7 +581,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, phase ticks, Jesus ticks, NoFall height, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, blink distance, long teleport distance, ender pearl landing distance, staff teleport distance, Anti-Bot times and tries, phase ticks, Jesus ticks, NoFall height, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |

@@ -209,7 +209,10 @@ export const MOVEMENT = {
   maxJumpHeight: 1.35,
   hoverTicks: 12,
   groundSpoofBuffer: 12,
-  maxTickDistance: 4,
+  maxTickDistance: 4, // blink: blocks moved in 1 tick
+  longTeleport: 64, // a jump this far in 1 tick is a teleport (flagged only with LIVE.catchLongTeleports)
+  pearlRadius: 4, // an ender pearl teleport must land this close to where the pearl did
+  staffTpRadius: 4, // landing this close to staff or an operator = they /tp'd you (0 = off)
   phaseTicks: 3, // ticks moving inside solid blocks before it counts as phase
   jesusTicks: 10, // ticks standing on top of water or lava before it counts as Jesus
   noFallBlocks: 8, // falls at least this high must hurt, or it's NoFall
@@ -425,6 +428,10 @@ export const LIVE = {
   // Anti-Bot: CAPTCHA for new players, and kick anyone who connects but never
   // spawns in (ad bots). Off by default. Numbers in ANTI_BOT.
   antiBot: false,
+  // Fly: catch long teleports (Click TP over MOVEMENT.longTeleport blocks).
+  // Off by default: command block teleports would be flagged unless they add
+  // the rubedo:tp tag first. Blink (4-64 blocks) is always checked.
+  catchLongTeleports: false,
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };

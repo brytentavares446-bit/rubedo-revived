@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER } from "../config.js";
+import { MODULES, MOVEMENT, COMBAT, SPAM, VL_DECAY, JOIN_GRACE, LIVE, MESSAGES, ORE_ALERTS, SCAFFOLD, FAST_BREAK, CHEST_STEAL, NUKER, ANTI_BOT } from "../config.js";
 import { db_settings } from "./db.js";
 import { moduleConfig, setModuleAction, PUNISHABLE, CHAT_MODULES } from "./utils.js";
 import { formatMs } from "./time.js";
@@ -80,6 +80,13 @@ const SETTINGS = [
   // Sensitivity
   { key: "move.speedLimit", page: "sensitivity", label: "Speed limit (blocks per tick)", kind: "num", obj: MOVEMENT, prop: "speedLimit", min: 0.2, max: 3 },
   { key: "move.maxJumpHeight", page: "sensitivity", label: "Highest normal jump (blocks)", kind: "num", obj: MOVEMENT, prop: "maxJumpHeight", min: 1, max: 6 },
+  { key: "move.maxTickDistance", page: "sensitivity", label: "Blink: blocks moved in 1 tick before it counts", kind: "num", obj: MOVEMENT, prop: "maxTickDistance", min: 2, max: 20 },
+  { key: "move.longTeleport", page: "sensitivity", label: "Long teleport: blocks in 1 tick that count as a teleport (when Catch long teleports is on)", kind: "int", obj: MOVEMENT, prop: "longTeleport", min: 20, max: 500 },
+  { key: "move.pearlRadius", page: "sensitivity", label: "Ender pearl: how close to the pearl they must land (blocks)", kind: "num", obj: MOVEMENT, prop: "pearlRadius", min: 1, max: 10 },
+  { key: "move.staffTpRadius", page: "sensitivity", label: "Staff teleport: landing this close to staff or an operator counts as their /tp (blocks, 0 = off)", kind: "num", obj: MOVEMENT, prop: "staffTpRadius", min: 0, max: 10 },
+  { key: "antiBot.spawnSeconds", page: "sensitivity", label: "Anti-Bot: seconds to spawn in before they're kicked", kind: "int", obj: ANTI_BOT, prop: "spawnSeconds", min: 30, max: 600 },
+  { key: "antiBot.captchaSeconds", page: "sensitivity", label: "Anti-Bot: seconds to type the CAPTCHA", kind: "int", obj: ANTI_BOT, prop: "captchaSeconds", min: 30, max: 600 },
+  { key: "antiBot.tries", page: "sensitivity", label: "Anti-Bot: wrong CAPTCHA codes before they're kicked", kind: "int", obj: ANTI_BOT, prop: "tries", min: 1, max: 10 },
   { key: "move.hoverTicks", page: "sensitivity", label: "Hovering allowed (ticks)", kind: "int", obj: MOVEMENT, prop: "hoverTicks", min: 4, max: 100 },
   { key: "combat.maxEntityReach", page: "sensitivity", label: "Hit reach (blocks)", kind: "num", obj: COMBAT, prop: "maxEntityReach", min: 3, max: 10 },
   { key: "combat.maxBlockReach", page: "sensitivity", label: "Block reach (blocks)", kind: "int", obj: COMBAT, prop: "maxBlockReach", min: 4, max: 15 },
@@ -145,6 +152,8 @@ const SETTINGS = [
   { key: "general.deopMembers", page: "general", label: "Take operator away from Members (only Staff and higher may be operators)", kind: "bool", obj: LIVE, prop: "deopMembers" },
   { key: "general.alertsToEveryone", page: "general", label: "Beta testing (to catch bugs): everyone sees anti-cheat alerts, and game operators with the Member role are checked too", kind: "bool", obj: LIVE, prop: "alertsToEveryone" },
   { key: "general.antiBot", page: "general", label: "Anti-Bot: new players type a CAPTCHA code, and anyone who connects but never spawns in is kicked", kind: "bool", obj: LIVE, prop: "antiBot", note: () => "§7Stops ad bots that join without spawning in and spam chat. New players get a 4-digit code to type once; staff skip it. Chatting before spawning in (beta build) is a ban forever." },
+  { key: "general.catchLongTeleports", page: "general", label: "Fly: catch long teleports (Click TP over 64 blocks) [BETA]", kind: "bool", obj: LIVE, prop: "catchLongTeleports", note: () => "§7Off: jumps over 64 blocks in 1 tick aren't flagged (blink under 64 always is). On: they're flagged as Click TP. Command blocks: add §ftag @p add rubedo:tp§7 before the tp so Members aren't flagged. Ender pearls and staff /tp are always fine." },
+  { key: "general.nukerThroughWalls", page: "general", label: "Nuker: catch breaking blocks through walls [BETA]", kind: "bool", obj: NUKER, prop: "throughWalls" },
   { key: "general.technoFan", page: "general", label: "Techno fan", kind: "bool", obj: LIVE, prop: "technoFan" },
   { key: "general.guiMoveItems", page: "general", label: "Who can move items in the chest GUI", kind: "choice", obj: LIVE, prop: "guiMoveItems", choices: ["off", "staff", "admin"] },
 ];

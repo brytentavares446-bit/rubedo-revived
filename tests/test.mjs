@@ -2207,6 +2207,13 @@ if (!BETA_MODE) {
 // ── Long teleports (Click TP) and phase safety
 {
   const cfg=await import("../scripts/config.js"); const { noteTeleport } = await import("../scripts/core/utils.js");
+  // off by default: a jump over 64 blocks isn't flagged (command blocks); blink still is
+  const off=makePlayer("LongOff"); join(off); off.location={x:30500.5,y:64,z:30500.5}; run(45); off.location={x:30700.5,y:64,z:30500.5}; run(3);
+  expect(cfg.LIVE.catchLongTeleports===false && !logs.some(l=>l.includes("LongOff failed")), "Catch long teleports is off by default: a 200-block jump isn't flagged");
+  { const { settingsOn } = await import("../scripts/core/nerd.js"); const g=settingsOn("general"), se=settingsOn("sensitivity");
+    expect(g.some(x=>x.prop==="catchLongTeleports" && x.label.includes("[BETA]")) && g.some(x=>x.key==="general.nukerThroughWalls") && ["maxTickDistance","longTeleport","pearlRadius","staffTpRadius","spawnSeconds","captchaSeconds","tries"].every(pr=>se.some(x=>x.prop===pr)), "Nerd Settings: Catch long teleports and Nuker through walls (General), blink, long teleport, pearl, staff teleport and Anti-Bot numbers (Check sensitivity)"); }
+  leave(off);
+  cfg.LIVE.catchLongTeleports=true;
   const ct=makePlayer("ClickTP"); join(ct); ct.location={x:31000.5,y:64,z:31000.5}; run(45);
   ct.location={x:31110.5,y:64,z:31090.5}; run(2);
   expect(logs.some(l=>l.includes("ClickTP failed fly [BETA] (teleported 142 blocks in 1 tick)")) && ct.tp>0, "Click TP over 64 blocks: flagged as a long teleport [BETA] and pulled back");
@@ -2243,6 +2250,7 @@ if (!BETA_MODE) {
   const sv2=staff.location; staff.location={x:34600.5,y:64,z:34600.5}; tm.location={x:34601.5,y:64,z:34600.5}; run(5);
   expect(!logs.some(l=>l.includes("TpdMember failed")), "a Member teleported next to a staff member (/tp <player> @s) isn't flagged");
   staff.location=sv2; leave(tm); leave(pe2);
+  cfg.LIVE.catchLongTeleports=false;
   { const { settingsOn } = await import("../scripts/core/nerd.js");
     expect(!settingsOn("general").some(x=>x.prop==="allowLongTeleports") && !("allowLongTeleports" in cfg.LIVE), "the 'Allow long teleports' switch is gone"); }
   // a block placed right where a walking player is: being pushed out isn't phase
