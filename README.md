@@ -50,7 +50,13 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   someone creative, use Rubedo Settings → Players → Gamemode: it whitelists them.
   **Don't use `/gamemode creative` on members:** Rubedo can't tell who ran it and bans
   them (see [Giving someone creative](#%EF%B8%8F-giving-someone-creative-use-the-menu-not-gamemode)).
-  Fixed a red `InvalidEntityError` in the server log when players join a server.
+  **Bug fixes in v2.15.0:**
+  * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
+    time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
+    now skipped and checked a moment later.
+  * A member who joined in creative was **banned** once their join grace ended. Now they're
+    just put in survival.
+  * Using an item could cause a script error when the game didn't say which item it was.
   **Step 1 / Step 2:** like the original Rubedo, **nothing works until an operator runs
   `/function rubedo/start`** (Step 1): not the anti-cheat, Rubedo Settings, the GUI or the
   commands. It **enables** Rubedo and runs a real **self-check** (scripts, commands,
