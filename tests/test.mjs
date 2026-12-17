@@ -1651,10 +1651,16 @@ if (!BETA_MODE) {
     expect(tester.msgs.some(m=>m.includes("Tester§7 failed §creach")) && watcher.msgs.some(m=>m.includes("Tester§7 failed §creach")) && staff.msgs.some(m=>m.includes("test 2")), "on: everyone sees anti-cheat alerts, Members too");
     const { runChecks: rc, summary: sm2 } = await import("../scripts/core/selfcheck.js");
     const c2=rc(); const bt=c2.find(x=>x.name==="Beta testing");
-    expect(bt && bt.status==="warn" && bt.fix.includes("Nerd Settings") && sm2(c2).includes("problem"), "while it's on, the self-check warns: Beta testing alerts are ON");
+    expect(bt && bt.status==="warn" && bt.fix.includes("Nerd Settings") && sm2(c2).includes("problem"), "while it's on, the self-check warns: Beta testing is ON");
     const rem=makePlayer("RemindMe"); rem.addTag("Staff"); join(rem); run(300);
-    expect(rem.msgs.some(m=>m.includes("Beta testing alerts are ON")), "staff are reminded when they join");
-    LIVE.alertsToEveryone=false; leave(tester); leave(watcher); leave(rem);
+    expect(rem.msgs.some(m=>m.includes("Beta testing is ON")), "staff are reminded when they join");
+    // beta testing also checks operators (and turning it off undoes it)
+    const opT=makePlayer("OpTester",{playerPermissionLevel:2}); LIVE.deopMembers=false; join(opT);
+    expect(!exempt(opT,"fly") && !exempt(opT,"spam") && exempt(staff,"fly"), "beta testing: operators with the Member role are checked too (Staff still skipped)");
+    LIVE.alertsToEveryone=false;
+    expect(exempt(opT,"fly"), "beta testing off: operators are skipped again");
+    LIVE.deopMembers=true; leave(opT);
+    leave(tester); leave(watcher); leave(rem);
     expect(!rc().some(x=>x.name==="Beta testing"), "turned off: the reminder is gone");
   }
   const AL=await import("../scripts/core/adminlog.js");

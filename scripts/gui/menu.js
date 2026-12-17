@@ -1182,7 +1182,7 @@ function openOperators(player) {
   };
   menu(player, "Operators", body, [
     [`Take operator away from Members: ${LIVE.deopMembers ? "§aON" : "§cOFF"}\n§8Only Staff and higher may be operators`, crownIcon(), () => flip("general.deopMembers", "take operator away from Members")],
-    [`Anti-cheat checks operators: ${LIVE.checkOperators ? "§aON" : "§cOFF"}\n§8Operators with the Member role`, "textures/items/iron_sword", () => flip("general.checkOperators", "anti-cheat checks operators")],
+    [`Anti-cheat checks operators: ${LIVE.checkOperators ? "§aON" : LIVE.alertsToEveryone ? "§eON (beta testing)" : "§cOFF"}\n§8Operators with the Member role`, "textures/items/iron_sword", () => flip("general.checkOperators", "anti-cheat checks operators")],
     [BACK, "textures/items/arrow", () => openSettingsMenu(player)],
   ]);
 }

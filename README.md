@@ -93,11 +93,12 @@ From weakest to strongest. You can only punish or change players **below** you.
   operators** whose role is Member. Both are on the new **Operators** page in Rubedo
   Settings (Staff can look, Admins and up can switch) and in Nerd Settings → General, and every removal is saved
   in the Admin Log.
-  **Testing the anti-cheat:** Staff and higher are never checked, so test with a Member
-  account. Turn on *"Beta testing: show anti-cheat alerts to everyone"* (Nerd Settings →
-  General, off by default) and that Member account sees the alerts too. While it's on,
-  the self-check warns *"Beta testing alerts are ON"* (Staff see it when they join), so
-  nobody forgets to turn it off.
+  **Beta testing** (to catch bugs; Nerd Settings → General, off by default): everyone
+  sees the anti-cheat alerts, Members too, and **game operators** with the Member role
+  are checked too. So you can `/function rubedo/deop` yourself (you stay an operator)
+  and test your own anti-cheat. Turning it off undoes both. While it's on, the
+  self-check warns *"Beta testing is ON"* (Staff see it when they join), so nobody
+  forgets. Staff and higher are still never checked.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
@@ -430,7 +431,7 @@ restarts and pack updates). Admins are told about every change.
 | **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
-| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing: show anti-cheat alerts to everyone** (off; Members see the flags too, handy for testing with a Member account), who can move items in the chest GUI |
+| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
 
 Each page has **Reset this page to defaults**, and there's **Reset ALL Nerd Settings**
 (asks first). Careful: very loose numbers let cheaters through, and very strict ones

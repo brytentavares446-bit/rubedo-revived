@@ -125,7 +125,7 @@ const SETTINGS = [
   { key: "general.operatorsAreStaff", page: "general", label: "Game operators count as Staff", kind: "bool", obj: LIVE, prop: "operatorsAreStaff" },
   { key: "general.checkOperators", page: "general", label: "The anti-cheat checks game operators with the Member role (Staff and higher are still skipped)", kind: "bool", obj: LIVE, prop: "checkOperators" },
   { key: "general.deopMembers", page: "general", label: "Take operator away from Members (only Staff and higher may be operators)", kind: "bool", obj: LIVE, prop: "deopMembers" },
-  { key: "general.alertsToEveryone", page: "general", label: "Beta testing: show anti-cheat alerts to everyone, Members too (flags and automatic punishments)", kind: "bool", obj: LIVE, prop: "alertsToEveryone" },
+  { key: "general.alertsToEveryone", page: "general", label: "Beta testing (to catch bugs): everyone sees anti-cheat alerts, and game operators with the Member role are checked too", kind: "bool", obj: LIVE, prop: "alertsToEveryone" },
   { key: "general.technoFan", page: "general", label: "Techno fan", kind: "bool", obj: LIVE, prop: "technoFan" },
   { key: "general.guiMoveItems", page: "general", label: "Who can move items in the chest GUI", kind: "choice", obj: LIVE, prop: "guiMoveItems", choices: ["off", "staff", "admin"] },
 ];

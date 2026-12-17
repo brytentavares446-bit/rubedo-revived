@@ -84,7 +84,7 @@ export function runChecks(opts = {}) {
 
   out.push({ name: "Resource pack", status: "info", text: "Can't be checked automatically", fix: "Open the chest GUI (the diamond): if it looks like a chest, the resource pack works" });
   // A reminder, so nobody forgets to turn testing off
-  if (LIVE.alertsToEveryone) out.push({ name: "Beta testing", status: "warn", text: "Beta testing alerts are ON: everyone sees anti-cheat alerts", fix: "Done testing? Turn it off in Rubedo Settings → Nerd Settings → General" });
+  if (LIVE.alertsToEveryone) out.push({ name: "Beta testing", status: "warn", text: "Beta testing is ON: everyone sees anti-cheat alerts and operators are checked", fix: "Done testing? Turn it off in Rubedo Settings → Nerd Settings → General" });
   if (isLockdown()) out.push({ name: "Lockdown", status: "info", text: "Lockdown is ON: only admins can join" });
   out.push({ name: "Ore Alerts", status: "info", text: oreAlertsOn() ? "Ore Alerts are on" : "Ore Alerts are off (off by default)" });
   return out;

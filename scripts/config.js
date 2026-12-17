@@ -332,8 +332,9 @@ export const LIVE = {
   deopMembers: DEOP_MEMBERS,
   // A little secret in Nerd Settings → General: the crown icon becomes a pig wearing it
   technoFan: false,
-  // Beta testing: anti-cheat alerts (flags and automatic punishments) go to
-  // everyone, Members too, not just Staff. Off by default.
+  // Beta testing (to catch bugs): anti-cheat alerts (flags and automatic
+  // punishments) go to everyone, Members too, and game operators are checked
+  // by the anti-cheat. Off by default; turning it off undoes both.
   alertsToEveryone: false,
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,

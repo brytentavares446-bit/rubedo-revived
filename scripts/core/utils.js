@@ -88,11 +88,12 @@ export function isStaff(player) {
 
 /**
  * Skips anti-cheat checks: staff, plus game operators (they could /give or
- * /gamemode anyway), unless Nerd Settings says to check operators too.
+ * /gamemode anyway), unless Nerd Settings says to check operators too, or
+ * Beta testing is on.
  * @param {Player} player
  */
 export function isTrusted(player) {
-  return isStaff(player) || (isOperator(player) && !LIVE.checkOperators);
+  return isStaff(player) || (isOperator(player) && !(LIVE.checkOperators || LIVE.alertsToEveryone));
 }
 
 /** Anti-cheat whitelist tags (see moderation/whitelist.js) */
@@ -234,7 +235,7 @@ export function alertStaff(msg) {
 
 /**
  * An anti-cheat alert (a flag or an automatic punishment): Staff and up, or
- * everyone while "Beta testing: show anti-cheat alerts to everyone" is on
+ * everyone while "Beta testing" is on
  * (Nerd Settings → General), so testers with the Member role can see them.
  * @param {string} msg
  */
