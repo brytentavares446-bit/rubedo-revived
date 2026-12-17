@@ -1,5 +1,5 @@
 import { world, system, Player, PlayerPermissionLevel } from "@minecraft/server";
-import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, LIVE, JOIN_GRACE } from "../config.js";
+import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, LIVE, JOIN_GRACE, isBetaFlag } from "../config.js";
 import { db_settings } from "./db.js";
 import { isUnlocked } from "./unlock.js";
 
@@ -345,7 +345,8 @@ export function flag(player, module, detail, weight = 1) {
 
   // Beta testing: exactly where and when, to track down bugs
   const where = LIVE.alertsToEveryone ? flagWhere(player) : "";
-  const line = `${player.name} failed ${module} (${detail}) VL ${vl.toFixed(1)}${where ? ` ${where}` : ""}`;
+  const beta = isBetaFlag(module, detail);
+  const line = `${player.name} failed ${module}${beta ? " [BETA]" : ""} (${detail}) VL ${vl.toFixed(1)}${where ? ` ${where}` : ""}`;
   console.warn(`[Rubedo] ${line}`);
   flagLog.push({ time: new Date().toISOString(), line });
   if (flagLog.length > 100) flagLog.shift();
@@ -359,7 +360,7 @@ export function flag(player, module, detail, weight = 1) {
   const punish = cfg && cfg.action && cfg.action !== "none" && cfg.vl && vl >= cfg.vl;
 
   system.run(() => {
-    if (alert) alertCheck(`§e${player.name}§7 failed §c${module}§7 (${detail}) §8VL ${vl.toFixed(2)}${where ? `\n  §8${where}` : ""}`);
+    if (alert) alertCheck(`§e${player.name}§7 failed §c${module}${beta ? " §e[BETA]" : ""}§7 (${detail}) §8VL ${vl.toFixed(2)}${where ? `\n  §8${where}` : ""}`);
     if (punish && isValid(player)) {
       vls[module] = 0;
       punishHandler(player, module);

@@ -252,6 +252,35 @@ export const FAST_BREAK = { percent: 50, buffer: 2, minTicks: 4 };
  */
 export const CHEST_STEAL = { maxLookAngle: 75, maxOpensPerSecond: 3, maxStacksPerSecond: 15 };
 
+/**
+ * Checks (or parts of checks) that are new and may still have bugs. They say
+ * [BETA] in the chest GUI, in Rubedo Settings → Auto Mod and in their
+ * alerts, so a false flag gets reported as beta feedback. `true` = the whole
+ * check; otherwise only the part whose alert detail starts with `detail`.
+ * Remove an entry once the check has proven itself.
+ * @type {Record<string, true | {part: string, detail: string}>}
+ */
+export const BETA_CHECKS = {
+  phase: true,
+  chestSteal: true,
+  place: { part: "Scaffold", detail: "scaffold:" },
+  nuker: { part: "Fast break", detail: "fast break:" },
+  fly: { part: "Long teleports", detail: "teleported " },
+};
+/** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
+export function isBetaFlag(module, detail) {
+  const b = BETA_CHECKS[module];
+  return b === true || (!!b && detail.startsWith(b.detail));
+}
+/** Lines explaining a check's beta status (empty when it's stable). @param {string} module */
+export function betaNote(module) {
+  const b = BETA_CHECKS[module];
+  if (!b) return [];
+  return b === true
+    ? ["§e[BETA] This check is new and may have", "§ebugs. Report false flags on Discord."]
+    : [`§e[BETA] ${b.part} is new and may have`, "§ebugs. Report false flags on Discord."];
+}
+
 /** Blocks that may be broken quickly (original VAILD_BLOCK_TAGS) */
 export const FAST_BREAK_BLOCK_TAGS = ["snow", "lush_plants_replaceable", "azalea_log_replaceable", "minecraft:crop", "fertilize_area"];
 

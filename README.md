@@ -171,6 +171,11 @@ From weakest to strongest. You can only punish or change players **below** you.
   fruit, respawning, portals). **If your world teleports players with command blocks or
   another add-on** (spawn teleporters, minigames, `/spreadplayers`), turn on **Nerd
   Settings → General → Allow long teleports**.
+  **[BETA] labels**: new checks that may still have bugs say **[BETA]** in the chest GUI,
+  in Rubedo Settings → Auto Mod and in their alerts (*"failed phase [BETA] (…)"*). In
+  v2.15.0 that's **Phase**, **Chest Stealer**, and the new parts **scaffold** (Placing),
+  **fast break** (Nuker) and **long teleports** (Fly). Got a false flag from one? Please
+  report it on Discord. The label comes off once a check has proven itself.
   **Bug fixes in v2.15.0:**
   * **Under the map**, a hacker could claim to be standing on the ground in the void
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.
@@ -325,14 +330,14 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
 | `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
-| `phase` | Noclip / phase: moving through full solid blocks (walking into them from open air, or from one into another; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
+| `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, or from one into another; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
-| `nuker` | Breaking faster than 70 ms or >15/s, fast break (a block broken in less than half the time it should take), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
-| `place` | Placing banned blocks, and scaffold (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
+| `nuker` | Breaking faster than 70 ms or >15/s, fast break **[BETA]** (a block broken in less than half the time it should take), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
+| `place` | Placing banned blocks, and scaffold **[BETA]** (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
 | `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
-| `chestSteal` | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). | kick at VL 10 |
+| `chestSteal` **[BETA]** | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). | kick at VL 10 |
 | `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
 | `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
 

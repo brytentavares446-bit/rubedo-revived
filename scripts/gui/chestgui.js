@@ -1,6 +1,6 @@
 import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
-import { PREFIX, VERSION, MODULES, LIVE, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
+import { PREFIX, VERSION, MODULES, LIVE, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS, BETA_CHECKS, betaNote } from "../config.js";
 import { moduleConfig, isStaff, isAdmin, isTrusted, isOperator, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
 import { ban, unban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
@@ -355,7 +355,8 @@ function settingsPage(viewer) {
     const on = cat.modules.filter((m) => moduleOn(/** @type {any} */ (m))).length;
     const lines = cat.modules.map((m) => {
       const n = /** @type {any} */ (MODULE_INFO)[m]?.name ?? m;
-      return moduleOn(/** @type {any} */ (m)) ? `§a● ${n}` : `§c○ ${n} §7(off)`;
+      const bt = BETA_CHECKS[m] === true ? " §e[BETA]" : BETA_CHECKS[m] ? ` §8(${/** @type {any} */ (BETA_CHECKS[m]).part.toLowerCase()}: §eBETA§8)` : "";
+      return moduleOn(/** @type {any} */ (m)) ? `§a● ${n}${bt}` : `§c○ ${n} §7(off)${bt}`;
     });
     slots[at] = {
       name: `§b§l${cat.name} §r§7(${on}/${cat.modules.length} on)`,
@@ -434,7 +435,8 @@ function categoryPage(viewer, catId) {
     const toggle = () => toggleModule(viewer, name, cat.id);
     const status = on ? "§a§l● ON §r§7(glowing)" : "§c§l○ OFF §r§7(not glowing)";
     // ON = the icon glows (enchanted). OFF = no glow.
-    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name} ${on ? "§r§a[ON]" : "§r§c[OFF]"}`, icon: icon(info.icon), lore: [status, ...lore], enchanted: on, action: toggle };
+    const betaTag = BETA_CHECKS[name] === true ? " §e[BETA]" : "";
+    slots[at] = { name: `${on ? "§a" : "§c"}§l${info.name}${betaTag} ${on ? "§r§a[ON]" : "§r§c[OFF]"}`, icon: icon(info.icon), lore: [status, ...lore, ...(betaNote(name).length ? ["", ...betaNote(name)] : [])], enchanted: on, action: toggle };
     if (GUI_SETTINGS_PANES === "onoff") {
       slots[at + 9] = {
         name: on ? `§a§lON §r§7- ${info.name}` : `§c§lOFF §r§7- ${info.name}`,

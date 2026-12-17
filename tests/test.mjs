@@ -1847,7 +1847,7 @@ if (!BETA_MODE) {
   const b1=place(sc,20000,63,20000); run(10); sc.location={...sc.location,z:20001.5}; const b2=place(sc,20000,63,20001); run(10); sc.location={...sc.location,z:20002.5};
   expect(b1.typeId==="minecraft:cobblestone" && b2.typeId==="minecraft:cobblestone" && !gv(sc).place, "one or two odd placements (lag, quick turns) don't count");
   const b3=place(sc,20000,63,20002); run(2);
-  expect(b3.typeId==="minecraft:air" && gv(sc).place>=1 && logs.some(l=>l.includes("Scaffolder failed place (scaffold: placed a block") && l.includes("away from where they look")), "scaffold: blocks placed without looking at them are removed and flagged");
+  expect(b3.typeId==="minecraft:air" && gv(sc).place>=1 && logs.some(l=>l.includes("Scaffolder failed place [BETA] (scaffold: placed a block") && l.includes("away from where they look")), "scaffold: blocks placed without looking at them are removed and flagged");
   // legit: looking at the block you place
   const lg=makePlayer("Builder"); join(lg); lg.location={x:21000.5,y:64,z:21000.5}; run(2);
   for(let i=0;i<8;i++){ const t={x:21000,y:63,z:21000+i}; lookAt(lg,t); place(lg,t.x,t.y,t.z); lg.location={...lg.location,z:lg.location.z+1}; run(5); }
@@ -1859,11 +1859,11 @@ if (!BETA_MODE) {
   // 2. bridging too fast (even when looking)
   const fb=makePlayer("FastBridge"); join(fb); fb.location={x:23000.5,y:64,z:23000.5}; run(2);
   for(let i=0;i<12;i++){ const t={x:23000,y:63,z:23000+i}; lookAt(fb,t); place(fb,t.x,t.y,t.z); fb.location={...fb.location,z:fb.location.z+1}; run(1); }
-  expect(gv(fb).place>=1 && logs.some(l=>l.includes("FastBridge failed place (scaffold: bridged")), "bridging faster than 10 blocks a second is flagged");
+  expect(gv(fb).place>=1 && logs.some(l=>l.includes("FastBridge failed place [BETA] (scaffold: bridged")), "bridging faster than 10 blocks a second is flagged");
   // 3. towering too fast vs normal jump-towering
   const tw=makePlayer("Tower"); join(tw); tw.location={x:24000.5,y:64,z:24000.5}; tw.view={x:0,y:-1,z:0}; run(2);
   for(let i=0;i<6;i++){ place(tw,24000,63+i,24000); tw.location={...tw.location,y:tw.location.y+1}; run(3); }
-  expect(gv(tw).place>=1 && logs.some(l=>l.includes("Tower failed place (scaffold: towered")), "towering 6 blocks in 1 second is flagged");
+  expect(gv(tw).place>=1 && logs.some(l=>l.includes("Tower failed place [BETA] (scaffold: towered")), "towering 6 blocks in 1 second is flagged");
   const nt=makePlayer("NormalTower"); join(nt); nt.location={x:25000.5,y:64,z:25000.5}; nt.view={x:0,y:-1,z:0}; run(2);
   for(let i=0;i<6;i++){ place(nt,25000,63+i,25000); nt.location={...nt.location,y:nt.location.y+1}; run(10); }
   expect(!gv(nt).place, "normal jump-towering (2 a second) is fine");
@@ -1894,13 +1894,13 @@ if (!BETA_MODE) {
   // instant break hack (hits, then breaks 2 ticks later)
   const ib=makePlayer("InstaBreak"); join(ib); ib.location={x:27010.5,y:64,z:27000.5}; run(2);
   b=blk("stone",27010); hit(ib,b); run(2); ev=brk(ib,b,wood);
-  expect(ev.cancel && !logs.some(l=>l.includes("InstaBreak failed nuker (fast break")), "a fast break is cancelled; one alone isn't flagged (lag)");
+  expect(ev.cancel && !logs.some(l=>l.includes("InstaBreak failed nuker [BETA] (fast break")), "a fast break is cancelled; one alone isn't flagged (lag)");
   b=blk("stone",27011); hit(ib,b); run(2); ev=brk(ib,b,wood);
-  expect(ev.cancel && logs.some(l=>l.includes("InstaBreak failed nuker (fast break: stone in 0.10s, needs 1.15s)")), "two fast breaks in a row are flagged");
+  expect(ev.cancel && logs.some(l=>l.includes("InstaBreak failed nuker [BETA] (fast break: stone in 0.10s, needs 1.15s)")), "two fast breaks in a row are flagged");
   // breaks in the same tick as the hit (the break event comes first)
   const ib2=makePlayer("InstaBreak2"); join(ib2); ib2.location={x:27020.5,y:64,z:27000.5}; run(2);
   for(const x of [27020,27021]){ b=blk("cobblestone",x); brk(ib2,b,wood); hit(ib2,b); run(5); }
-  expect(logs.some(l=>l.includes("InstaBreak2 failed nuker (fast break: cobblestone in 0.00s")), "breaking in the same tick as the first hit is flagged too");
+  expect(logs.some(l=>l.includes("InstaBreak2 failed nuker [BETA] (fast break: cobblestone in 0.00s")), "breaking in the same tick as the first hit is flagged too");
   // staff are never checked
   b=blk("stone",27030); hit(staff,b); ev=brk(staff,b,wood);
   expect(!ev.cancel, "staff are never checked for fast break");
@@ -1926,7 +1926,7 @@ if (!BETA_MODE) {
   for(let z=29003;z<=29007;z++){ setBlock(29000,64,z,"minecraft:stone"); setBlock(29000,65,z,"minecraft:stone"); }
   const nc=makePlayer("Noclip"); join(nc); nc.location={x:29000.5,y:64,z:29000.5}; run(45);
   run(25,()=>{nc.location={...nc.location,z:nc.location.z+0.3}});
-  expect(logs.some(l=>l.includes("Noclip failed phase (moving inside stone for 3 ticks)")) && nc.tp>0, "phase: walking through a wall is flagged and set back");
+  expect(logs.some(l=>l.includes("Noclip failed phase [BETA] (moving inside stone for 3 ticks)")) && nc.tp>0, "phase: walking through a wall is flagged and set back");
   // walking along a wall (touching it) is fine
   const wk=makePlayer("WallHugger"); join(wk); wk.location={x:29001.5,y:64,z:29002.5}; run(45);
   run(15,()=>{wk.location={...wk.location,z:wk.location.z+0.25}});
@@ -1959,7 +1959,7 @@ if (!BETA_MODE) {
   // stealer: 27 stacks at once
   const sp=makePlayer("Stealer"); join(sp); sp.location={x:30010.5,y:64,z:29998.5}; run(2);
   b=cs(30010); lookAt(sp,b.location); open(sp,b); take(sp,27); run(2);
-  expect(logs.some(l=>l.includes("Stealer failed chestSteal (chest stealer: took 16 item stacks in 1 second)")), "taking a whole chest in a moment is flagged");
+  expect(logs.some(l=>l.includes("Stealer failed chestSteal [BETA] (chest stealer: took 16 item stacks in 1 second)")), "taking a whole chest in a moment is flagged");
   // picking items up off the ground doesn't count
   const pk=makePlayer("Picker"); join(pk); pk.location={x:30020.5,y:64,z:29998.5}; run(2);
   b=cs(30020); lookAt(pk,b.location); open(pk,b); world.afterEvents.entityItemPickup.fire({entity:pk,items:[]}); take(pk,30); run(2);
@@ -1967,7 +1967,7 @@ if (!BETA_MODE) {
   // aura: opening a chest behind you
   const au=makePlayer("ChestAura"); join(au); au.location={x:30030.5,y:64,z:29998.5}; au.view={x:0,y:0,z:-1}; run(2);
   ev=open(au,cs(30030)); run(1);
-  expect(ev.cancel && logs.some(l=>l.includes("ChestAura failed chestSteal (chest aura: opened a chest") && l.includes("away from where they look")), "chest aura: opening a chest behind you is cancelled and flagged");
+  expect(ev.cancel && logs.some(l=>l.includes("ChestAura failed chestSteal [BETA] (chest aura: opened a chest") && l.includes("away from where they look")), "chest aura: opening a chest behind you is cancelled and flagged");
   const tp=makePlayer("PhoneLooter"); tp.inputInfo={lastInputModeUsed:"Touch"}; join(tp); tp.location={x:30040.5,y:64,z:29998.5}; tp.view={x:0,y:0,z:-1}; run(2);
   ev=open(tp,cs(30040)); run(1);
   expect(!ev.cancel, "touch players aren't checked for looking");
@@ -1975,7 +1975,7 @@ if (!BETA_MODE) {
   const mc=makePlayer("ManyChests"); join(mc); mc.location={x:30050.5,y:64,z:29998.5}; run(2);
   let cancels=0; for(let i=0;i<5;i++){ const c=cs(30048+i,"minecraft:barrel"); lookAt(mc,c.location); if(open(mc,c).cancel) cancels++; }
   run(1);
-  expect(cancels>=1 && logs.some(l=>l.includes("ManyChests failed chestSteal (chest aura: opened 4 containers in 1 second)")), "opening more than 3 containers in 1 second is cancelled and flagged");
+  expect(cancels>=1 && logs.some(l=>l.includes("ManyChests failed chestSteal [BETA] (chest aura: opened 4 containers in 1 second)")), "opening more than 3 containers in 1 second is cancelled and flagged");
   // staff never
   ev=open(staff,cs(30060)); expect(!ev.cancel, "staff are never checked");
   const { MODULES: M3 } = await import("../scripts/config.js");
@@ -1987,7 +1987,7 @@ if (!BETA_MODE) {
   const cfg=await import("../scripts/config.js"); const { noteTeleport } = await import("../scripts/core/utils.js");
   const ct=makePlayer("ClickTP"); join(ct); ct.location={x:31000.5,y:64,z:31000.5}; run(45);
   ct.location={x:31110.5,y:64,z:31090.5}; run(2);
-  expect(logs.some(l=>l.includes("ClickTP failed fly (teleported 142 blocks in 1 tick")) && ct.tp>0, "Click TP: a teleport over 64 blocks is flagged and pulled back");
+  expect(logs.some(l=>l.includes("ClickTP failed fly [BETA] (teleported 142 blocks in 1 tick")) && ct.tp>0, "Click TP: a teleport over 64 blocks is flagged and pulled back");
   const rt=makePlayer("MenuTP"); join(rt); rt.location={x:32000.5,y:64,z:32000.5}; run(45);
   noteTeleport(rt); rt.location={x:32200.5,y:64,z:32000.5}; run(5);
   expect(!logs.some(l=>l.includes("MenuTP failed")), "Rubedo's own teleports (menu buttons, freeze, sky jail) aren't flagged");
@@ -2008,5 +2008,22 @@ if (!BETA_MODE) {
   run(8,()=>{pb.location={...pb.location,z:pb.location.z+0.1}});
   expect(!logs.some(l=>l.includes("PushedOut failed phase")), "a block placed where a walking player is: being pushed out isn't phase");
   for(const p of [ct,rt,pe,cb,pb]) leave(p);
+}
+// ── Beta labels
+{
+  const { isBetaFlag, betaNote } = await import("../scripts/config.js");
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  expect(isBetaFlag("phase","moving inside stone for 3 ticks") && isBetaFlag("place","scaffold: x") && !isBetaFlag("place","banned block") && !isBetaFlag("fly","rose 1.5 blocks") && isBetaFlag("fly","teleported 100 blocks"), "beta: whole checks (phase, chest stealer) and beta parts (scaffold, fast break, long teleports)");
+  expect(logs.some(l=>l.includes("Speedy failed speed (")) && !logs.some(l=>l.includes("failed speed [BETA]")), "stable checks don't say [BETA]");
+  expect(betaNote("phase")[0].includes("[BETA]") && betaNote("place")[0].includes("Scaffold") && betaNote("speed").length===0, "beta notes explain it may have bugs; stable checks have none");
+  const { db_settings } = await import("../scripts/core/db.js");
+  const { moduleCategories } = await import("../scripts/gui/chestgui.js");
+  const cats=moduleCategories(); const CS=[20,21,22,23,24];
+  const k=shown.length; responses.push({selection:24},{selection:CS[0]}); world.afterEvents.itemUse.fire({source:staff,itemStack:new ItemStack("rubedo:gui")}); await tick(7);
+  const mv=shown[k+2]; const lab=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  const phaseBtn=mv?.buttons[[10,11,12][cats[0].modules.indexOf("phase")]];
+  expect(phaseBtn && lab(phaseBtn).includes("Phase §e[BETA]") && lab(phaseBtn).includes("may have"), "chest GUI: Phase says [BETA] and that it may have bugs");
+  const flyBtn=mv?.buttons[10];
+  expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports is new"), "chest GUI: Fly isn't [BETA], but its long-teleport part is explained");
 }
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");
