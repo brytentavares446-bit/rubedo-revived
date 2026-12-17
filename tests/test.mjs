@@ -2026,4 +2026,46 @@ if (!BETA_MODE) {
   const flyBtn=mv?.buttons[10];
   expect(flyBtn && !lab(flyBtn).includes("Fly §e[BETA]") && lab(flyBtn).includes("Long teleports is new"), "chest GUI: Fly isn't [BETA], but its long-teleport part is explained");
 }
+// ── PvP false flags: respawn, hills, heads, lag, reach, grass
+{
+  const { entities } = await import("@minecraft/server");
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  // 1. dying and respawning far away
+  const dd=makePlayer("Respawner"); join(dd); dd.location={x:37000.5,y:64,z:37000.5}; run(45);
+  world.afterEvents.entityDie.fire({deadEntity:dd}); run(3); dd.location={x:37031.5,y:64,z:37000.5}; run(3);
+  world.afterEvents.playerSpawn.fire({player:dd,initialSpawn:false}); run(45); dd.location={x:37031.5,y:64,z:37000.8}; run(5);
+  expect(!failed("Respawner"), "respawning (moved 31 blocks after dying) isn't blink");
+  // 2. hopping up a hill (the game misses the tick you landed)
+  const x0=38000, z0=38000;
+  for(let c=0;c<4;c++) for(let y=64;y<=64+c;y++) setBlock(x0,y,z0+c+1,"minecraft:stone");
+  const hl=makePlayer("HillHopper"); join(hl); hl.location={x:x0+0.5,y:64,z:z0+0.5}; run(45);
+  hl.isOnGround=false;
+  for(let c=0;c<4;c++){ const base=64+c;
+    for(let i=1;i<=6;i++){ hl.location={x:x0+0.5,y:base+i*0.21,z:z0+c+0.5+i*0.1}; run(1); }
+    hl.location={x:x0+0.5,y:base+1.1,z:z0+c+1.3}; run(1); hl.location={x:x0+0.5,y:base+1,z:z0+c+1.5}; run(1); }
+  hl.isOnGround=true; run(2);
+  expect(!failed("HillHopper"), "hopping up a hill isn't fly (rose 2+ blocks)");
+  // 3. standing on another player's head
+  const hd=makePlayer("HeadStander"); join(hd); hd.location={x:39000.5,y:66,z:39000.5}; run(45);
+  const under={id:"id-Under",typeId:"minecraft:player",location:{x:39000.5,y:64.2,z:39000.5}}; entities.push(under);
+  run(30);
+  expect(!failed("HeadStander"), "standing on another player's head isn't ground spoof");
+  entities.splice(entities.indexOf(under),1);
+  // 4. lag: walking, frozen for 10 ticks, then catching up
+  const lg=makePlayer("LaggyWalker"); join(lg); lg.location={x:40000.5,y:64,z:40000.5}; run(45);
+  run(10,()=>{lg.location={...lg.location,z:lg.location.z+0.28}}); run(10); lg.location={...lg.location,z:lg.location.z+5.5}; run(1);
+  run(10,()=>{lg.location={...lg.location,z:lg.location.z+0.28}});
+  expect(!failed("LaggyWalker"), "lag: a player who froze while walking can catch up (no blink or speed)");
+  const st=makePlayer("StillThenTP"); join(st); st.location={x:41000.5,y:64,z:41000.5}; run(65);
+  st.location={...st.location,z:st.location.z+12}; run(1);
+  expect(logs.some(l=>l.includes("StillThenTP failed fly (blink")), "…but standing still and then jumping 12 blocks is still blink");
+  // 5. player reach
+  const { COMBAT } = await import("../scripts/config.js");
+  expect(COMBAT.maxEntityReach===4.5, "player hit reach is 4.5 blocks (4.0 blocked real hits in laggy PvP)");
+  // 6. grass and flowers break instantly
+  const gr=makePlayer("GrassSwinger"); join(gr); gr.location={x:42000.5,y:64,z:42000.5}; run(2);
+  let canc=0; for(const id of ["short_grass","poppy","tall_grass","dandelion"]){ const ev=world.beforeEvents.playerBreakBlock.fire({player:gr,block:{typeId:"minecraft:"+id,location:{x:42001,y:64,z:42000},getTags:()=>[]},dimension:gr.dimension,cancel:false}); if(ev.cancel) canc++; }
+  expect(canc===0 && !failed("GrassSwinger"), "breaking grass and flowers fast (swinging in a fight) isn't nuker");
+  for(const p of [dd,hl,hd,lg,st,gr]) leave(p);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

@@ -28,7 +28,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
 /**
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
- *   ignoreUntil: number, speedBuf: number, phaseBuf: number, phaseGraceUntil?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
+ *   ignoreUntil: number, speedBuf: number, phaseBuf: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
@@ -94,6 +94,17 @@ function insideBlock(player) {
   return undefined;
 }
 
+/** A solid block right under the feet (within 0.1). @param {Player} player */
+function touchingGround(player) {
+  const { x, y, z } = player.location;
+  const r = 0.3;
+  for (const [ox, oz] of [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]]) {
+    const b = blockAt(player.dimension, x + ox, y - 0.1, z + oz);
+    if (b && !b.isAir && !b.isLiquid) return true;
+  }
+  return false;
+}
+
 /** @param {Player} player */
 function supported(player) {
   const { x, y, z } = player.location;
@@ -111,7 +122,8 @@ function supported(player) {
     }
   }
   try {
-    return player.dimension.getEntities({ location: { x, y: y - 0.5, z }, maxDistance: 1.5, excludeTypes: ["minecraft:player", "minecraft:item"] }).length > 0;
+    // Mobs, boats and other players (landing on someone's head in PvP)
+    return player.dimension.getEntities({ location: { x, y: y - 0.5, z }, maxDistance: 1.5, excludeTypes: ["minecraft:item"] }).some((e) => e.id !== player.id);
   } catch {
     return true;
   }
@@ -176,6 +188,11 @@ function check(player) {
   const loc = player.location;
   const dim = player.dimension;
 
+  // Dead: nothing to check until they respawn (respawning moves them to spawn)
+  if (s.dead) {
+    s.last = undefined;
+    return;
+  }
   if (!s.last || s.lastDim !== dim.id || now < s.ignoreUntil) {
     reset(s, loc, dim.id, now);
     if (player.isOnGround) s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
@@ -184,6 +201,20 @@ function check(player) {
   const dx = loc.x - s.last.x, dy = loc.y - s.last.y, dz = loc.z - s.last.z;
   const h = Math.hypot(dx, dz);
   s.last = { x: loc.x, y: loc.y, z: loc.z };
+
+  // Lag: a laggy player's movement can stop for a few ticks, then arrive all at
+  // once. If they were moving before it stopped, they may catch up the distance
+  // they could have covered meanwhile (not if they were standing still).
+  const moved = h > 0.001 || Math.abs(dy) > 0.001;
+  let lagAllowance = 0;
+  if (!moved) {
+    s.still = (s.still ?? 0) + 1;
+  } else {
+    const stuck = Math.min(s.still ?? 0, 30);
+    if (stuck >= 2 && (s.lastSpeed ?? 0) > 0.05) lagAllowance = stuck * Math.max(s.lastSpeed ?? 0, 0.3) * 1.5;
+    s.still = 0;
+    s.lastSpeed = lagAllowance ? s.lastSpeed : h;
+  }
 
   const gm = gameModeOf(player);
   const riding = !!player.getComponent("minecraft:riding");
@@ -207,7 +238,7 @@ function check(player) {
 
   // Blink / teleport
   if (flyOn) {
-    const limit = gliding ? M.maxTickDistance * 2 : M.maxTickDistance;
+    const limit = (gliding ? M.maxTickDistance * 2 : M.maxTickDistance) + lagAllowance;
     if (h > limit || dy > 5) {
       if (now - s.lastPearl < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
       // Over 64 blocks: a /tp, a teleporter or a Click TP hack. Flagged unless
@@ -248,7 +279,11 @@ function check(player) {
   }
   s.wasInside = !!insideB;
 
-  // Speed
+  // Speed (a lag catch-up starts the measuring again, so the burst doesn't count)
+  if (lagAllowance) {
+    s.hist = [];
+    s.speedBuf = Math.max(0, s.speedBuf - 1);
+  }
   s.hist.push({ x: loc.x, z: loc.z, t: now });
   while (s.hist.length > WINDOW + 1) s.hist.shift();
   if (speedOn && !(gliding || inWater || recentHurt || recentLaunch) && s.hist.length > WINDOW) {
@@ -288,6 +323,9 @@ function check(player) {
     gliding || inWater || climbing || recentHurt || recentLaunch || now < s.bounceUntil ||
     effectLevel(player, "levitation") > 0 || effectLevel(player, "slow_falling") > 0 ||
     SLOW_BLOCKS.some((b) => feetId.includes(b));
+  // Hills: hopping up a slope, the game can miss the one tick you were on the
+  // ground. A solid block right under your feet counts as ground.
+  if (!airExempt && s.groundY !== undefined && dy <= 0.01 && touchingGround(player)) s.groundY = Math.max(s.groundY, loc.y);
   if (airExempt || s.groundY === undefined) {
     s.groundY = loc.y;
     s.hover = 0;
@@ -315,8 +353,12 @@ system.runInterval(() => {
 }, 1);
 
 // Things that legitimately cause odd movement
+world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
+  if (deadEntity.typeId === "minecraft:player") getState(/** @type {Player} */ (deadEntity)).dead = true;
+});
 world.afterEvents.playerSpawn.subscribe(({ player }) => {
   const s = getState(player);
+  s.dead = false;
   s.last = undefined;
   s.ignoreUntil = system.currentTick + 40;
 });

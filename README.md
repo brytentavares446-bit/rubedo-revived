@@ -181,6 +181,20 @@ From weakest to strongest. You can only punish or change players **below** you.
     and fly around forever. Below the bottom of the world now counts as air, so it's caught.
   * **Jump-towering** (placing blocks under yourself while jumping) could be flagged as
     fly (*"rose 1.75 blocks"*). A block placed under your own feet now counts as new ground.
+  * **PvP false flags** (two players fighting, one with slow wifi, both got flagged):
+    * respawning after dying was flagged as *blink* (moved 20–30 blocks); movement isn't
+      checked now until you've respawned
+    * hopping up a hill could be *"rose 2 blocks"* when the game missed the tick you
+      landed; a solid block right under your feet now counts as ground
+    * landing on another player's head was *ground spoof*; players count as something
+      to stand on now
+    * **lag**: a player whose movement froze for a moment and then arrived all at once
+      was flagged for *blink* and *speed*; they may catch up now (only if they were moving
+      before it froze, so standing still and teleporting is still caught)
+    * hitting a moving, laggy player was blocked as *reach*; the player hit limit is
+      **4.5** blocks now (was 4.0; reach hacks are usually 5–7)
+    * swinging through grass and flowers broke two in a few milliseconds: *nuker*;
+      blocks that break instantly don't count for that now
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
     now skipped and checked a moment later.

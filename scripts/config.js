@@ -223,7 +223,7 @@ export const MOVEMENT = {
 export const SCAFFOLD = { maxLookAngle: 70, lookBuffer: 3, maxBridgePerSecond: 10, maxTowerPerSecond: 4 };
 
 export const COMBAT = {
-  maxEntityReach: 4.0, // eye to hitbox, melee
+  maxEntityReach: 4.5, // eye to hitbox, melee (4.0 blocked real hits in laggy PvP)
   maxBlockReach: 7, // original Rubedo MAX_REACH_LIMIT
   maxAngle: 100,
   maxTargets: 3,

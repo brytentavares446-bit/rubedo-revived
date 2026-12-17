@@ -13,7 +13,7 @@ export function mkBlock(x,y,z,dim){const id=blocks.get(`${x},${y},${z}`)??(y<64?
    setType(t){blocks.set(`${x},${y},${z}`,t);this.typeId=t}}}
 export const entities=[]; let entN=0;
 function mkContainer(size){const a=new Array(size).fill(undefined);return{size,get emptySlotsCount(){return a.filter(x=>!x).length},getItem:i=>a[i],setItem:(i,v)=>{a[i]=v},addItem:(it)=>{const k=a.findIndex(x=>!x);if(k<0)return it;a[k]=it;return undefined},_a:a}}
-const dimension={id:"minecraft:overworld",heightRange:{min:-64,max:320},getBlock:(l)=>l.y<-64?undefined:mkBlock(l.x,l.y,l.z,dimension),getEntities:(o)=>entities.filter(e=>!o?.type||e.typeId===o.type),
+const dimension={id:"minecraft:overworld",heightRange:{min:-64,max:320},getBlock:(l)=>l.y<-64?undefined:mkBlock(l.x,l.y,l.z,dimension),getEntities:(o)=>entities.filter(e=>(!o?.type||e.typeId===o.type)&&!(o?.excludeTypes??[]).includes(e.typeId)),
   spawnItem(item,l){guard("spawnItem");},particles:0,spawnParticle(){this.particles++},
   spawnEntity(type,l){guard("spawnEntity");const inv=mkContainer(54);let owner;const e={id:"ent-"+(++entN),typeId:type,location:{...l},dimension,isValid:true,nameTag:"",tags:new Set(),
     addTag(t){this.tags.add(t)},hasTag(t){return this.tags.has(t)},getTags(){return [...this.tags]},removeTag(t){return this.tags.delete(t)},triggerEvent(n){this.events=[...(this.events??[]),n]},teleport(loc){this.location={...loc}},remove(){this.isValid=false;entities.splice(entities.indexOf(this),1)},
@@ -25,7 +25,7 @@ const guard=(name)=>{ if(readOnly) throw new Error(`${name} not allowed in read-
 export const world={sendMessage(m){for(const p of players)p.sendMessage(m)},
   getPlayers:(o)=>o?.name?players.filter(p=>p.name===o.name):[...players], getAllPlayers:()=>[...players], getDimension:()=>dimension,
   getDynamicProperty:(k)=>props.get(k), setDynamicProperty(k,v){guard("setDynamicProperty"); v===undefined?props.delete(k):props.set(k,v)}, getDynamicPropertyIds:()=>[...props.keys()],
-  afterEvents:{playerBreakBlock:ev(),entityHitBlock:ev(),pistonActivate:ev(),entityItemPickup:ev(),playerGameModeChange:ev(),playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
+  afterEvents:{playerBreakBlock:ev(),entityDie:ev(),entityHitBlock:ev(),pistonActivate:ev(),entityItemPickup:ev(),playerGameModeChange:ev(),playerSpawn:ev(),playerLeave:ev(),entityHurt:ev(),itemUse:ev(),itemCompleteUse:ev(),itemReleaseUse:ev(),entityHitEntity:ev(),playerPlaceBlock:ev(),playerInventoryItemChange:ev(),entitySpawn:ev(),entityLoad:ev(),playerInteractWithBlock:ev(),playerInteractWithEntity:ev()},
   beforeEvents:Object.assign({playerBreakBlock:ev(),playerInteractWithBlock:ev(),explosion:ev(),playerGameModeChange:ev(),entityHurt:ev(),entityItemPickup:ev()},
     process.env.MOCK_BETA?{chatSend:ev(),playerPlaceBlock:ev(),playerItemAttackEntity:ev()}:{})};
 export const EquipmentSlot={Head:"Head",Chest:"Chest",Legs:"Legs",Feet:"Feet",Offhand:"Offhand"};

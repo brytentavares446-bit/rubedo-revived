@@ -22,6 +22,10 @@ import { flag, exempt, moduleOn, gameModeOf, effectLevel, isValid } from "../cor
  * --------------------------------------------------------------------------
  */
 
+/** Blocks that break instantly by hand */
+const INSTANT_BREAK =
+  /(^|_)(grass|fern|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|cornflower|lily_of_the_valley|wither_rose|torch|sapling|mushroom|bush|seagrass|kelp|sugar_cane|wheat|carrots|potatoes|beetroot|snow_layer|redstone_wire|tripwire|lily_pad|petals|roots|sprouts|leaf_litter|propagule|dripleaf|lichen|vine|vines|azalea|nether_sprouts|fungus|frogspawn|repeater|comparator|lever|button|rail)$|^(tall_grass|short_grass|large_fern|sunflower|lilac|rose_bush|peony|torchflower|pitcher_plant|dead_bush|firefly_bush|bush|tnt|slime|honey_block|scaffolding|flower_pot|structure_void)$/;
+
 /** Hardness of common blocks (same as vanilla) */
 const HARDNESS = {
   stone: 1.5, cobblestone: 2, mossy_cobblestone: 2, deepslate: 3, cobbled_deepslate: 3.5, granite: 1.5, diorite: 1.5, andesite: 1.5,
@@ -166,6 +170,9 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
     return;
   }
   if (block.getTags().some((t) => FAST_BREAK_BLOCK_TAGS.includes(t))) return;
+  // Blocks that break instantly (grass, flowers, torches...): swinging in a
+  // fight can break two within 70 ms
+  if (INSTANT_BREAK.test(block.typeId.replace("minecraft:", ""))) return;
   if (fastBreak(ev)) {
     ev.cancel = true;
     return;
