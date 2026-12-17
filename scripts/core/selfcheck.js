@@ -2,7 +2,7 @@ import { world, system, ItemTypes } from "@minecraft/server";
 import { VERSION, MODULES, PREFIX } from "../config.js";
 import { db_settings } from "./db.js";
 import { BETA } from "./beta.js";
-import { moduleOn, ownerRecord, isAdmin, isOperator, isJoining } from "./utils.js";
+import { moduleOn, ownerRecord, isStaff, isOperator, isJoining } from "./utils.js";
 import { isUnlocked } from "./unlock.js";
 import { duplicateDetected } from "./instance.js";
 import { isLockdown } from "../moderation/lockdown.js";
@@ -114,10 +114,10 @@ export function sendShort(player, checks) {
   );
 }
 
-/** Owners/Admins who already saw this session's check */
+/** Staff and up who already saw this session's check */
 const shown = new Set();
 
-// Runs by itself once Rubedo is unlocked: each Owner/Admin sees the result
+// Runs by itself once Rubedo is unlocked: Staff and up see the result
 // the first time they join, after they've finished loading (slow devices or
 // slow internet don't miss it).
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
@@ -128,10 +128,10 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (!player.isValid) return system.clearRun(id);
     if (isJoining(player) && waited < 40 * 20) return; // still loading in
     system.clearRun(id);
-    // Admins and up. Game operators only while there's no Owner yet (they're
+    // Staff and up. Game operators only while there's no Owner yet (they're
     // the ones setting Rubedo up); after that an operator with the Member
     // role doesn't see it.
-    if (shown.has(player.id) || !(isAdmin(player) || (isOperator(player) && !ownerRecord()))) return;
+    if (shown.has(player.id) || !(isStaff(player) || (isOperator(player) && !ownerRecord()))) return;
     shown.add(player.id);
     sendShort(player, runChecks());
   }, 20);

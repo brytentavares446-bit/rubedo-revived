@@ -112,7 +112,7 @@ export function openSettingsMenu(player) {
   buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
-  if (admin) buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
+  buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -1142,9 +1142,9 @@ function openRegion(player, key) {
 
 // ── Self-check ───────────────────────────────────────────────────────
 
-/** Rubedo checks itself (Admins and up). @param {Player} player */
+/** Rubedo checks itself (Staff and up). @param {Player} player */
 function openSelfCheck(player) {
-  if (!isAdmin(player)) return openSettingsMenu(player);
+  if (!isStaff(player)) return openSettingsMenu(player);
   const checks = runChecks();
   menu(player, "Self-check", [`${summary(checks)}`, "", ...reportLines(checks)].join("\n"), [
     ["Run again", "textures/items/spyglass", () => openSelfCheck(player)],

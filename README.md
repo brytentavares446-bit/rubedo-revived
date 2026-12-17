@@ -22,6 +22,27 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 * Report bugs: say what happened, which file (Stable or Beta) and your Minecraft version
 * Get help setting up Rubedo on your World, Realm or Server
 
+## 👥 Roles at a glance
+
+From weakest to strongest. You can only punish or change players **below** you.
+
+| Role | Who it's for | What they can do |
+|---|---|---|
+| **Member** | Everyone (the default) | Play, `-report` players, see roles. The anti-cheat checks them |
+| **Staff** | Moderators | Kick, ban, mute, freeze and sky jail **Members**; view inventories; get alerts and the self-check; read Ore Alerts, Player History and the Admin Log. Can't give roles, change gamemodes, whitelist or change settings |
+| **Admin** | Trusted helpers who run the server | Everything Staff can, plus: give the Staff role, gamemode, whitelist, survival flying, wipe ender chests, Regions, Lockdown, clear histories |
+| **Co-Owner** | Your right hand | Everything an Admin can, plus: give the Admin role and use **Nerd Settings** |
+| **Owner** | You. There's only one | Everything, and the only one who can clear the Admin Log or hand over ownership |
+
+* **Game operators** (`/op`, or Aternos → Players → Operators) are **not** a Rubedo role.
+  An operator whose role is Member is **skipped by the anti-cheat** (anti-spam
+  included), but gets no Staff powers. To test the anti-cheat, use someone who isn't
+  an operator.
+* **Custom roles** like `[VIP]` or `[Builder]` are chat ranks with Member, Staff or
+  Admin access. A custom role with Member access only adds the tag in chat.
+* The first player to run `/function rubedo/op` (Step 2) becomes the **Owner**.
+  See [Roles](#roles) for the details.
+
 ## What's new
 
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
@@ -63,7 +84,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
     now skipped and checked a moment later.
   * A game operator with the **Member** role saw the self-check when joining. Now only
-    Admins and up do (operators too while nobody is Owner yet, since they're setting it up).
+    Staff and up do (operators too while nobody is Owner yet, since they're setting it up).
   * A member who joined in creative was **banned** once their join grace ended. Now they're
     just put in survival.
   * Using an item could cause a script error when the game didn't say which item it was.
@@ -74,7 +95,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   **`/function rubedo/op`** (Step 2) makes you the Owner and puts the **GUI diamond in the
   middle of your hotbar**. Until it's enabled, operators are told *"Rubedo is NOT enabled yet!"* when they
   join (once they've finished loading) and **every 10 minutes**. Existing worlds with
-  staff stay enabled. Afterwards, Owners/Admins see the self-check when they join, and in
+  staff stay enabled. Afterwards, Staff and up see the self-check when they join, and in
   **Rubedo Settings → Self-check**. See [Step 1 and the self-check](#step-1-and-the-self-check).
   **Regions in the menu** (Rubedo Settings → Regions, Admins and up): make a region by
   crouching on two corners (no typing coordinates), see who made it and who's inside,
@@ -509,10 +530,11 @@ and up), or with the `-region` commands.
 
 **The self-check** (Rubedo checks itself):
 
-* After it's enabled, each **Owner, Admin or operator** sees one line when they join
+* After it's enabled, **Staff and every higher role** see one line when they join
   (after loading), like *"✔ Self-check: all checks passed (8/8)"*, or the problems with
-  how to fix them, like *"⚠ Two Rubedo packs are running → remove one"*. Members never see it.
-* **Rubedo Settings → Self-check** (Admins and up) shows every check, with **Run again**.
+  how to fix them, like *"⚠ Two Rubedo packs are running → remove one"*. Members never see it,
+  even if they're game operators (operators only see it while nobody is Owner yet).
+* **Rubedo Settings → Self-check** (Staff and up) shows every check, with **Run again**.
   `/function rubedo/start` can be run again any time to check.
 * The result is also in the server log.
 
