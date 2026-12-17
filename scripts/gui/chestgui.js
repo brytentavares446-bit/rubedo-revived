@@ -286,7 +286,7 @@ export const MODULE_INFO = {
   speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
   gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
   nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Fake or invalid names (Toolbox", "spoof, duplicates), on join"] },
-  nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking blocks too fast"] },
+  nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking blocks too fast,", "and instant break (fast break)"] },
   place: { icon: "minecraft:scaffolding", name: "Placing", desc: ["Banned blocks, and scaffold: placing", "without looking or too fast"] },
   reach: { icon: "minecraft:spyglass", name: "Reach", desc: ["Hitting or breaking from too far"] },
   combat: { icon: "minecraft:diamond_sword", name: "Combat", desc: ["Killaura (hits behind you, many", "targets) and autoclicker (CPS)"] },

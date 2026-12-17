@@ -235,6 +235,16 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => states.delete(playerId
 world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
   if (hurtEntity.typeId === "minecraft:player") getState(/** @type {Player} */ (hurtEntity)).lastHurt = system.currentTick;
 });
+// Towering: a block placed under your own feet is new ground, even before
+// the game says you're on the ground again (otherwise "rose 1.75 blocks").
+world.afterEvents.playerPlaceBlock.subscribe(({ player, block }) => {
+  const s = states.get(player.id);
+  if (!s || s.groundY === undefined) return;
+  const loc = player.location;
+  const b = block.location;
+  const top = b.y + 1;
+  if (top > s.groundY && top <= loc.y + 0.6 && Math.abs(b.x + 0.5 - loc.x) < 1.6 && Math.abs(b.z + 0.5 - loc.z) < 1.6) s.groundY = top;
+});
 world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
   if (!itemStack) return;
   const s = getState(source);

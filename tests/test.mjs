@@ -1859,4 +1859,47 @@ if (!BETA_MODE) {
   for(const p of [sc,lg,tp,fb,tw,nt]) leave(p);
 }
 
+// ── Fast break (part of the nuker check)
+{
+  const { breakTicks } = await import("../scripts/modules/nuker.js");
+  const PICK=["minecraft:is_pickaxe_item_destructible","stone"];
+  const blk=(id,x,tags=PICK)=>({typeId:"minecraft:"+id,location:{x,y:63,z:27000},getTags:()=>tags});
+  const hit=(p,b)=>world.afterEvents.entityHitBlock.fire({damagingEntity:p,hitBlock:b});
+  const brk=(p,b,item)=>world.beforeEvents.playerBreakBlock.fire({player:p,block:b,itemStack:item,dimension:p.dimension,cancel:false});
+  const wood=new ItemStack("minecraft:wooden_pickaxe");
+  expect(breakTicks(bob,blk("stone",0),wood)===23 && breakTicks(bob,blk("stone",0),undefined)===45 && breakTicks(bob,blk("mystery_block",0),wood)===undefined, "fast break: stone takes 23 ticks with a wooden pickaxe, 45 by hand; unknown blocks are skipped");
+  const dia=new ItemStack("minecraft:diamond_pickaxe"); dia.ench.push({type:{id:"efficiency"},level:5});
+  const hp=makePlayer("HasteMiner"); hp.effects.haste={amplifier:1,duration:999};
+  expect(breakTicks(hp,blk("stone",0),dia)===0, "Efficiency V diamond pickaxe + Haste II mines stone instantly: legit, never checked");
+  expect(breakTicks(bob,blk("oak_log",0,["minecraft:is_axe_item_destructible","wood"]),wood)===60, "the wrong tool counts as a hand");
+  // legit mining
+  const lm=makePlayer("LegitMiner"); join(lm); lm.location={x:27000.5,y:64,z:27000.5}; run(2);
+  let b=blk("stone",27000); hit(lm,b); run(23); let ev=brk(lm,b,wood);
+  expect(!ev.cancel && !logs.some(l=>l.includes("LegitMiner failed")), "mining stone at the normal speed is fine");
+  // instant break hack (hits, then breaks 2 ticks later)
+  const ib=makePlayer("InstaBreak"); join(ib); ib.location={x:27010.5,y:64,z:27000.5}; run(2);
+  b=blk("stone",27010); hit(ib,b); run(2); ev=brk(ib,b,wood);
+  expect(ev.cancel && !logs.some(l=>l.includes("InstaBreak failed nuker (fast break")), "a fast break is cancelled; one alone isn't flagged (lag)");
+  b=blk("stone",27011); hit(ib,b); run(2); ev=brk(ib,b,wood);
+  expect(ev.cancel && logs.some(l=>l.includes("InstaBreak failed nuker (fast break: stone in 0.10s, needs 1.15s)")), "two fast breaks in a row are flagged");
+  // breaks in the same tick as the hit (the break event comes first)
+  const ib2=makePlayer("InstaBreak2"); join(ib2); ib2.location={x:27020.5,y:64,z:27000.5}; run(2);
+  for(const x of [27020,27021]){ b=blk("cobblestone",x); brk(ib2,b,wood); hit(ib2,b); run(5); }
+  expect(logs.some(l=>l.includes("InstaBreak2 failed nuker (fast break: cobblestone in 0.00s")), "breaking in the same tick as the first hit is flagged too");
+  // staff are never checked
+  b=blk("stone",27030); hit(staff,b); ev=brk(staff,b,wood);
+  expect(!ev.cancel, "staff are never checked for fast break");
+  for(const p of [lm,ib,ib2]) leave(p);
+}
+// ── Towering isn't flying (a block placed under your feet is new ground)
+{
+  const tw=makePlayer("JumpTower"); join(tw); tw.location={x:28000.5,y:64,z:28000.5}; run(45);
+  tw.isOnGround=false;
+  for(let c=0;c<3;c++){ const base=64+c;
+    for(let i=1;i<=6;i++){ tw.location={...tw.location,y:base+i*0.2}; run(1); }
+    world.afterEvents.playerPlaceBlock.fire({player:tw,block:{typeId:"minecraft:dirt",location:{x:28000,y:base,z:28000},setType(){}},dimension:tw.dimension});
+    tw.location={...tw.location,y:base+1.1}; run(1); tw.location={...tw.location,y:base+1}; run(1); }
+  expect(!logs.some(l=>l.includes("JumpTower failed fly")), "jump-towering isn't flagged as fly (rose 1.75 blocks)");
+  leave(tw);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

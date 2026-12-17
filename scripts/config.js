@@ -229,6 +229,14 @@ export const COMBAT = {
 /** Anti nuker: a block broken faster than this after the last one is cancelled */
 export const IMPOSSIBLE_BREAK_TIME = 70; // ms (same as original)
 
+/**
+ * Fast break (inside the nuker check): a block broken in less than `percent`% of
+ * the time it should take (worked out from the block, tool, Efficiency, Haste
+ * and Mining Fatigue) is cancelled; `buffer` of them in a row are flagged.
+ * Blocks that should take fewer than `minTicks` ticks are never checked.
+ */
+export const FAST_BREAK = { percent: 50, buffer: 2, minTicks: 4 };
+
 /** Blocks that may be broken quickly (original VAILD_BLOCK_TAGS) */
 export const FAST_BREAK_BLOCK_TAGS = ["snow", "lush_plants_replaceable", "azalea_log_replaceable", "minecraft:crop", "fertilize_area"];
 
