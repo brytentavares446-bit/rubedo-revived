@@ -179,7 +179,7 @@ expect(e.cancel, "breaking bedrock cancelled");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:op});
   run(15*6);
   const mid=op.msgs.slice(before);
-  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")) && mid.some(m=>m.includes("✔") && m.includes("Enabled")) && !mid.some(m=>m.includes("isn't enabled")) && !mid.some(m=>m.includes("0/12")), "/function rubedo/start enables Rubedo first, then the self-check shows ✔ (no false 'not enabled' or '0 checks on')");
+  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")) && mid.some(m=>m.includes("✔") && m.includes("Enabled") && m.includes("/function rubedo/start is currently running")) && !mid.some(m=>m.includes("isn't enabled")) && !mid.some(m=>m.includes("0/12")), "/function rubedo/start enables Rubedo first, then the self-check shows ✔ (no false 'not enabled' or '0 checks on')");
   run(15*14);
   const out=op.msgs.slice(before).join("\n");
   expect(isSetUp() && out.includes("Worlds") && out.includes("Step 2") && out.includes("/function rubedo/op") && op.titles.some(t=>t.title.includes("enabled")), "…then Rubedo is enabled, with the welcome and Step 2: /function rubedo/op");

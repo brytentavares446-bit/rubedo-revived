@@ -34,12 +34,12 @@ export function setRegistration(r, total) {
   registration = { ...r, total };
 }
 
-/** @returns {Check[]} */
-export function runChecks() {
+/** @param {{starting?: boolean}} [opts] starting: called by /function rubedo/start while it runs @returns {Check[]} */
+export function runChecks(opts = {}) {
   /** @type {Check[]} */
   const out = [];
   out.push({ name: "Scripts", status: "ok", text: `Rubedo Revived v${VERSION} is running` });
-  out.push(isUnlocked() ? { name: "Enabled", status: "ok", text: "Rubedo is enabled (/function rubedo/start was run)" } : { name: "Enabled", status: "warn", text: "Rubedo isn't enabled: nothing works yet", fix: "Run /function rubedo/start" });
+  out.push(isUnlocked() ? { name: "Enabled", status: "ok", text: opts.starting ? "Rubedo is starting (/function rubedo/start is currently running)" : "Rubedo is enabled (/function rubedo/start was run)" } : { name: "Enabled", status: "warn", text: "Rubedo isn't enabled: nothing works yet", fix: "Run /function rubedo/start" });
 
   const beta = Object.entries(BETA).filter(([, v]) => v).map(([k]) => k);
   out.push({

@@ -31,7 +31,7 @@ function bar(pct) {
 
 /** Each step is a real self-check: progress, its line. @returns {[number, string][]} */
 function steps() {
-  const checks = runChecks();
+  const checks = runChecks({ starting: true });
   const icon = { ok: "§a✔", warn: "§c⚠", info: "§b•" };
   return checks.map((c, i) => [Math.round(((i + 1) / checks.length) * 100), `${icon[c.status]} §f${c.name}: §7${c.text}${c.fix ? `\n   §8→ ${c.status === "warn" ? "§e" : "§7"}${c.fix}` : ""}`]);
 }
