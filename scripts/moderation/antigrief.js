@@ -2,14 +2,19 @@ import { world, system } from "@minecraft/server";
 import { ANTI_GRIEF } from "../config.js";
 import { isAdmin, isValid } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
+import { regionAtCached, regionExplosionRule } from "./region.js";
 
 /**
  * Anti-Grief [BETA] (off by default; Rubedo Settings → Anti-Grief)
  * --------------------------------------------------------------------------
- * - Explosives (TNT, fireballs, end crystals, respawn anchors, beds, TNT
- *   minecarts; anyone can light them) and creepers each have two switches:
- *   explode (off: nothing happens, the TNT or creeper just disappears) and
- *   break blocks (off: they still hurt and push players, the ground stays).
+ * - Every exploding thing (creepers, ghast fireballs, withers, TNT, TNT
+ *   minecarts, end crystals, beds and respawn anchors; anyone can light TNT)
+ *   has two switches: explode (off: nothing happens, it just disappears) and
+ *   break blocks (off: it still hurts and pushes players, the ground stays).
+ *   In the world they're all on (normal Minecraft) until you change them.
+ * - Regions have their own switches (all off: protected) that win inside the
+ *   border, even over a thing that's blocked in the world.
+ * - Block lists: blocks explosions never break, and blocks they can still break.
  * - The fire an explosion leaves is put out.
  * - Only Admins and up can have explosives: TNT, end crystals, fire charges,
  *   respawn anchors and TNT minecarts are taken from everyone else, they can't
@@ -19,34 +24,89 @@ import { BETA } from "../core/beta.js";
 
 export const EXPLOSIVE_ITEMS = ["minecraft:tnt", "minecraft:end_crystal", "minecraft:fire_charge", "minecraft:respawn_anchor", "minecraft:tnt_minecart"];
 
-const on = () => ANTI_GRIEF.enabled;
+/** [key, name, mob?, icon] in menu order */
+export const EXPLOSION_SOURCES = /** @type {const} */ ([
+  ["creeper", "Creepers", true, "textures/items/gunpowder"],
+  ["ghast", "Ghast fireballs", true, "textures/items/fireball"],
+  ["wither", "Withers", true, "textures/items/nether_star"],
+  ["tnt", "TNT", false, "textures/blocks/tnt_side"],
+  ["tnt_minecart", "TNT minecarts", false, "textures/items/minecart_tnt"],
+  ["crystal", "End crystals", false, "textures/items/end_crystal"],
+  ["bed", "Beds and respawn anchors", false, "textures/items/bed_red"],
+]);
 
-// ── Explosions don't break blocks ───────────────────────────────────
+/** What blew up? No source: a bed or respawn anchor. @param {string | undefined} typeId */
+export function sourceOf(typeId) {
+  if (!typeId) return "bed";
+  const id = typeId.replace("minecraft:", "");
+  if (id === "creeper") return "creeper";
+  if (id === "fireball") return "ghast"; // ghasts, and fire charges from dispensers
+  if (/^wither/.test(id)) return "wither";
+  if (id === "tnt") return "tnt";
+  if (id === "tnt_minecart") return "tnt_minecart";
+  if (/(ender|end)_crystal/.test(id)) return "crystal";
+  return undefined; // wind charges and the like: they don't break blocks anyway
+}
+
+const on = () => ANTI_GRIEF.enabled;
+/** "chest, minecraft:beacon" → Set of full IDs @param {string} list */
+export const blockList = (list) =>
+  new Set(
+    String(list ?? "")
+      .split(/[,\s]+/)
+      .map((w) => w.trim().toLowerCase())
+      .filter(Boolean)
+      .map((w) => (w.includes(":") ? w : `minecraft:${w}`)),
+  );
+
+/** The world's rule for this thing, or undefined (Anti-Grief off) @param {string} src */
+const worldRule = (src) => (on() ? /** @type {any} */ (ANTI_GRIEF.sources)[src] : undefined);
+
 world.beforeEvents.explosion.subscribe((ev) => {
-  if (!on()) return;
-  let creeper = false;
-  /** @type {import("@minecraft/server").Vector3 | undefined} */
-  let at;
+  /** @type {any} */ let source;
+  /** @type {string | undefined} */ let typeId;
+  /** @type {import("@minecraft/server").Vector3 | undefined} */ let at;
   try {
-    creeper = ev.source?.typeId === "minecraft:creeper";
-    at = ev.source?.location;
+    source = ev.source;
+    typeId = source?.typeId;
+    at = source?.location;
   } catch {}
-  if (creeper ? !ANTI_GRIEF.creeperExplode : !ANTI_GRIEF.explosivesExplode) {
+  const src = sourceOf(typeId);
+  if (!src) return;
+  const dimId = ev.dimension.id;
+  const blocks = ev.getImpactedBlocks();
+  if (!at && blocks.length) at = blocks[Math.floor(blocks.length / 2)].location;
+  const region = at ? regionAtCached(at, dimId) : undefined;
+  const rule = region ? regionExplosionRule(region, src) : worldRule(src);
+  if (rule && !rule.explode) {
     // no explosion at all: the creeper or TNT just disappears
     ev.cancel = true;
-    const src = ev.source;
     system.run(() => {
       try {
-        if (src && isValid(src)) src.remove();
+        if (source && isValid(source)) source.remove();
       } catch {}
     });
     return;
   }
-  const blocks = ev.getImpactedBlocks();
-  if (!at && blocks.length) at = blocks[Math.floor(blocks.length / 2)].location;
-  const protect = creeper ? !ANTI_GRIEF.creeperBreakBlocks : !ANTI_GRIEF.explosivesBreakBlocks;
-  if (protect && blocks.length) ev.setImpactedBlocks([]);
-  if (ANTI_GRIEF.noFire && at) {
+  const never = blockList(ANTI_GRIEF.neverBreak);
+  const always = blockList(ANTI_GRIEF.alwaysBreak);
+  let protectedAny = false;
+  const kept = blocks.filter((b) => {
+    const r = regionAtCached(b.location, dimId);
+    const rr = r ? regionExplosionRule(r, src) : worldRule(src);
+    if (!rr) return true; // Anti-Grief off, outside regions: normal Minecraft
+    /** @type {string | undefined} */ let id;
+    try {
+      id = b.typeId;
+    } catch {}
+    if (id && never.has(id)) return false;
+    if (rr.breakBlocks || (id && always.has(id))) return true;
+    protectedAny = true;
+    return false;
+  });
+  if (kept.length !== blocks.length) ev.setImpactedBlocks(kept);
+  const fireOff = (on() && ANTI_GRIEF.noFire) || (region && protectedAny);
+  if (fireOff && at) {
     const where = { ...at };
     const dim = ev.dimension;
     // fire shows up a moment after the blast

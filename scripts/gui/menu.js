@@ -20,7 +20,8 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
-import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
+import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, setRegionPvpMode, regionExplosionRule, setRegionExplosionRule, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
+import { EXPLOSION_SOURCES, blockList } from "../moderation/antigrief.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect, spamMutesOf, spamMutesSticky, resetSpamMutes } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
@@ -873,23 +874,75 @@ function openOreAlerts(player) {
   menu(player, "Ore Alerts", body, buttons);
 }
 
+/** A picture for a block ID (most blocks have one under textures/blocks) @param {string} id */
+function blockIcon(id) {
+  const n = id.replace("minecraft:", "");
+  /** @type {Record<string, string>} */
+  const special = {
+    chest: "blocks/chest_front", trapped_chest: "blocks/chest_front", ender_chest: "blocks/ender_chest_front", barrel: "blocks/barrel_side",
+    crafting_table: "blocks/crafting_table_front", furnace: "blocks/furnace_front_off", grass_block: "blocks/grass_side_carried", grass: "blocks/grass_side_carried",
+    tnt: "blocks/tnt_side", bookshelf: "blocks/bookshelf", beacon: "blocks/beacon", obsidian: "blocks/obsidian", bedrock: "blocks/bedrock",
+    dirt: "blocks/dirt", stone: "blocks/stone", sand: "blocks/sand", gravel: "blocks/gravel", glass: "blocks/glass", enchanting_table: "blocks/enchanting_table_top",
+    anvil: "blocks/anvil_base", respawn_anchor: "blocks/respawn_anchor_side0", shulker_box: "blocks/shulker_top_undyed", hopper: "items/hopper", bed: "items/bed_red",
+  };
+  if (special[n]) return `textures/${special[n]}`;
+  if (/_log$/.test(n)) return `textures/blocks/log_${n.replace(/_log$/, "")}`;
+  if (/_planks$/.test(n)) return `textures/blocks/planks_${n.replace(/_planks$/, "")}`;
+  if (/_wool$/.test(n)) return `textures/blocks/wool_colored_${n.replace(/_wool$/, "")}`;
+  if (/_door$/.test(n)) return `textures/items/door_${n.replace(/_door$/, "")}`;
+  return `textures/blocks/${n}`;
+}
+
 /**
- * Anti-Grief [BETA]: explosions that don't break blocks, and explosives for
- * Admins only. Its own menu (Nerd Settings is big enough). Admins and up.
- * @param {Player} player
+ * Explode / break blocks for one exploding thing, in the world or a region.
+ * @param {Player} player @param {string} key
+ * @param {{title: string, get: (k: string) => {explode: boolean, breakBlocks: boolean}, set: (k: string, field: "explode" | "breakBlocks", v: boolean) => void, warn?: (k: string) => string, back: () => void, self: () => void}} scope
+ */
+function openExplosionSource(player, key, scope) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const [, name, mob] = /** @type {readonly [string, string, boolean, string]} */ (EXPLOSION_SOURCES.find((x) => x[0] === key));
+  const r = scope.get(key);
+  /** @param {"explode" | "breakBlocks"} field @param {string} label */
+  const flip = (field, label) => {
+    if (!isAdmin(player)) return;
+    const v = !scope.get(key)[field];
+    scope.set(key, field, v);
+    logAction(player.name, `${scope.title}: ${name} ${label} ${v ? "on" : "off"}`);
+    scope.self();
+  };
+  const body = [
+    `§f§l${name}§r §8(${mob ? "a hostile mob" : "not a mob: anyone can set it off"})`,
+    `§7Explode §f${r.explode ? "§aon" : "§coff"}§7: off = nothing happens, ${mob ? "it disappears right before it would blow up" : "it just disappears"}.`,
+    `§7Break blocks §f${r.breakBlocks ? "§aon" : "§coff"}§7: off = it still hurts and pushes players, but the ground stays.`,
+    scope.warn?.(key) ?? "",
+  ].join("\n");
+  menu(player, `${name} · ${scope.title}`, body, [
+    [`${r.explode ? "§aExplode: on" : "§cExplode: off"}\n§8Tap to turn ${r.explode ? "off" : "on"}`, "textures/blocks/tnt_side", () => flip("explode", "explode")],
+    [`${r.breakBlocks ? "§aBreak blocks: on" : "§cBreak blocks: off"}\n§8Tap to turn ${r.breakBlocks ? "off" : "on"}`, "textures/blocks/stone", () => flip("breakBlocks", "break blocks")],
+    [BACK, "textures/items/arrow", scope.back],
+  ]);
+}
+
+/** @param {{explode: boolean, breakBlocks: boolean}} r */
+const ruleText = (r) => (!r.explode ? "§cdoesn't explode" : r.breakBlocks ? "§aexplodes, breaks blocks" : "§eexplodes, blocks safe");
+
+/** The world's Anti-Grief switches for the source pages */
+const WORLD_SCOPE = (/** @type {Player} */ player) => ({
+  title: "World",
+  get: (/** @type {string} */ k) => ({ .../** @type {any} */ (ANTI_GRIEF.sources)[k] }),
+  set: (/** @type {string} */ k, /** @type {"explode" | "breakBlocks"} */ f, /** @type {boolean} */ v) => saveNerd({ [`antiGrief.${k}.${f}`]: v }),
+  back: () => openAntiGrief(player),
+  self: () => {},
+});
+
+/**
+ * Anti-Grief [BETA]: what explosions may do in the world, block lists, fire,
+ * and explosives for Admins only. Its own menu (Nerd Settings is big enough).
+ * Admins and up. @param {Player} player
  */
 function openAntiGrief(player) {
   if (!isAdmin(player)) return openSettingsMenu(player);
   const on = ANTI_GRIEF.enabled;
-  /** @type {[string, string, string, string][]} key, label, what it does, picture */
-  const SWITCHES = [
-    ["explosivesExplode", "Explosives explode", "Off: TNT, crystals… do nothing", "textures/blocks/tnt_side"],
-    ["explosivesBreakBlocks", "Explosives break blocks", "Off: they hurt, but the ground stays", "textures/blocks/stone"],
-    ["creeperExplode", "Creepers explode", "Off: they vanish right before blowing up", "textures/items/gunpowder"],
-    ["creeperBreakBlocks", "Creepers break blocks", "Off: they explode, but the ground stays", "textures/blocks/grass_side_carried"],
-    ["noFire", "Remove fire from explosions", "Puts out what a blast sets on fire", "textures/items/flint_and_steel"],
-    ["adminExplosives", "Only Admins can have explosives", "Taken from everyone else", "textures/items/end_crystal"],
-  ];
   /** @param {string} key @param {boolean} v @param {string} label */
   const flip = (key, v, label) => {
     if (!isAdmin(player)) return;
@@ -898,20 +951,118 @@ function openAntiGrief(player) {
     alertAdmins(`§e${player.name}§7 turned Anti-Grief${key === "enabled" ? "" : `: ${label}`} ${v ? "§aON" : "§cOFF"}`);
     openAntiGrief(player);
   };
+  const dim = (/** @type {string} */ t) => (on ? t : `§8${t.replace(/§./g, "")}`);
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = [[on ? "§aAnti-Grief: ON\n§8Tap to turn off" : "§cAnti-Grief: OFF\n§8Tap to turn on", "textures/blocks/tnt_side", () => flip("enabled", !on, "Anti-Grief")]];
-  for (const [k, label, what, pic] of SWITCHES) {
-    const v = !!(/** @type {any} */ (ANTI_GRIEF)[k]);
-    buttons.push([`${!on ? "§8" : v ? "§a" : "§c"}${label}: ${v ? "on" : "off"}\n§8${what}`, pic, () => flip(k, !v, label)]);
+  for (const [k, name, , pic] of EXPLOSION_SOURCES) {
+    const r = /** @type {any} */ (ANTI_GRIEF.sources)[k];
+    const scope = { ...WORLD_SCOPE(player), self: () => openExplosionSource(player, k, scope) };
+    buttons.push([dim(`${name}\n${ruleText(r)}`), pic, () => openExplosionSource(player, k, scope)]);
   }
+  const never = blockList(ANTI_GRIEF.neverBreak), always = blockList(ANTI_GRIEF.alwaysBreak);
+  buttons.push([dim(`Never destroyed (${never.size})\n§8Blocks explosions never break`), "textures/blocks/obsidian", () => openBlockList(player, "neverBreak")]);
+  buttons.push([dim(`Can still be destroyed (${always.size})\n§8Even when breaking is off`), "textures/blocks/dirt", () => openBlockList(player, "alwaysBreak")]);
+  buttons.push([dim(`${ANTI_GRIEF.noFire ? "§a" : "§c"}Remove fire from explosions: ${ANTI_GRIEF.noFire ? "on" : "off"}\n§8Puts out what a blast sets on fire`), "textures/items/flint_and_steel", () => flip("noFire", !ANTI_GRIEF.noFire, "Remove fire from explosions")]);
+  buttons.push([dim(`${ANTI_GRIEF.adminExplosives ? "§a" : "§c"}Only Admins can have explosives: ${ANTI_GRIEF.adminExplosives ? "on" : "off"}\n§8Taken from everyone else`), "textures/items/end_crystal", () => flip("adminExplosives", !ANTI_GRIEF.adminExplosives, "Only Admins can have explosives")]);
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const body = [
-    `§7Anti-Grief §e[BETA]§7 is ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default; the switches below work once it's on)"}.`,
-    "§fExplosives:§7 TNT, fireballs, end crystals, respawn anchors, beds and TNT minecarts (anyone can light them). Explode off: nothing happens, no damage and no broken blocks. Break blocks off (default): they hurt and push players, but the ground stays.",
-    "§fCreepers:§7 their own two switches (both on, like normal Minecraft). Creepers explode off: a creeper disappears right before it blows up. Creepers break blocks off: they still explode, but the ground stays.",
+    `§7Anti-Grief §e[BETA]§7 is ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default: explosions are normal Minecraft until it's on)"}.`,
+    "§7Tap an exploding thing to set what it may do in the world: §fExplode§7 (off: nothing happens, it just disappears) and §fBreak blocks§7 (off: it still hurts and pushes players, but the ground stays). Anyone can light TNT.",
+    "§7Regions have their own switches (Regions → a region → Explosions). Inside a region its switches win, even over something blocked here.",
     "§fOnly Admins can have explosives:§7 TNT, end crystals, fire charges, respawn anchors and TNT minecarts are taken from Members and Staff, and they can't pick them up or place them.",
   ].join("\n");
   menu(player, "Anti-Grief", body, buttons);
+}
+
+/** @param {Player} player @param {"neverBreak" | "alwaysBreak"} which */
+function openBlockList(player, which) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const ids = [...blockList(ANTI_GRIEF[which])];
+  const title = which === "neverBreak" ? "Never destroyed" : "Can still be destroyed";
+  /** @param {string[]} list */
+  const save = (list) => saveNerd({ [`antiGrief.${which}`]: list.join(", ") });
+  /** @param {string} raw */
+  const add = (raw) => {
+    const id = raw.trim().toLowerCase();
+    if (!/^[a-z0-9_:.-]+$/.test(id)) {
+      tell(player, `§c"${raw}" isn't a block ID. Use letters, numbers and _ like §fchest`);
+      return;
+    }
+    const full = id.includes(":") ? id : `minecraft:${id}`;
+    if (!ids.includes(full)) save([...ids, full]);
+    logAction(player.name, `Anti-Grief: added ${full} to ${title}`);
+  };
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [
+    ["§2+ Add a block\n§8Type its ID", "textures/items/sign", () => {
+      showForm(player, new ModalFormData().title(title).textField("Block ID, like §fchest§r or §fminecraft:beacon", "chest"), (res) => {
+        const t = String(res.formValues?.[0] ?? "").trim();
+        if (t) add(t);
+        openBlockList(player, which);
+      });
+    }],
+    ["§2+ Add the block in my hand", "textures/items/stick", () => {
+      const held = player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex);
+      if (!held) tell(player, "§cYou're not holding anything");
+      else add(held.typeId);
+      openBlockList(player, which);
+    }],
+    ...ids.map((id) => /** @type {[string, string | undefined, () => void]} */ ([`${id.replace("minecraft:", "")}\n§8Tap to remove`, blockIcon(id), () => {
+      save(ids.filter((x) => x !== id));
+      logAction(player.name, `Anti-Grief: removed ${id} from ${title}`);
+      openBlockList(player, which);
+    }])),
+    [BACK, "textures/items/arrow", () => openAntiGrief(player)],
+  ];
+  const body =
+    which === "neverBreak"
+      ? "§7Explosions never break these blocks, even where breaking blocks is on (in the world and in regions)."
+      : "§7Explosions can still break these blocks, even where breaking blocks is off (in the world and in regions). Blocks on the Never destroyed list stay safe.";
+  menu(player, title, `${body}\n§7${ids.length} block${ids.length === 1 ? "" : "s"}. Tap one to remove it.`, buttons);
+}
+
+/** A region's own explosion switches (protected by default) @param {Player} player @param {string} key */
+function openRegionExplosions(player, key) {
+  if (!isAdmin(player)) return openSettingsMenu(player);
+  const r = getRegion(key);
+  if (!r) return openRegions(player);
+  /** @param {string} k */
+  const scopeFor = (k) => {
+    const scope = {
+      title: r.name,
+      get: (/** @type {string} */ s) => {
+        const cur = getRegion(key);
+        return cur ? regionExplosionRule(cur, s) : { explode: false, breakBlocks: false };
+      },
+      set: (/** @type {string} */ s, /** @type {"explode" | "breakBlocks"} */ f, /** @type {boolean} */ v) => {
+        const cur = getRegion(key);
+        if (cur) setRegionExplosionRule(cur, s, f, v);
+      },
+      warn: (/** @type {string} */ s) => {
+        const w = /** @type {any} */ (ANTI_GRIEF.sources)[s];
+        const here = regionExplosionRule(getRegion(key) ?? r, s);
+        if (!ANTI_GRIEF.enabled) return "";
+        if (!w.explode && here.explode) return "§e⚠ Blocked in the world (Anti-Grief), but allowed in this region.";
+        if (!w.breakBlocks && here.breakBlocks) return "§e⚠ Can't break blocks in the world (Anti-Grief), but can in this region.";
+        return "";
+      },
+      back: () => openRegionExplosions(player, key),
+      self: () => openExplosionSource(player, k, scopeFor(k)),
+    };
+    return scope;
+  };
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = EXPLOSION_SOURCES.map(([k, name, , pic]) => {
+    const rule = regionExplosionRule(r, k);
+    const warn = scopeFor(k).warn(k) ? " §e⚠" : "";
+    return /** @type {[string, string | undefined, () => void]} */ ([`${name}${warn}\n${ruleText(rule)}`, pic, () => openExplosionSource(player, k, scopeFor(k))]);
+  });
+  buttons.push([BACK, "textures/items/arrow", () => openRegion(player, key)]);
+  menu(player, `Explosions · ${r.name}`, [
+    `§7What each exploding thing may do inside §f${r.name}§7. Regions are protected by default: nothing explodes and no blocks break until you turn it on here.`,
+    "§7These win over the world's Anti-Grief switches inside the border. §e⚠§7 = blocked in the world but allowed here.",
+    "§7The block lists (Never destroyed / Can still be destroyed) count here too.",
+  ].join("\n"), buttons);
 }
 
 /** @param {Player} player @param {import("../moderation/ores.js").OreFind} f */
@@ -1021,7 +1172,6 @@ const REGION_SWITCHES = /** @type {[string, string, string, string][]} */ ([
   ["openContainers", "Containers", "Chests, barrels, furnaces, hoppers…", "textures/blocks/chest_front"],
   ["useBlocks", "Using blocks", "Crafting tables, anvils, beds, items on blocks…", "textures/blocks/crafting_table_front"],
   ["pvp", "PvP", "Players hurting players", "textures/items/diamond_sword"],
-  ["explosions", "Explosions", "TNT and creepers destroying blocks", "textures/blocks/tnt_side"],
   ["enter", "Entering", "Coming in at all (off = pushed back out)", "textures/items/door_iron"],
 ]);
 
@@ -1160,6 +1310,7 @@ function openRegion(player, key) {
       openRegion(player, key);
     }]);
   });
+  buttons.push([`Explosions\n§8${EXPLOSION_SOURCES.filter(([k]) => regionExplosionRule(r, k).explode).length}/${EXPLOSION_SOURCES.length} can explode here`, "textures/blocks/tnt_side", () => openRegionExplosions(player, key)]);
   // PvP combat control for this region (a PvP arena can be Relaxed)
   const pvpNames = { normal: "§eNormal", relaxed: "§bRelaxed" };
   const nextPvp = /** @type {const} */ ({ none: "normal", normal: "relaxed", relaxed: undefined });

@@ -180,14 +180,22 @@ From weakest to strongest. You can only punish or change players **below** you.
   other blocks you can see or hit through don't count, and a target you can see any part of
   (its head over a 1-block wall) is fine.
   **Anti-Grief [BETA]** (new, **off by default**, Rubedo Settings → **Anti-Grief**, Admins
-  and up). **Explosives** (TNT, fireballs, end crystals, respawn anchors, beds, TNT minecarts;
-  anyone can light them) and **creepers** each have two switches: **explode** (off: nothing
-  happens, the TNT or creeper just disappears) and **break blocks** (off: they still hurt and
-  push players, but the ground stays). Explosives don't break blocks by default; creepers
-  explode and break blocks like normal. **Remove fire from explosions** puts out what a blast
-  sets on fire. **Only Admins can have explosives**: TNT, end crystals, fire charges, respawn
-  anchors and TNT minecarts are taken from Members and Staff, and they can't pick them up
-  (beta build) or place them.
+  and up). Every exploding thing — **Creepers, Ghast fireballs, Withers** (mobs) and **TNT,
+  TNT minecarts, End crystals, Beds and respawn anchors** (anyone can light them) — has its
+  own button (with its picture) and two switches: **Explode** (off: nothing happens, it just
+  disappears) and **Break blocks** (off: it still hurts and pushes players, but the ground
+  stays). They all start on (normal Minecraft), so you blacklist only what you don't want.
+  Two **block lists** with block pictures: **Never destroyed** (safe even where breaking is
+  on: chests, beacons…) and **Can still be destroyed** (break even where it's off: dirt,
+  grass…). **Remove fire from explosions** puts out what a blast sets on fire. **Only Admins
+  can have explosives**: TNT, end crystals, fire charges, respawn anchors and TNT minecarts
+  are taken from Members and Staff, and they can't pick them up (beta build) or place them.
+  Fire charges from dispensers count as Ghast fireballs (Minecraft can't tell them apart).
+  **Regions: explosions** — every region now has an **Explosions** page with the same
+  switches for its own area. Regions are **protected by default** (nothing explodes, no
+  blocks break inside), and a region's switches win over the world's inside its border, so
+  a TNT arena can allow TNT even when the world blocks it (marked ⚠). Older regions with the
+  Explosions switch on keep exploding and breaking blocks.
   **PvP combat control** (new Nerd Settings page): **Normal** (default) or **Relaxed**.
   Relaxed only catches obvious hackers: hit reach 5.5 blocks against players (4.5 on
   Normal), KillAura angle 140° and 4 targets (100° and 3), 25 clicks a second (20),
@@ -437,7 +445,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `fly` | Survival flight, hovering, high jumps, ground spoof, blink, Click TP (blink 4–64 blocks in a tick, long teleports **[BETA]** over 64; `tag @p add rubedo:tp` before a command block `tp`), NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied), ElytraFly **[BETA]** (climbing, hovering or racing with an elytra and no firework) | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
 | `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
-| Anti-Grief **[BETA]** (Rubedo Settings → Anti-Grief, off by default) | Explosives and creepers: explode and break blocks switches, fire from explosions put out, explosives for Admins only | blocks kept, items removed |
+| Anti-Grief **[BETA]** (Rubedo Settings → Anti-Grief, off by default) | Explode / break blocks switches for each exploding thing (and per region), Never destroyed / Can still be destroyed block lists, fire from explosions put out, explosives for Admins only | explosion stopped or blocks kept, items removed |
 | `vehicle` **[BETA]** | EntityFly, EntitySpeed and EntityJesus: a boat, horse, pig, strider, camel or minecart flying, too fast or walking on water | put back, kick at VL 20 |
 | `jesus` **[BETA]** | Jesus: standing or walking on top of water or lava (swimming, lily pads, Frost Walker ice and boats are fine) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |

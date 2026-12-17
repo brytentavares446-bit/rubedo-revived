@@ -1821,9 +1821,17 @@ if (!BETA_MODE) {
   const blocks=[{location:{x:8005,y:63,z:8005}},{location:{x:7000,y:63,z:7000}}]; let kept;
   world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b}});
   expect(kept && kept.length===1 && kept[0].location.x===7000, "explosions off: TNT doesn't destroy blocks inside the region");
-  await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions")); kept=undefined;
-  world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b}});
-  expect(kept===undefined, "explosions on: TNT works normally there");
+  { const tntIn={typeId:"minecraft:tnt",location:{x:8005,y:64,z:8005},isValid:true,remove(){this.gone=true}};
+    let ev=world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},source:tntIn,getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b},cancel:false}); run(2);
+    expect(ev.cancel && tntIn.gone, "a region is protected by default: TNT inside doesn't explode at all (it just disappears)");
+    const exPage=(await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions")))[3];
+    expect(exPage.title.startsWith("Explosions") && exPage.buttons.length===8 && exPage.buttons[3].text.includes("TNT") && exPage.buttons[3].icon==="textures/blocks/tnt_side", "the region's Explosions page lists every exploding thing with its picture");
+    await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions"),3,0); // TNT: explode on
+    kept=undefined; tntIn.gone=false; ev=world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},source:tntIn,getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b},cancel:false}); run(2);
+    expect(!ev.cancel && kept?.length===1 && kept[0].location.x===7000, "TNT explode on: it explodes, but blocks inside the region still don't break");
+    await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(page2,"Explosions"),3,1); // TNT: break blocks on
+    kept=undefined; world.beforeEvents.explosion.fire({dimension:{id:"minecraft:overworld"},source:tntIn,getImpactedBlocks:()=>blocks,setImpactedBlocks:(b)=>{kept=b},cancel:false});
+    expect(kept===undefined, "TNT break blocks on too: TNT works normally there"); }
   // Entering: blocked → members are pushed back out
   { const pg3=(await via(op,ri,btn((await via(op,ri))[1],"Base")))[2];
     expect(btn(pg3,"Entering")>=0 && pg3.buttons[btn(pg3,"Entering")].icon==="textures/items/door_iron", "a region has an Entering switch (iron door)");
@@ -2073,50 +2081,66 @@ if (!BETA_MODE) {
   expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
   for(const p of [gh,ok]) leave(p);
 }
-// ── Anti-Grief: explosions that don't break blocks, explosives for Admins only
+// ── Anti-Grief: explode / break blocks per exploding thing, block lists, regions, explosives for Admins only
 {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
   const viaMenu=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+4); return shown.slice(k); };
   const { ANTI_GRIEF } = await import("../scripts/config.js");
   const { ItemStack } = await import("@minecraft/server");
-  const boom=(src)=>{ let kept="untouched"; world.beforeEvents.explosion.fire({dimension:op.dimension,source:src,getImpactedBlocks:()=>[{location:{x:46000,y:63,z:46000}}],setImpactedBlocks(b){kept=b}}); return kept; };
+  const { resetNerd } = await import("../scripts/core/nerd.js");
+  const { createRegion, setRegionExplosionRule, deleteRegion } = await import("../scripts/moderation/region.js");
+  const at={x:46000,y:64,z:46000};
+  const boom=(typeId,blocks=[{location:{x:46000,y:63,z:46000},typeId:"minecraft:stone"}],loc=at)=>{ const src=typeId?{typeId,location:loc,isValid:true,gone:false,remove(){this.gone=true}}:undefined; let kept="untouched";
+    const ev=world.beforeEvents.explosion.fire({dimension:op.dimension,source:src,getImpactedBlocks:()=>blocks,setImpactedBlocks(b){kept=b},cancel:false}); run(2); return {kept,cancel:ev.cancel,gone:src?.gone}; };
   const gm=makePlayer("Griefer"); join(gm); gm.location={x:46000.5,y:64,z:46000.5}; run(45);
-  expect(!ANTI_GRIEF.enabled && boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}})==="untouched", "Anti-Grief is off by default: TNT breaks blocks like normal");
+  expect(!ANTI_GRIEF.enabled && boom("minecraft:tnt").kept==="untouched", "Anti-Grief is off by default: TNT works like normal");
   gm.inv[0]=new ItemStack("minecraft:tnt"); run(25);
   expect(gm.inv[0]?.typeId==="minecraft:tnt", "…and Members can have TNT");
-  // the Admin turns it on in Rubedo Settings → Anti-Grief
   let f=await viaMenu(op); const ag=f[0].buttons.findIndex(b=>b.text.includes("Anti-Grief"));
   const staffMain=(await viaMenu(staff))[0];
   expect(ag>=0 && !staffMain.buttons.some(b=>b.text.includes("Anti-Grief")), "Anti-Grief is its own button in Rubedo Settings (Admins and up)");
   f=await viaMenu(op,ag,0);
-  expect(ANTI_GRIEF.enabled && f[1].title==="Anti-Grief" && f[1].body.includes("[BETA]") && f[1].buttons.length===8, "tapping it turns Anti-Grief on; the page has its 6 switches and says [BETA]");
-  const kept=boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}});
-  expect(Array.isArray(kept) && kept.length===0, "on: TNT explodes but breaks no blocks (Explosives break blocks is off by default)");
-  expect(boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}})==="untouched", "creepers explode and break blocks by default (their own switches, on)");
-  f=await viaMenu(op,ag,4); // Creepers break blocks
-  expect(!ANTI_GRIEF.creeperBreakBlocks && boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}}).length===0, "Creepers break blocks off: they explode, but the ground stays");
-  f=await viaMenu(op,ag,3); // Creepers explode
-  { let gone=false; const cr={typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000},isValid:true,remove(){gone=true}};
-    const ev=world.beforeEvents.explosion.fire({dimension:op.dimension,source:cr,getImpactedBlocks:()=>[],setImpactedBlocks(){},cancel:false}); run(2);
-    expect(!ANTI_GRIEF.creeperExplode && ev.cancel && gone, "Creepers explode off: the creeper disappears right before it blows up"); }
+  const page=f[1];
+  expect(ANTI_GRIEF.enabled && page.title==="Anti-Grief" && page.body.includes("[BETA]") && page.buttons.length===13 && page.buttons[1].text.includes("Creepers") && page.buttons[4].text.includes("TNT") && page.buttons[4].icon==="textures/blocks/tnt_side" && page.buttons[7].text.includes("Beds"), "tapping it turns Anti-Grief on; every exploding thing has a button with its picture");
+  expect(boom("minecraft:tnt").kept==="untouched" && boom("minecraft:creeper").kept==="untouched", "on, but every switch starts on: explosions are still normal until you change one");
+  f=await viaMenu(op,ag,4,1); // TNT → Break blocks off
+  expect(f[2].title.startsWith("TNT") && !ANTI_GRIEF.sources.tnt.breakBlocks && boom("minecraft:tnt").kept.length===0 && boom("minecraft:creeper").kept==="untouched", "TNT break blocks off: TNT explodes but breaks nothing; creepers are separate");
+  await viaMenu(op,ag,1,0); // Creepers → Explode off
+  { const b=boom("minecraft:creeper"); expect(b.cancel && b.gone, "Creepers explode off: the creeper disappears right before it blows up"); }
+  await viaMenu(op,ag,7,0); // Beds and anchors → Explode off
+  expect(boom(undefined).cancel, "Beds and respawn anchors explode off: they don't blow up");
+  // block lists, with pictures
+  await viaMenu(op,ag,8,0,{formValues:["obsidian"]});
+  f=await viaMenu(op,ag,8);
+  expect(ANTI_GRIEF.neverBreak.includes("minecraft:obsidian") && f[2].buttons[2].text.includes("obsidian") && f[2].buttons[2].icon==="textures/blocks/obsidian", "Never destroyed: add a block by typing it; it shows with a block picture");
+  await viaMenu(op,ag,4,1); // TNT break blocks back on
+  const mixed=[{location:{x:46000,y:63,z:46000},typeId:"minecraft:obsidian"},{location:{x:46001,y:63,z:46000},typeId:"minecraft:dirt"}];
+  { const k=boom("minecraft:tnt",mixed).kept; expect(k.length===1 && k[0].typeId==="minecraft:dirt", "blocks on Never destroyed survive even when TNT breaks blocks"); }
+  await viaMenu(op,ag,4,1); // TNT break blocks off again
+  await viaMenu(op,ag,9,0,{formValues:["dirt"]});
+  { const k=boom("minecraft:tnt",mixed).kept; expect(k.length===1 && k[0].typeId==="minecraft:dirt", "blocks on Can still be destroyed break even when TNT can't break blocks"); }
+  f=await viaMenu(op,ag,9,2);
+  expect(!ANTI_GRIEF.alwaysBreak.includes("dirt"), "tapping a block in the list removes it");
+  // a region wins over the world's blacklist
+  await viaMenu(op,ag,4,0); // TNT explode off in the world
+  expect(boom("minecraft:tnt").cancel, "TNT explode off in the world: lit TNT just disappears");
+  const arena=createRegion({x:48000,z:48000},{x:48010,z:48010},"minecraft:overworld","TNT Arena","test");
+  const inArena={x:48005,y:64,z:48005}, arenaBlocks=[{location:{x:48005,y:63,z:48005},typeId:"minecraft:stone"}];
+  expect(boom("minecraft:tnt",arenaBlocks,inArena).cancel, "a new region is protected: nothing explodes inside");
+  setRegionExplosionRule(arena,"tnt","explode",true); setRegionExplosionRule(arena,"tnt","breakBlocks",true); run(1);
+  { const b=boom("minecraft:tnt",arenaBlocks,inArena); expect(!b.cancel && b.kept==="untouched", "a region that allows TNT gets it, even though the world blocks TNT"); }
+  deleteRegion(arena.key);
   // fire from the blast is put out
-  setBlock(46002,64,46000,"minecraft:fire"); boom({typeId:"minecraft:fireball",location:{x:46001,y:64,z:46000}}); run(25);
+  setBlock(46002,64,46000,"minecraft:fire"); boom("minecraft:fireball",undefined,{x:46001,y:64,z:46000}); run(25);
   expect(world.getDimension("overworld").getBlock({x:46002,y:64,z:46000}).typeId==="minecraft:air", "fire an explosion leaves is put out");
   // explosives: taken from Members, Admins keep them
   gm.inv[0]=new ItemStack("minecraft:tnt"); gm.inv[5]=new ItemStack("minecraft:end_crystal"); gm.inv[6]=new ItemStack("minecraft:diamond"); op.inv[0]=new ItemStack("minecraft:tnt"); run(25);
   expect(!gm.inv[0] && !gm.inv[5] && gm.inv[6] && op.inv[0]?.typeId==="minecraft:tnt" && gm.msgs.some(m=>m.includes("Only Admins can have explosives")), "Members lose TNT and end crystals (and are told); Admins keep theirs");
   const blk={typeId:"minecraft:tnt",location:{x:46001,y:64,z:46000},dimension:gm.dimension,setType(t){this.typeId=t}}; world.afterEvents.playerPlaceBlock.fire({player:gm,block:blk,dimension:gm.dimension});
   expect(blk.typeId==="minecraft:air", "TNT a Member places is removed");
-  // Explosives explode off: lit TNT (anyone's) does nothing at all
-  f=await viaMenu(op,ag,1);
-  { let gone=false; const tnt={typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000},isValid:true,remove(){gone=true}};
-    const ev=world.beforeEvents.explosion.fire({dimension:op.dimension,source:tnt,getImpactedBlocks:()=>[],setImpactedBlocks(){},cancel:false}); run(2);
-    expect(!ANTI_GRIEF.explosivesExplode && ev.cancel && gone, "Explosives explode off: lit TNT just disappears (no damage, no broken blocks)"); }
-  f=await viaMenu(op,ag,1);
   f=await viaMenu(op,ag,0);
-  expect(!ANTI_GRIEF.enabled && boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}})==="untouched", "turned off: explosions break blocks again");
-  const { saveNerd } = await import("../scripts/core/nerd.js"); saveNerd({"antiGrief.creeperExplode":true,"antiGrief.creeperBreakBlocks":true,"antiGrief.explosivesExplode":true});
-  op.inv[0]=undefined; op.location={x:0.5,y:64,z:0.5}; leave(gm);
+  expect(!ANTI_GRIEF.enabled && boom("minecraft:tnt").kept==="untouched" && !boom("minecraft:creeper").cancel, "turned off: explosions are normal again");
+  resetNerd("antigrief"); op.inv[0]=undefined; leave(gm);
 }
 // ── PvP: knockback (TNT, hits) isn't fly, and PvP combat control (Normal / Relaxed, per region)
 {

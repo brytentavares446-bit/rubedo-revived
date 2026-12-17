@@ -13,7 +13,27 @@ import { BETA } from "../core/beta.js";
  * can always build. Manage them in Rubedo Settings → Regions or -region.
  */
 
-/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed"}} RegionData */
+/** @typedef {{key: string, name: string, from: {x:number,z:number}, to: {x:number,z:number}, dimension: string, permissions: typeof DEFAULT_REGION_PERMISSIONS, by?: string, date?: number, pvpMode?: "normal" | "relaxed", antiGrief?: Record<string, {explode?: boolean, breakBlocks?: boolean}>}} RegionData */
+
+/**
+ * A region's explosion rule for one exploding thing. Regions are protected by
+ * default: nothing explodes and no blocks break inside, until switched on.
+ * (Older regions with the Explosions switch on keep exploding and breaking blocks.)
+ * @param {RegionData} r @param {string} source
+ */
+export function regionExplosionRule(r, source) {
+  const own = r.antiGrief?.[source] ?? {};
+  const old = !!r.permissions.explosions;
+  return { explode: own.explode ?? old, breakBlocks: own.breakBlocks ?? old };
+}
+
+/** @param {RegionData} region @param {string} source @param {"explode" | "breakBlocks"} field @param {boolean} value */
+export function setRegionExplosionRule(region, source, field, value) {
+  region.antiGrief = { ...(region.antiGrief ?? {}) };
+  region.antiGrief[source] = { ...regionExplosionRule(region, source), [field]: value };
+  db_regions.set(region.key, region);
+  forget();
+}
 
 export const PERMISSION_KEYS = Object.keys(DEFAULT_REGION_PERMISSIONS);
 
@@ -122,7 +142,8 @@ function cachedRegions() {
   if (cache.tick < 0 || system.currentTick - cache.tick >= 200) cache = { tick: system.currentTick, regions: getAllRegions() };
   return cache.regions;
 }
-function regionAtCached(loc, dimension) {
+/** regionAt, but from a cache refreshed when regions change @param {{x:number,z:number}} loc @param {string} dimension */
+export function regionAtCached(loc, dimension) {
   return cachedRegions().find(
     (r) =>
       r.dimension === dimension &&
@@ -170,14 +191,8 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   if (!p.useBlocks) ev.cancel = true; // crafting tables, anvils, beds, using items on blocks
 });
 
-world.beforeEvents.explosion.subscribe((ev) => {
-  const blocks = ev.getImpactedBlocks();
-  const kept = blocks.filter((b) => {
-    const r = regionAtCached(b.location, ev.dimension.id);
-    return !r || r.permissions.explosions;
-  });
-  if (kept.length !== blocks.length) ev.setImpactedBlocks(kept);
-});
+// Explosions inside regions: see antigrief.js (each region has its own
+// explode / break blocks switches for every exploding thing)
 
 /** Should this hit be blocked by a no-PvP region? */
 function pvpBlocked(hurtEntity, attacker) {

@@ -258,20 +258,29 @@ export const COMBAT = {
 
 /**
  * Anti-Grief (Rubedo Settings → Anti-Grief). Off by default.
- * explosivesExplode / explosivesBreakBlocks: TNT, fireballs, end crystals,
- * respawn anchors, beds and TNT minecarts (anyone can light them). Explode off:
- * nothing happens (no damage, no broken blocks). Break blocks off: they hurt
- * and push players, but the ground stays.
- * creeperExplode / creeperBreakBlocks: on = like normal Minecraft (a creeper that
- * isn't allowed to explode disappears right before it would). noFire: put out the fire an
- * explosion leaves. adminExplosives: only Admins and up can have explosives.
+ * sources: each exploding thing (anyone can light TNT) has two switches for the
+ * world: explode (off: nothing happens, it just disappears) and breakBlocks
+ * (off: it still hurts and pushes players, but the ground stays). All on =
+ * normal Minecraft. Regions have their own (all off by default) that win
+ * inside their border.
+ * neverBreak / alwaysBreak: block IDs (comma-separated) explosions never break
+ * (even when breaking is on) / can still break (even when it's off).
+ * noFire: put out the fire an explosion leaves. adminExplosives: only Admins
+ * and up can have explosives.
  */
 export const ANTI_GRIEF = {
   enabled: false,
-  explosivesExplode: true,
-  explosivesBreakBlocks: false,
-  creeperExplode: true,
-  creeperBreakBlocks: true,
+  sources: {
+    creeper: { explode: true, breakBlocks: true },
+    ghast: { explode: true, breakBlocks: true },
+    wither: { explode: true, breakBlocks: true },
+    tnt: { explode: true, breakBlocks: true },
+    tnt_minecart: { explode: true, breakBlocks: true },
+    crystal: { explode: true, breakBlocks: true },
+    bed: { explode: true, breakBlocks: true },
+  },
+  neverBreak: "",
+  alwaysBreak: "",
   noFire: true,
   adminExplosives: true,
 };

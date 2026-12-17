@@ -156,10 +156,12 @@ const SETTINGS = [
   },
   // Anti-Grief has its own menu (Rubedo Settings → Anti-Grief), not a Nerd page
   { key: "antiGrief.enabled", page: "antigrief", label: "Anti-Grief", kind: "bool", obj: ANTI_GRIEF, prop: "enabled" },
-  { key: "antiGrief.explosivesExplode", page: "antigrief", label: "Explosives explode", kind: "bool", obj: ANTI_GRIEF, prop: "explosivesExplode" },
-  { key: "antiGrief.explosivesBreakBlocks", page: "antigrief", label: "Explosives break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "explosivesBreakBlocks" },
-  { key: "antiGrief.creeperExplode", page: "antigrief", label: "Creepers explode", kind: "bool", obj: ANTI_GRIEF, prop: "creeperExplode" },
-  { key: "antiGrief.creeperBreakBlocks", page: "antigrief", label: "Creepers break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "creeperBreakBlocks" },
+  ...Object.keys(ANTI_GRIEF.sources).flatMap((k) => [
+    /** @type {NerdSetting} */ ({ key: `antiGrief.${k}.explode`, page: "antigrief", label: `${k}: explode`, kind: "bool", obj: /** @type {any} */ (ANTI_GRIEF.sources)[k], prop: "explode" }),
+    /** @type {NerdSetting} */ ({ key: `antiGrief.${k}.breakBlocks`, page: "antigrief", label: `${k}: break blocks`, kind: "bool", obj: /** @type {any} */ (ANTI_GRIEF.sources)[k], prop: "breakBlocks" }),
+  ]),
+  { key: "antiGrief.neverBreak", page: "antigrief", label: "Blocks explosions never break", kind: "text", obj: ANTI_GRIEF, prop: "neverBreak", maxLen: 2000 },
+  { key: "antiGrief.alwaysBreak", page: "antigrief", label: "Blocks explosions can still break", kind: "text", obj: ANTI_GRIEF, prop: "alwaysBreak", maxLen: 2000 },
   { key: "antiGrief.noFire", page: "antigrief", label: "Remove fire from explosions", kind: "bool", obj: ANTI_GRIEF, prop: "noFire" },
   { key: "antiGrief.adminExplosives", page: "antigrief", label: "Only Admins can have explosives", kind: "bool", obj: ANTI_GRIEF, prop: "adminExplosives" },
   { key: "chatFilter.message", page: "chatfilter", label: "Message to the player ({word} = the blocked word)", kind: "text", obj: CHAT_FILTER, prop: "message", maxLen: 120 },
