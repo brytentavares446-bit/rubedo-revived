@@ -34,6 +34,9 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   a teleport button for each find. **Player History**: everyone who has joined, with
   last seen, joins, ores mined, flags, punishments and reports. Both are in the UI;
   staff can look, Admins and up can change and clear. See [Ore Alerts and Player History](#ore-alerts-and-player-history).
+  Legit miners (like strip-mining at y -58) can be **whitelisted from mining alerts**;
+  their status then says **WHITELISTED FOR MINING ALERTS!**. Every player gets one of
+  **8 different heads** in the menus, picked at random on their first join and kept.
   Inventory and ender chest pages opened from Rubedo Settings → Players have
   **« Back to Rubedo Settings**, so you don't end up in the chest GUI's menus.
   **Watching for admin abuse:** whitelisting
