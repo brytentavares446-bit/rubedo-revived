@@ -147,28 +147,31 @@ expect(e.cancel, "breaking bedrock cancelled");
   const { db_settings } = await import("../scripts/core/db.js");
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
   expect(isSetUp() && logs.some(l=>l.includes("Existing setup found")), "a world that already has staff counts as unlocked (updating never locks a running server)");
-  // lock it like a brand-new world
-  db_settings.delete("setup");
+  // a brand-new world: not enabled
+  (await import("../scripts/core/unlock.js")).relock();
   let r=cmd("ban",op,[bob],1,"minutes","x");
-  expect(r.status===1 && r.message.includes("/function rubedo/start") && !kicked("Bob"), "locked: commands say to run /function rubedo/start first");
+  expect(r.status===1 && r.message.includes("/function rubedo/start") && r.message.includes("isn't enabled") && !kicked("Bob"), "not enabled: commands say to run /function rubedo/start first");
   expect(cmd("bans",null).status===0, "the server console isn't locked");
   const rg=cmd("gui",op);
   const m0=op.msgs.length; world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); run(2); await tick(3);
-  expect(rg.status===1 && rg.message.includes("locked") && op.msgs.slice(m0).some(m=>m.includes("Rubedo is locked")), "locked: -gui and the GUI diamond say it's locked");
+  expect(rg.status===1 && rg.message.includes("isn't enabled") && op.msgs.slice(m0).some(m=>m.includes("isn't enabled")), "not enabled: -gui and the GUI diamond say so");
   const nop=makePlayer("NewOp",{playerPermissionLevel:2}); nop.isOnGround=false; joinFresh(nop); run(100);
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:nop}); run(2);
-  expect(!nop.hasTag("Op") && nop.msgs.some(m=>m.includes("Rubedo is locked")), "locked: /function rubedo/op waits until Step 1 is done");
-  // the anti-cheat still works while locked
-  const bad=makePlayer("LockedHacker"); bad.location={x:1,y:64,z:1}; join(bad); run(2);
-  const ev=world.beforeEvents.playerBreakBlock.fire({player:bad,block:{typeId:"minecraft:bedrock",location:{x:1,y:0,z:1},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
-  expect(ev.cancel, "while locked, the anti-cheat still protects (breaking bedrock is cancelled)");
+  expect(!nop.hasTag("Op") && nop.msgs.some(m=>m.includes("isn't enabled")), "not enabled: /function rubedo/op waits until Step 1 is done");
+  // like the original Rubedo: the anti-cheat is off too until Step 1
+  const bad=makePlayer("LockedHacker"); bad.location={x:5000,y:64,z:5000}; join(bad); run(2);
+  const ev=world.beforeEvents.playerBreakBlock.fire({player:bad,block:{typeId:"minecraft:bedrock",location:{x:5000,y:0,z:5000},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+  expect(!ev.cancel, "not enabled: the anti-cheat is off too, like the original Rubedo");
   // the reminder waits until they've loaded in (slow device / slow internet)
   expect(!nop.msgs.some(m=>m.includes("Step 1")), "no reminder while they're still loading (floating, under 30 s)");
   nop.isOnGround=true; run(500);
-  expect(nop.msgs.some(m=>m.includes("Step 1") && m.includes("/function rubedo/start")) && nop.titles.some(t=>t.subtitle?.includes("Step 1")), "once loaded: Step 1 reminder in chat and on screen");
+  expect(nop.msgs.some(m=>m.includes("NOT enabled") && m.includes("Step 1") && m.includes("/function rubedo/start")) && nop.titles.some(t=>t.subtitle?.includes("Step 1")), "once loaded: 'Rubedo is NOT enabled yet! Step 1' in chat and on screen");
   expect(!bob.msgs.some(m=>m.includes("Step 1")) && !bad.msgs.some(m=>m.includes("Step 1")), "members don't get it");
   const n1=nop.msgs.filter(m=>m.includes("Step 1")).length; leave(nop); const nop2=makePlayer("NewOp",{playerPermissionLevel:2}); join(nop2); run(300);
   expect(nop2.msgs.some(m=>m.includes("Step 1")), "it repeats every join until it's done");
+  const r10=nop2.msgs.filter(m=>m.includes("NOT enabled")).length; run(12000);
+  expect(nop2.msgs.filter(m=>m.includes("NOT enabled")).length===r10+1, "…and every 10 minutes while they're on");
+  expect(!bob.msgs.some(m=>m.includes("NOT enabled")), "members don't get the 10-minute reminder");
   // Step 1
   const before=op.msgs.length;
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:op});
@@ -177,11 +180,19 @@ expect(e.cancel, "breaking bedrock cancelled");
   expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")) && !isSetUp(), "/function rubedo/start runs the self-check with a progress bar: each step is a real check");
   run(15*14);
   const out=op.msgs.slice(before).join("\n");
-  expect(isSetUp() && out.includes("Worlds") && out.includes("Step 2") && out.includes("/function rubedo/op") && op.titles.some(t=>t.title.includes("unlocked")), "…then Rubedo is unlocked, with the welcome and Step 2: /function rubedo/op");
+  expect(isSetUp() && out.includes("Worlds") && out.includes("Step 2") && out.includes("/function rubedo/op") && op.titles.some(t=>t.title.includes("enabled")), "…then Rubedo is enabled, with the welcome and Step 2: /function rubedo/op");
+  expect(op.inv[4]?.typeId==="rubedo:gui" && out.includes("middle of your hotbar"), "at the end, the GUI diamond is in the middle of their hotbar");
+  { const ev2=world.beforeEvents.playerBreakBlock.fire({player:bad,block:{typeId:"minecraft:bedrock",location:{x:5000,y:0,z:5000},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+    expect(ev2.cancel, "now the anti-cheat is on (breaking bedrock is cancelled)"); }
   expect(out.includes("Resource pack") && out.includes("chest GUI"), "the resource pack can't be checked, so it explains how to check it yourself");
-  const n=op.msgs.length; run(60);
+  run(2); const n=op.msgs.length; run(60);
   expect(op.msgs.length===n, "it stops after one run (no repeating messages)");
   expect(cmd("bans",op).status===0, "unlocked: commands work");
+  // an operator who isn't staff yet keeps the diamond, but needs Step 2 to use it
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:nop2}); run(15*16);
+  expect(nop2.inv[4]?.typeId==="rubedo:gui", "an operator who ran Step 1 keeps the diamond (not removed)");
+  const m2=nop2.msgs.length; world.afterEvents.itemUse.fire({source:nop2,itemStack:nop2.inv[4]}); run(2); await tick(3);
+  expect(nop2.msgs.slice(m2).some(m=>m.includes("Step 2") && m.includes("/function rubedo/op")), "using it before Step 2 says: run /function rubedo/op");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:nop2}); run(2);
   expect(nop2.hasTag("Op"), "Step 2: /function rubedo/op works now");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:nop2}); run(1);
@@ -195,7 +206,7 @@ expect(e.cancel, "breaking bedrock cancelled");
   const c=runChecks();
   expect(summary(c).includes("1 problem") && c.some(x=>x.status==="warn" && x.name==="Anti-cheat" && x.fix.includes("Auto Mod")), "nuker off → ⚠ 1 problem, with how to fix it");
   db_settings.delete("module.nuker");
-  expect(c.some(x=>x.name==="Pack items" && x.status==="ok") && c.some(x=>x.name==="Saving" && x.status==="ok") && c.some(x=>x.name==="Unlocked" && x.status==="ok"), "it really checks saving, the pack's items and that Rubedo is unlocked");
+  expect(c.some(x=>x.name==="Pack items" && x.status==="ok") && c.some(x=>x.name==="Saving" && x.status==="ok") && c.some(x=>x.name==="Enabled" && x.status==="ok"), "it really checks saving, the pack's items and that Rubedo is enabled");
   leave(nop2); leave(bad); leave(lateAdmin);
 }
 

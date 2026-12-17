@@ -115,7 +115,7 @@ export function openSettingsMenu(player) {
   menu(
     player,
     TITLE,
-    `§4§lRubedo §r§7v${VERSION}\n§7Hi §f${player.name}§7 (${roleOf(player).color}${roleOf(player).name}§7)\n§7The chest GUI also opens with the §bRubedo GUI§7 diamond (-gui get).`,
+    `§4§lRubedo §r§7v${VERSION}\n§7Hi §f${player.name}§7 (${roleOf(player).color}${roleOf(player).name}§7)\n§8New world? Always run §7/function rubedo/start§8 first, then §7/function rubedo/op§8.\n§7The chest GUI also opens with the §bRubedo GUI§7 diamond (-gui get).`,
     buttons,
   );
 }

@@ -1,6 +1,7 @@
 import { world, system, Player, PlayerPermissionLevel } from "@minecraft/server";
 import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX, MODULES, VL_DECAY, LIVE, JOIN_GRACE } from "../config.js";
 import { db_settings } from "./db.js";
+import { isUnlocked } from "./unlock.js";
 
 /** @param {import("@minecraft/server").Entity | undefined} entity */
 export function isValid(entity) {
@@ -177,6 +178,7 @@ export function effectLevel(player, id) {
 
 /** Is a module enabled? (in-game toggles override config) @param {keyof typeof MODULES} name */
 export function moduleOn(name) {
+  if (!isUnlocked()) return false; // nothing runs until /function rubedo/start
   const override = db_settings.get(`module.${name}`);
   return typeof override === "boolean" ? override : !!MODULES[name]?.enabled;
 }

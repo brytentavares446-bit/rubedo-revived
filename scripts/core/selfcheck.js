@@ -39,7 +39,7 @@ export function runChecks() {
   /** @type {Check[]} */
   const out = [];
   out.push({ name: "Scripts", status: "ok", text: `Rubedo Revived v${VERSION} is running` });
-  out.push(isUnlocked() ? { name: "Unlocked", status: "ok", text: "Rubedo Settings, the GUI and commands are unlocked" } : { name: "Unlocked", status: "warn", text: "Rubedo is still locked (the anti-cheat is on)", fix: "Run /function rubedo/start" });
+  out.push(isUnlocked() ? { name: "Enabled", status: "ok", text: "Rubedo is enabled (/function rubedo/start was run)" } : { name: "Enabled", status: "warn", text: "Rubedo isn't enabled: nothing works yet", fix: "Run /function rubedo/start" });
 
   const beta = Object.entries(BETA).filter(([, v]) => v).map(([k]) => k);
   out.push({

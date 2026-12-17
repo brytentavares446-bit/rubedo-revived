@@ -44,14 +44,15 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   changes and ender chest wipes now alert **Staff and every higher role**, not just admins.
   **Admin Log** (Rubedo Settings): everything staff did is **saved**, so staff who were
   offline can see it later (see [Admin Log](#admin-log)).
-  **Step 1 / Step 2:** the anti-cheat protects right away, but Rubedo Settings, the GUI,
-  the commands and `/function rubedo/op` stay **locked** until an operator runs
-  **`/function rubedo/start`** (Step 1). It runs a real **self-check** (scripts, commands,
-  saving, pack items, anti-cheat checks, a second pack, an Owner) and unlocks Rubedo;
-  then **`/function rubedo/op`** (Step 2). Operators are reminded every time they join,
-  once they've finished loading. Existing worlds with staff stay unlocked. After that,
-  Owners/Admins see the self-check when they join, and in **Rubedo Settings →
-  Self-check**. See [Step 1 and the self-check](#step-1-and-the-self-check).
+  **Step 1 / Step 2:** like the original Rubedo, **nothing works until an operator runs
+  `/function rubedo/start`** (Step 1): not the anti-cheat, Rubedo Settings, the GUI or the
+  commands. It runs a real **self-check** (scripts, commands, saving, pack items,
+  anti-cheat checks, a second pack, an Owner), **enables** Rubedo and puts the **GUI
+  diamond in the middle of your hotbar**; then **`/function rubedo/op`** (Step 2) to use
+  it. Until it's enabled, operators are told *"Rubedo is NOT enabled yet!"* when they
+  join (once they've finished loading) and **every 10 minutes**. Existing worlds with
+  staff stay enabled. Afterwards, Owners/Admins see the self-check when they join, and in
+  **Rubedo Settings → Self-check**. See [Step 1 and the self-check](#step-1-and-the-self-check).
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
   inventory or ender chest, kick, ban, mute, freeze, clear flags, change their
@@ -227,11 +228,12 @@ For Realms or single player, open the `.mcaddon` (it imports both packs), add th
 behavior **and** resource pack to the world, and (for the beta build) enable
 **Beta APIs** under Experiments. Then, as the world owner:
 
-1. **`/function rubedo/start`**: runs the self-check and **unlocks** Rubedo
-2. **`/function rubedo/op`**: makes you the Owner
+1. **`/function rubedo/start`**: runs the self-check, **enables** Rubedo and gives you the
+   GUI diamond (middle of your hotbar)
+2. **`/function rubedo/op`**: makes you the Owner, so the diamond opens
 
-The anti-cheat already protects the world before Step 1; everything else is locked
-until then (see [Step 1 and the self-check](#step-1-and-the-self-check)).
+**Always do Step 1 first:** like the original Rubedo, nothing works until then, the
+anti-cheat included (see [Step 1 and the self-check](#step-1-and-the-self-check)).
 
 Also recommended in `server.properties`:
 ```properties
@@ -420,17 +422,21 @@ minute, so it doesn't cause lag.
 
 **Step 1: `/function rubedo/start`** (an operator runs it once per world)
 
-* Before it's run, the **anti-cheat already protects** the world (checks, bans, hacked
-  items), but **Rubedo Settings, the GUI, the `-`/`/rubedo:` commands and
-  `/function rubedo/op` are locked**: they say *"Rubedo is locked: run
-  /function rubedo/start first"*. The server console is never locked.
-* Every operator/admin who joins is reminded (**"Step 1: /function rubedo/start"**) in
-  chat and on screen, **once they've finished loading**, so slow devices or slow
-  internet don't miss it. It repeats every join until it's done.
+* Like the original Rubedo, **nothing works until it's run**: the anti-cheat checks,
+  Rubedo Settings, the GUI, the `-`/`/rubedo:` commands and `/function rubedo/op` all say
+  *"Rubedo isn't enabled yet: run /function rubedo/start first"*. That makes starting
+  it a habit, and its self-check shows everything works on your end. The server console
+  can still run commands.
+* Every operator/admin is told **"Rubedo is NOT enabled yet! Step 1: /function
+  rubedo/start"** in chat and on screen when they join (**once they've finished
+  loading**, so slow devices or slow internet don't miss it), and again **every 10
+  minutes** until it's done.
 * It runs the **self-check** with a progress bar where every step is a real check, then
-  **unlocks** Rubedo and shows the welcome with **Step 2: `/function rubedo/op`**.
-* **Updating?** Worlds that already have an Owner or staff count as unlocked, so a
-  running server never locks itself.
+  **enables** Rubedo, puts the **Rubedo GUI diamond in the middle of the hotbar** and
+  shows the welcome with **Step 2: `/function rubedo/op`**. The diamond only opens after
+  Step 2 (operators can hold it until then).
+* **Updating?** Worlds that already have an Owner or staff count as enabled, so a
+  running server never switches itself off.
 
 **The self-check** (Rubedo checks itself):
 
@@ -444,7 +450,7 @@ minute, so it doesn't cause lag.
 | Check | What it looks at |
 |---|---|
 | Scripts | Rubedo is running, and which version |
-| Unlocked | `/function rubedo/start` has been run |
+| Enabled | `/function rubedo/start` has been run |
 | Build | Normal or Beta build, and which beta features work |
 | Commands | All `/rubedo:` commands loaded (lists any another add-on blocked) |
 | Saving | Bans, roles and settings can really be saved |

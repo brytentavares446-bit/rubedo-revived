@@ -1,7 +1,7 @@
 import { world, system, ItemStack, EquipmentSlot, Player, CustomCommandSource } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
 import { PREFIX, VERSION, MODULES, LIVE, GUI_LEGEND, GUI_LEGEND_COLORS, GUI_SETTINGS_PANES, GUI_ACTION_COLORS } from "../config.js";
-import { moduleConfig, isStaff, isAdmin, isTrusted, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
+import { moduleConfig, isStaff, isAdmin, isTrusted, isOperator, getViolations, gameModeOf, moduleOn, alertAdmins, alertStaff, kick } from "../core/utils.js";
 import { ban, unban } from "../moderation/ban.js";
 import { canPunish } from "../moderation/staff.js";
 import { isLockdown, lockdownState, setLockdown, keepsAccess } from "../moderation/lockdown.js";
@@ -1437,7 +1437,7 @@ export function openGui(player) {
   enderUiReturn.delete(player.id);
   if (!isUnlocked()) return tellLocked(player);
   if (!isStaff(player)) {
-    player.sendMessage(`${PREFIX} §cOnly Rubedo staff can use the GUI`);
+    player.sendMessage(isOperator(player) ? `${PREFIX} §eStep 2: run §f/function rubedo/op §eto use the Rubedo GUI` : `${PREFIX} §cOnly Rubedo staff can use the GUI`);
     return;
   }
   if (OPEN.has(player.id)) return;
@@ -1461,6 +1461,23 @@ export function giveGuiItem(player) {
   const item = new ItemStack(GUI_ITEM, 1);
   const left = player.getComponent("minecraft:inventory")?.container?.addItem(item);
   if (left) player.dimension.spawnItem(left, player.location);
+}
+
+/**
+ * Put the GUI diamond in the middle of the hotbar (slot 5 of 9). Whatever was
+ * there moves to a free slot (or drops at their feet if the inventory is full).
+ * @param {Player} player
+ */
+export function giveGuiItemMiddle(player) {
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  if (!inv) return;
+  for (let i = 0; i < inv.size; i++) if (inv.getItem(i)?.typeId === GUI_ITEM) inv.setItem(i, undefined);
+  const old = inv.getItem(4);
+  inv.setItem(4, new ItemStack(GUI_ITEM, 1));
+  if (old) {
+    const left = inv.addItem(old);
+    if (left) player.dimension.spawnItem(left, player.location);
+  }
 }
 
 /** Right-clicking with the GUI item opens it: in the air, on a block or on an entity. */
@@ -1518,11 +1535,11 @@ function warnNonStaff(player) {
 
 system.runInterval(() => {
   for (const player of world.getPlayers()) {
-    if (!isStaff(player) && stripGuiItems(player)) warnNonStaff(player);
+    if (!isTrusted(player) && stripGuiItems(player)) warnNonStaff(player);
   }
 }, 2);
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, itemStack, slot }) => {
-  if (itemStack?.typeId === GUI_ITEM && !isStaff(player)) {
+  if (itemStack?.typeId === GUI_ITEM && !isTrusted(player)) {
     try {
       player.getComponent("minecraft:inventory")?.container?.setItem(slot, undefined);
     } catch {}
