@@ -157,7 +157,8 @@ const SETTINGS = [
   // Anti-Grief has its own menu (Rubedo Settings → Anti-Grief), not a Nerd page
   { key: "antiGrief.enabled", page: "antigrief", label: "Anti-Grief", kind: "bool", obj: ANTI_GRIEF, prop: "enabled" },
   { key: "antiGrief.noBlockDamage", page: "antigrief", label: "Explosions don't break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "noBlockDamage" },
-  { key: "antiGrief.creepers", page: "antigrief", label: "Creepers don't break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "creepers" },
+  { key: "antiGrief.creeperExplode", page: "antigrief", label: "Creepers explode", kind: "bool", obj: ANTI_GRIEF, prop: "creeperExplode" },
+  { key: "antiGrief.creeperBreakBlocks", page: "antigrief", label: "Creepers break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "creeperBreakBlocks" },
   { key: "antiGrief.noFire", page: "antigrief", label: "Remove fire from explosions", kind: "bool", obj: ANTI_GRIEF, prop: "noFire" },
   { key: "antiGrief.adminExplosives", page: "antigrief", label: "Only Admins can have explosives", kind: "bool", obj: ANTI_GRIEF, prop: "adminExplosives" },
   { key: "chatFilter.message", page: "chatfilter", label: "Message to the player ({word} = the blocked word)", kind: "text", obj: CHAT_FILTER, prop: "message", maxLen: 120 },

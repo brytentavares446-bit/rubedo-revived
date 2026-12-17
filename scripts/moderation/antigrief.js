@@ -8,7 +8,8 @@ import { BETA } from "../core/beta.js";
  * --------------------------------------------------------------------------
  * - Explosions don't break blocks: TNT, fireballs, end crystals, respawn
  *   anchors, beds and TNT minecarts still blow up (they hurt and push players)
- *   but the ground stays. Creepers have their own switch.
+ *   but the ground stays. Creepers have their own two switches: explode
+ *   (off: they disappear right before blowing up) and break blocks.
  * - The fire an explosion leaves is put out.
  * - Only Admins and up can have explosives: TNT, end crystals, fire charges,
  *   respawn anchors and TNT minecarts are taken from everyone else, they can't
@@ -31,9 +32,20 @@ world.beforeEvents.explosion.subscribe((ev) => {
     creeper = ev.source?.typeId === "minecraft:creeper";
     at = ev.source?.location;
   } catch {}
+  if (creeper && !ANTI_GRIEF.creeperExplode) {
+    // the creeper disappears right before it blows up
+    ev.cancel = true;
+    const src = ev.source;
+    system.run(() => {
+      try {
+        if (src && isValid(src)) src.remove();
+      } catch {}
+    });
+    return;
+  }
   const blocks = ev.getImpactedBlocks();
   if (!at && blocks.length) at = blocks[Math.floor(blocks.length / 2)].location;
-  const protect = creeper ? ANTI_GRIEF.creepers : ANTI_GRIEF.noBlockDamage;
+  const protect = creeper ? !ANTI_GRIEF.creeperBreakBlocks : ANTI_GRIEF.noBlockDamage;
   if (protect && blocks.length) ev.setImpactedBlocks([]);
   if (ANTI_GRIEF.noFire && at) {
     const where = { ...at };

@@ -2089,12 +2089,16 @@ if (!BETA_MODE) {
   const staffMain=(await viaMenu(staff))[0];
   expect(ag>=0 && !staffMain.buttons.some(b=>b.text.includes("Anti-Grief")), "Anti-Grief is its own button in Rubedo Settings (Admins and up)");
   f=await viaMenu(op,ag,0);
-  expect(ANTI_GRIEF.enabled && f[1].title==="Anti-Grief" && f[1].body.includes("[BETA]") && f[1].buttons.length===6, "tapping it turns Anti-Grief on; the page has its 4 switches and says [BETA]");
+  expect(ANTI_GRIEF.enabled && f[1].title==="Anti-Grief" && f[1].body.includes("[BETA]") && f[1].buttons.length===7, "tapping it turns Anti-Grief on; the page has its 5 switches and says [BETA]");
   const kept=boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}});
   expect(Array.isArray(kept) && kept.length===0, "on: TNT explodes but breaks no blocks");
-  expect(boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}})==="untouched", "creepers still break blocks (their own switch, off)");
-  f=await viaMenu(op,ag,2); // the creeper switch
-  expect(ANTI_GRIEF.creepers && boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}}).length===0, "the creeper switch makes creepers not break blocks either");
+  expect(boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}})==="untouched", "creepers explode and break blocks by default (their own switches, on)");
+  f=await viaMenu(op,ag,3); // Creepers break blocks
+  expect(!ANTI_GRIEF.creeperBreakBlocks && boom({typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000}}).length===0, "Creepers break blocks off: they explode, but the ground stays");
+  f=await viaMenu(op,ag,2); // Creepers explode
+  { let gone=false; const cr={typeId:"minecraft:creeper",location:{x:46000,y:64,z:46000},isValid:true,remove(){gone=true}};
+    const ev=world.beforeEvents.explosion.fire({dimension:op.dimension,source:cr,getImpactedBlocks:()=>[],setImpactedBlocks(){},cancel:false}); run(2);
+    expect(!ANTI_GRIEF.creeperExplode && ev.cancel && gone, "Creepers explode off: the creeper disappears right before it blows up"); }
   // fire from the blast is put out
   setBlock(46002,64,46000,"minecraft:fire"); boom({typeId:"minecraft:fireball",location:{x:46001,y:64,z:46000}}); run(25);
   expect(world.getDimension("overworld").getBlock({x:46002,y:64,z:46000}).typeId==="minecraft:air", "fire an explosion leaves is put out");
@@ -2109,7 +2113,7 @@ if (!BETA_MODE) {
   expect(!opRemoved, "an Admin's TNT is fine (it still won't break blocks)");
   f=await viaMenu(op,ag,0);
   expect(!ANTI_GRIEF.enabled && boom({typeId:"minecraft:tnt",location:{x:46000,y:64,z:46000}})==="untouched", "turned off: explosions break blocks again");
-  const { saveNerd } = await import("../scripts/core/nerd.js"); saveNerd({"antiGrief.creepers":false});
+  const { saveNerd } = await import("../scripts/core/nerd.js"); saveNerd({"antiGrief.creeperExplode":true,"antiGrief.creeperBreakBlocks":true});
   op.inv[0]=undefined; op.location={x:0.5,y:64,z:0.5}; leave(gm);
 }
 // ── PvP: knockback (TNT, hits) isn't fly, and PvP combat control (Normal / Relaxed, per region)

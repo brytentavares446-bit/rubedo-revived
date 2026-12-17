@@ -884,7 +884,8 @@ function openAntiGrief(player) {
   /** @type {[string, string, string, string][]} key, label, what it does, picture */
   const SWITCHES = [
     ["noBlockDamage", "Explosions don't break blocks", "TNT, fireballs, end crystals, anchors, beds", "textures/blocks/tnt_side"],
-    ["creepers", "Creepers don't break blocks", "Hostile mobs: their own switch", "textures/items/gunpowder"],
+    ["creeperExplode", "Creepers explode", "Off: they vanish right before blowing up", "textures/items/gunpowder"],
+    ["creeperBreakBlocks", "Creepers break blocks", "Off: they explode, but the ground stays", "textures/blocks/grass_side_carried"],
     ["noFire", "Remove fire from explosions", "Puts out what a blast sets on fire", "textures/items/flint_and_steel"],
     ["adminExplosives", "Only Admins can have explosives", "Taken from everyone else", "textures/items/end_crystal"],
   ];
@@ -906,7 +907,7 @@ function openAntiGrief(player) {
   const body = [
     `§7Anti-Grief §e[BETA]§7 is ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default; the switches below work once it's on)"}.`,
     "§fExplosions don't break blocks:§7 TNT, fireballs, end crystals, respawn anchors, beds and TNT minecarts still explode, hurt and push players, but the ground stays. Even an Admin's TNT, until Anti-Grief is off.",
-    "§fCreepers:§7 their own switch, because they're hostile mobs.",
+    "§fCreepers:§7 their own two switches (both on, like normal Minecraft). Creepers explode off: a creeper disappears right before it blows up. Creepers break blocks off: they still explode, but the ground stays.",
     "§fOnly Admins can have explosives:§7 TNT, end crystals, fire charges, respawn anchors and TNT minecarts are taken from Members and Staff, they can't pick them up, and ones they place or light are removed.",
   ].join("\n");
   menu(player, "Anti-Grief", body, buttons);

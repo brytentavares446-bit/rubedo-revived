@@ -260,13 +260,15 @@ export const COMBAT = {
  * Anti-Grief (Rubedo Settings → Anti-Grief). Off by default.
  * noBlockDamage: TNT, fireballs, end crystals, respawn anchors, beds and TNT
  * minecarts still explode (hurt and push) but break no blocks, even an Admin's.
- * creepers: creepers don't break blocks either. noFire: put out the fire an
+ * creeperExplode / creeperBreakBlocks: on = like normal Minecraft (a creeper that
+ * isn't allowed to explode disappears right before it would). noFire: put out the fire an
  * explosion leaves. adminExplosives: only Admins and up can have explosives.
  */
 export const ANTI_GRIEF = {
   enabled: false,
   noBlockDamage: true,
-  creepers: false,
+  creeperExplode: true,
+  creeperBreakBlocks: true,
   noFire: true,
   adminExplosives: true,
 };
