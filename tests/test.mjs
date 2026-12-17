@@ -1606,6 +1606,27 @@ if (!BETA_MODE) {
   expect(!plain.msgs.some(m=>m.includes("Self-check")), "Members never do");
   leave(newStaff); leave(plain);
 }
+// ── Game operators: Members lose operator; the anti-cheat can check operators
+{
+  const { LIVE } = await import("../scripts/config.js");
+  const { exempt } = await import("../scripts/core/utils.js");
+  const opM=makePlayer("OpGuy",{playerPermissionLevel:2}); join(opM);
+  const opS=makePlayer("OpStaff",{playerPermissionLevel:2}); opS.addTag("Staff"); join(opS);
+  commands.length=0; run(45);
+  expect(commands.includes('deop "OpGuy"') && opM.msgs.some(m=>m.includes("removed your operator status")), "on by default: a game operator with the Member role loses operator");
+  expect(!commands.includes('deop "OpStaff"'), "Staff and higher keep operator");
+  expect(staff.msgs.some(m=>m.includes("OpGuy") && m.includes("operator removed")), "staff are told");
+  commands.length=0; run(45);
+  expect(!commands.includes('deop "OpGuy"'), "not repeated every check");
+  LIVE.deopMembers=false; commands.length=0; run(300);
+  expect(!commands.some(c=>c.startsWith("deop")), "the switch turned off: nobody loses operator");
+  LIVE.deopMembers=true;
+  expect(exempt(opM,"fly") && exempt(opS,"fly"), "by default the anti-cheat skips operators");
+  LIVE.checkOperators=true;
+  expect(!exempt(opM,"fly") && !exempt(opM,"spam") && exempt(opS,"fly"), "checking operators on: an operator with the Member role is checked, Staff still skipped");
+  LIVE.checkOperators=false;
+  leave(opM); leave(opS);
+}
 // ── Self-check in Rubedo Settings (Admins and up)
 {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};

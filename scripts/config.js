@@ -47,6 +47,20 @@ export const SHOW_ROLES_IN_CHAT = true;
 export const OPERATORS_ARE_STAFF = false;
 
 /**
+ * false (default): the anti-cheat skips game operators, like before.
+ * true: game operators with the Member role are checked like everyone else
+ *   (Staff and higher roles are still skipped).
+ */
+export const CHECK_OPERATORS = false;
+
+/**
+ * true (default): once there's an Owner, Rubedo takes operator away from
+ * players whose role is Member (only Staff and higher may be operators).
+ * Operators can /give, /gamemode and /kill, so a Member shouldn't be one.
+ */
+export const DEOP_MEMBERS = true;
+
+/**
  * Chest GUI: who can take items out of a player's inventory (into their own)
  * and give items back.
  *   "staff" (default): staff can, from normal players. Moving items of other
@@ -314,6 +328,8 @@ export const LIVE = {
   showRolesInChat: SHOW_ROLES_IN_CHAT,
   chatPrefix: CHAT_PREFIX,
   operatorsAreStaff: OPERATORS_ARE_STAFF,
+  checkOperators: CHECK_OPERATORS,
+  deopMembers: DEOP_MEMBERS,
   guiMoveItems: /** @type {string} */ (GUI_MOVE_ITEMS),
   impossibleBreakTime: IMPOSSIBLE_BREAK_TIME,
 };

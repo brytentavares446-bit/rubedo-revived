@@ -35,9 +35,12 @@ From weakest to strongest. You can only punish or change players **below** you.
 | **Owner** | You. There's only one | Everything, and the only one who can clear the Admin Log or hand over ownership |
 
 * **Game operators** (`/op`, or Aternos → Players → Operators) are **not** a Rubedo role.
-  An operator whose role is Member is **skipped by the anti-cheat** (anti-spam
-  included), but gets no Staff powers. To test the anti-cheat, use someone who isn't
-  an operator.
+  An operator can `/give`, `/gamemode` and `/kill`, and the anti-cheat skips operators,
+  so **only Staff and higher may be operators**: once there's an Owner, Rubedo takes
+  operator away from anyone whose role is **Member** (on by default). Give someone a
+  role like Staff first if they should stay an operator. Both are switches in
+  **Rubedo Settings → Nerd Settings → General**: *"Take operator away from Members"*
+  (on) and *"The anti-cheat checks game operators with the Member role"* (off).
 * **Custom roles** like `[VIP]` or `[Builder]` are chat ranks with Member, Staff or
   Admin access. A custom role with Member access only adds the tag in chat.
 * The first player to run `/function rubedo/op` (Step 2) becomes the **Owner**.
@@ -79,6 +82,11 @@ From weakest to strongest. You can only punish or change players **below** you.
   Owners and Co-Owners can change all of it in Nerd Settings → Anti-spam, including
   taking out the permanent mute. When a mute runs out (or someone unmutes them), the
   player is told right away: *"your chat has been given back"*.
+  **Members can't be game operators:** an operator can `/give`, `/gamemode` and `/kill`,
+  and the anti-cheat skips them, so a hacker made operator was unstoppable. Once there's
+  an Owner, Rubedo now **takes operator away from Members** (on by default; Staff and
+  higher keep it). And a new switch (off by default) makes **the anti-cheat check
+  operators** whose role is Member. Both are in Nerd Settings → General.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are
@@ -366,8 +374,10 @@ the real gate is the world's permissions. Set the world's default permission
 to **Member** (Settings → Multiplayer → Permission Level, or
 `default-player-permission-level=member` in `server.properties`) and only give
 Operator to people you trust. Operators also skip the anti-cheat checks (they
-could `/gamemode` or `/give` anyway). Set `OPERATORS_ARE_STAFF = true` in
-`config.js` to make every operator staff automatically.
+could `/gamemode` or `/give` anyway), so once there's an Owner, Rubedo takes
+operator away from anyone whose role is Member (Nerd Settings → General). Set
+`OPERATORS_ARE_STAFF = true` in `config.js` to make every operator staff
+automatically instead.
 
 ## Rubedo Settings and reports
 
@@ -409,7 +419,7 @@ restarts and pack updates). Admins are told about every change.
 | **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, crasher coordinate limit, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
-| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, who can move items in the chest GUI |
+| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), who can move items in the chest GUI |
 
 Each page has **Reset this page to defaults**, and there's **Reset ALL Nerd Settings**
 (asks first). Careful: very loose numbers let cheaters through, and very strict ones

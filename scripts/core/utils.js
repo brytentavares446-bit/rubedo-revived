@@ -86,9 +86,13 @@ export function isStaff(player) {
   return permLevel(player) >= LEVEL.staff;
 }
 
-/** Skips anti-cheat checks: staff, plus game operators (they can't be hacked into op). @param {Player} player */
+/**
+ * Skips anti-cheat checks: staff, plus game operators (they could /give or
+ * /gamemode anyway), unless Nerd Settings says to check operators too.
+ * @param {Player} player
+ */
 export function isTrusted(player) {
-  return isStaff(player) || isOperator(player);
+  return isStaff(player) || (isOperator(player) && !LIVE.checkOperators);
 }
 
 /** Anti-cheat whitelist tags (see moderation/whitelist.js) */
