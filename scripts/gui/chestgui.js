@@ -16,6 +16,7 @@ import { ChestFormData } from "./chestui/forms.js";
 import { openSettingsMenu, openPlayerPage } from "./menu.js";
 import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
 import { addPunishment, headIcon } from "../moderation/history.js";
+import { logAction, actionsBy } from "../core/adminlog.js";
 import { getMute } from "../moderation/mute.js";
 import { isFrozen } from "../moderation/freeze.js";
 import { jailOf } from "../moderation/skyjail.js";
@@ -109,6 +110,7 @@ function statusPage(viewer, pageNo = 0) {
         `§7Role: ${role.color}${role.name}`,
         `§7Gamemode: §f${gameModeOf(p)}`,
         `§7Flags: ${vls.length ? vls.join("§7, ") : "§anone"}`,
+        ...(role.level >= 1 || actionsBy(p.name).length ? [`§7Admin actions: §f${actionsBy(p.name).length}${actionsBy(p.name)[0] ? ` §8(last: ${actionsBy(p.name)[0].action})` : ""}`] : []),
         ...(status.length ? ["", ...status] : ["", "§aNothing special"]),
         "",
         "§eClick for their options",
@@ -475,6 +477,7 @@ function toggleModule(viewer, name) {
   if (!isStaff(viewer)) return;
   const on = !moduleOn(/** @type {any} */ (name));
   db_settings.set(`module.${name}`, on);
+  logAction(viewer.name, `Auto Mod: ${name} ${on ? "on" : "off"}`);
   alertAdmins(`§e${viewer.name}§7 turned ${MODULE_INFO[/** @type {keyof typeof MODULE_INFO} */ (name)]?.name ?? name} ${on ? "§aON" : "§cOFF"}`);
   console.warn(`[Rubedo] ${viewer.name} turned module ${name} ${on ? "on" : "off"}`);
   openSettings(viewer);
@@ -1258,6 +1261,7 @@ function unbanConfirmPage(viewer, name, page) {
     lore: ["§7They can join again right away."],
     action: () => {
       if (unban(name)) {
+        logAction(viewer.name, "unban", name);
         viewer.sendMessage(`${PREFIX} §aUnbanned ${name}`);
         alertStaff(`§e${viewer.name} §aunbanned §e${name}`);
         console.warn(`[Rubedo] ${viewer.name} unbanned ${name} (GUI)`);

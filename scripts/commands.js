@@ -20,6 +20,7 @@ import { reportDuplicate } from "./core/instance.js";
 import { setWhitelist, whitelistBlocked, listWhitelist, WL_KINDS } from "./moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf, jailed } from "./moderation/skyjail.js";
 import { addPunishment } from "./moderation/history.js";
+import { logAction, adminLog, actionsBy } from "./core/adminlog.js";
 import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
 import { getSlowMode, setSlowMode } from "./moderation/spam.js";
@@ -455,7 +456,12 @@ export const COMMANDS = [
     mandatory: [["name", T.String]],
     examples: [[["Steve"], "unban Steve (works while they're offline)"]],
     run: (origin, name) => {
-      system.run(() => reply(origin, unban(name) ? `§aUnbanned ${name}` : `§cNo ban found for ${name}`));
+      const by = byName(origin);
+      system.run(() => {
+        const done = unban(name);
+        if (done) logAction(by, "unban", name);
+        reply(origin, done ? `§aUnbanned ${name}` : `§cNo ban found for ${name}`);
+      });
       return undefined;
     },
   },
@@ -614,7 +620,12 @@ export const COMMANDS = [
     mandatory: [["name", T.String]],
     examples: [[["Steve"], "unmute Steve"]],
     run: (origin, name) => {
-      system.run(() => reply(origin, unmute(name) ? `§aUnmuted ${name}` : `§cNo mute found for ${name}`));
+      const by = byName(origin);
+      system.run(() => {
+        const done = unmute(name);
+        if (done) logAction(by, "unmute", name);
+        reply(origin, done ? `§aUnmuted ${name}` : `§cNo mute found for ${name}`);
+      });
       return undefined;
     },
   },
@@ -651,9 +662,11 @@ export const COMMANDS = [
     mandatory: [["player", T.PlayerSelector]],
     run: (origin, sel) => {
       const targets = players(sel);
+      const by = byName(origin);
       system.run(() =>
         targets.forEach((t) => {
           unfreeze(t);
+          logAction(by, "unfreeze", t.name);
           t.sendMessage("§aYou have been unfrozen");
         }),
       );

@@ -2,6 +2,7 @@ import { world, system } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
 import { db_settings } from "../core/db.js";
 import { MESSAGES, fill } from "../config.js";
+import { logAction } from "../core/adminlog.js";
 import { isAdmin, isOperator, kick, alertAdmins } from "../core/utils.js";
 
 /*
@@ -43,6 +44,7 @@ function kickOut(p) {
  * @param {boolean} on @param {string} by
  */
 export function setLockdown(on, by) {
+  logAction(by, on ? "LOCKDOWN on" : "lockdown off");
   if (!on) {
     db_settings.delete(KEY);
     alertAdmins(`§aLockdown lifted by §f${by}§a. Players can join again.`);

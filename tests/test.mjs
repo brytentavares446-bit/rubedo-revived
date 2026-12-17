@@ -768,8 +768,8 @@ if (!BETA_MODE) {
   // -gui opens the settings form, not the chest
   let f=await viaMenu(staff);
   const main=f[0];
-  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===9, "-gui opens Rubedo Settings (a button list)");
-  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Ore Alerts") && main.buttons[7].text.includes("Player History") && main.buttons[8].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Ore Alerts, Player History, Chest GUI");
+  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===10, "-gui opens Rubedo Settings (a button list)");
+  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Ore Alerts") && main.buttons[7].text.includes("Admin Log") && main.buttons[8].text.includes("Player History") && main.buttons[9].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Ore Alerts, Admin Log, Player History, Chest GUI");
   expect(main.buttons.every(b=>!b.icon || b.icon.startsWith("textures/")), "buttons have texture icons");
   expect(main.buttons[1].icon==="textures/items/nether_star", "Banned Items uses the nether star here too");
   expect(!main.buttons.some(b=>/Lockdown|Appeal/.test(b.text)), "staff don't see admin-only buttons");
@@ -860,7 +860,7 @@ if (!BETA_MODE) {
     expect(getSlowMode()===0, "slow mode back off");
   } else expect(f[1] && !f[1].modal && f[1].body.includes("beta build"), "Chat: explains slow mode needs the beta build");
   // chest GUI button
-  f=await viaMenu(staff,8);
+  f=await viaMenu(staff,9);
   expect(f[1] && f[1].buttons.length===54, "Chest GUI button opens the chest GUI");
   cmd("reports",op,"clear"); run(1);
   leave(rep); leave(ben); leave(bnd);
@@ -1388,6 +1388,55 @@ if (!BETA_MODE) {
     expect(staff.msgs.slice(s4).some(m=>m.includes("made the role")) && staff.msgs.slice(s4).some(m=>m.includes("deleted the role")), "making and deleting custom roles alerts Staff too"); }
   cmd("role",op,[ab],"member"); run(1);
   cmd("whitelist",op,[ab],"off"); setOreWhitelist(ab,false,op.name); run(1); leave(ab);
+}
+
+// ── Admin Log
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const log=await import("../scripts/core/adminlog.js");
+  log.clearAdminLog();
+  const vic=makePlayer("Logvic"); join(vic); run(1);
+  const adm=makePlayer("Abuser"); adm.addTag("Op"); join(adm); run(1);
+  // an admin does things while nobody's watching
+  cmd("whitelist",adm,[vic],"full"); cmd("kick",adm,[vic],"because"); run(3);
+  const vic2=makePlayer("Logvic"); join(vic2); run(1);
+  const { setGameModeFor, wipeEnderChest } = await import("../scripts/moderation/whitelist.js");
+  setGameModeFor(vic2,"creative","Abuser"); wipeEnderChest(vic2,"Abuser"); cmd("role",op,[vic2],"staff"); run(1);
+  const L=log.adminLog();
+  expect(L.length>=5 && L.some(e=>e.by==="Abuser" && e.action.includes("FULL") && e.target==="Logvic") && L.some(e=>e.by==="Abuser" && e.action==="kick" && e.detail==="because") && L.some(e=>e.action==="gamemode: creative") && L.some(e=>e.action==="wiped ender chest") && L.some(e=>e.by==="Owner" && e.action==="role: Staff"), "the Admin Log saves whitelists, kicks, gamemode changes, wipes and role changes, with who did it");
+  // automatic anti-cheat actions aren't logged
+  const n0=log.adminLog().length; const { flag } = await import("../scripts/core/utils.js"); for(let i=0;i<40;i++) flag(vic2,"fly","t"); run(3);
+  expect(log.adminLog().length===n0 && !log.adminLog().some(e=>e.by==="Rubedo Anti Cheat"), "things the anti-cheat does by itself aren't in the Admin Log");
+  const vic3=makePlayer("Logvic"); join(vic3); run(1);
+  // Staff can read it later
+  const li=btn((await via(staff))[0],"Admin Log");
+  const page=(await via(staff,li))[1];
+  expect(page.title==="Admin Log" && page.buttons.some(b=>String(b.text).includes("Abuser") && String(b.text).includes("whitelist")) && !page.buttons.some(b=>String(b.text).includes("Clear the Admin Log")), "Staff can read the Admin Log, but not clear it");
+  expect(!(await via(adm,btn((await via(adm))[0],"Admin Log")))[1].buttons.some(b=>String(b.text).includes("Clear")), "an Admin can't clear it either (no hiding what they did)");
+  // per person
+  const pIdx=btn((await via(op))[0],"Players");
+  const ai=btn((await via(op,pIdx))[1],"Abuser");
+  const ap=(await via(op,pIdx,ai))[2];
+  const aa=btn(ap,"Admin actions");
+  expect(aa>=0 && ap.buttons[aa].text.includes("(4)"), "an admin's page has Admin actions (4)");
+  const al=(await via(op,pIdx,ai,aa))[3];
+  expect(al.title==="Admin actions: Abuser" && al.buttons.filter(b=>String(b.text).includes("Abuser")).length===4, "…listing only what they did");
+  // chest Player Status shows it on hover
+  const label=(b)=>(b.text?.rawtext??[]).map(t=>t.text).join("");
+  const k=shown.length; responses.push({selection:13}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(5);
+  const st=shown[k+1]; const sb=st.buttons.find(b=>label(b).includes("§eAbuser§r"));
+  expect(sb && label(sb).replace(/§./g,"").includes("Admin actions: 4 (last: wiped ender chest)"), "chest Player Status: Admin actions: 4 (last: …) on hover");
+  // only the Owner clears it
+  const ol=(await via(op,btn((await via(op))[0],"Admin Log")))[1];
+  expect(ol.buttons[0].text.includes("Clear the Admin Log"), "the Owner can clear it (top button)");
+  await via(op,btn((await via(op))[0],"Admin Log"),0,0);
+  expect(log.adminLog().length===1 && log.adminLog()[0].action==="cleared the Admin Log", "clearing it is itself logged");
+  // rolls at 200
+  for(let i=0;i<210;i++) log.logAction("Owner","test "+i);
+  expect(log.adminLog().length===200 && log.adminLog()[0].action==="test 209", "keeps the newest 200");
+  log.clearAdminLog(); cmd("role",op,[vic3],"member"); run(1); leave(vic3); leave(adm);
 }
 
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

@@ -3,6 +3,7 @@ import { ORE_ALERTS } from "../config.js";
 import { db_settings } from "../core/db.js";
 import { alertStaff, isStaff, alertAdmins, WL_ORES } from "../core/utils.js";
 import { addOres } from "./history.js";
+import { logAction } from "../core/adminlog.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -180,6 +181,7 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => {
 export function setOreWhitelist(target, on, by) {
   if (on) target.addTag(WL_ORES);
   else target.removeTag(WL_ORES);
+  logAction(by, `mining alerts whitelist: ${on ? "on" : "off"}`, target.name);
   for (const key of [...open.keys()]) if (key.startsWith(`${target.id}:`)) open.delete(key);
   alertStaff(`§e${by}§7 ${on ? "§awhitelisted" : "§cun-whitelisted"}§7 §f${target.name}§7 for Ore Alerts`);
   console.warn(`[Rubedo] ${by} ${on ? "whitelisted" : "un-whitelisted"} ${target.name} for Ore Alerts`);

@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX } from "../config.js";
 import { db_settings } from "../core/db.js";
+import { logAction } from "../core/adminlog.js";
 import { LEVEL, CUSTOM_ROLE_TAG, permLevel, customRoles, saveCustomRoles, customRoleOf, ownerRecord, alertStaff } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("../core/utils.js").CustomRole} CustomRole */
@@ -117,6 +118,7 @@ export function setRole(target, role, by) {
   const r = roleOf(target);
   target.sendMessage(`${PREFIX} §aYour role is now ${r.color}${r.name}§a (given by ${by})`);
   alertStaff(`§e${by}§7 gave §f${target.name}§7 the role ${r.color}${r.name}`);
+  logAction(by, `role: ${r.name}`, target.name);
   console.warn(`[Rubedo] ${by} gave ${target.name} the role ${r.name}`);
 }
 
@@ -159,6 +161,7 @@ export function createRole(actor, name, color, level) {
   const role = { id, name: clean, color: col, level: lvl };
   saveCustomRoles([...customRoles(), role]);
   alertStaff(`§e${actor?.name ?? "Console"}§7 made the role ${col}[${clean}]§7 (${LEVEL_NAMES[lvl]} access)`);
+  logAction(actor?.name ?? "Console", `made role [${clean}]`, "", `${LEVEL_NAMES[lvl]} access`);
   return { ...role, custom: true, desc: "" };
 }
 
@@ -177,6 +180,7 @@ export function editRole(actor, id, change) {
   const color = change.color && COLORS.some(([, c]) => c === change.color) ? change.color : role.color;
   saveCustomRoles(list.map((r) => (r.id === id ? { ...r, color, level } : r)));
   alertStaff(`§e${actor?.name ?? "Console"}§7 changed the role ${color}[${role.name}]§7: ${LEVEL_NAMES[level]} access`);
+  logAction(actor?.name ?? "Console", `changed role [${role.name}]`, "", `${LEVEL_NAMES[level]} access`);
   return undefined;
 }
 
@@ -192,6 +196,7 @@ export function deleteRole(actor, id) {
   saveCustomRoles(list.filter((r) => r.id !== id));
   for (const p of world.getPlayers()) if (p.hasTag(CUSTOM_ROLE_TAG + id)) p.removeTag(CUSTOM_ROLE_TAG + id);
   alertStaff(`§e${actor?.name ?? "Console"}§7 deleted the role §f[${role.name}]`);
+  logAction(actor?.name ?? "Console", `deleted role [${role.name}]`);
   return undefined;
 }
 

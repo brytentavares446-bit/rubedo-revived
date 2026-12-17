@@ -1,6 +1,7 @@
 import { world, system, GameMode } from "@minecraft/server";
 import { PREFIX } from "../config.js";
 import { Table } from "../core/db.js";
+import { logAction } from "../core/adminlog.js";
 import { WL_FULL, WL_AUTO, WL_GM, WL_FLY, whitelistOf, alertStaff, permLevel, LEVEL } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
@@ -52,6 +53,7 @@ export function setWhitelist(target, kind, by) {
   clearTags(target);
   if (kind === "off") {
     db_whitelist.delete(target.id);
+    logAction(by, "whitelist: off", target.name);
     target.sendMessage(`${PREFIX} §7You're no longer whitelisted from the anti-cheat`);
     alertStaff(`§e${by}§7 removed §f${target.name}§7 from the anti-cheat whitelist`);
     console.warn(`[Rubedo] ${by} un-whitelisted ${target.name}`);
@@ -59,6 +61,7 @@ export function setWhitelist(target, kind, by) {
   }
   target.addTag(kind === "full" ? WL_FULL : WL_AUTO);
   db_whitelist.set(target.id, { name: target.name, kind, by, date: Date.now() });
+  logAction(by, `whitelist: ${kind === "full" ? "FULL (every check)" : "auto (fly + gamemode)"}`, target.name);
   target.sendMessage(`${PREFIX} §aYou're whitelisted from the anti-cheat (${WL_KINDS[kind]}) by ${by}`);
   alertStaff(`§e${by}§7 whitelisted §f${target.name}§7: ${kind === "full" ? "§c§lEVERY CHECK" : "§efly + gamemode"}`);
   console.warn(`[Rubedo] ${by} whitelisted ${target.name} (${kind})`);
@@ -100,6 +103,7 @@ export function setGameModeFor(target, mode, by) {
   if (free && !whitelistOf(target)) target.addTag(WL_GM);
   if (!free) target.removeTag(WL_GM);
   target.setGameMode(MODES[mode]);
+  logAction(by, `gamemode: ${mode}`, target.name, free && target.hasTag(WL_GM) ? "auto-whitelisted until survival" : "");
   target.sendMessage(`${PREFIX} §7Your gamemode was set to §f${mode}§7 by ${by}`);
   alertStaff(`§e${by}§7 set §f${target.name}§7 to §f${mode}${free && target.hasTag(WL_GM) ? " §8(whitelisted: fly + gamemode until survival)" : ""}`);
   console.warn(`[Rubedo] ${by} set ${target.name} to ${mode}`);
@@ -118,6 +122,7 @@ export function wipeEnderChest(target, by) {
   let n = 0;
   for (let i = 0; i < chest.size; i++) if (chest.getItem(i)) n++;
   chest.clearAll();
+  logAction(by, "wiped ender chest", target.name, `${n} stacks`);
   alertStaff(`§e${by}§c wiped §f${target.name}§c's ender chest (${n} stack${n === 1 ? "" : "s"})`);
   console.warn(`[Rubedo] ${by} wiped ${target.name}'s ender chest (${n} stacks)`);
   return n;
@@ -142,6 +147,7 @@ export function setSurvivalFly(target, on, by) {
   }
   if (on) target.addTag(WL_FLY);
   else target.removeTag(WL_FLY);
+  logAction(by, `survival flying: ${on ? "on" : "off"}`, target.name);
   target.sendMessage(`${PREFIX} ${on ? "§aYou can fly in survival now: double-tap jump" : "§7Survival flying was turned off"} §8(by ${by})`);
   alertStaff(`§e${by}§7 turned survival flying ${on ? "§aON" : "§cOFF"}§7 for §f${target.name}`);
   console.warn(`[Rubedo] ${by} turned survival flying ${on ? "on" : "off"} for ${target.name}`);

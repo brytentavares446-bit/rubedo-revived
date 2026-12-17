@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { Table } from "../core/db.js";
 import { setFlagListener } from "../core/utils.js";
+import { logAction } from "../core/adminlog.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -122,6 +123,7 @@ export function addPunishment(p, type, by, reason) {
   r.punishments.unshift({ type, by, reason: String(reason ?? "").slice(0, 60), at: Date.now() });
   r.punishments = r.punishments.slice(0, MAX_PUNISHMENTS);
   mark(r);
+  logAction(by, type, p.name, reason);
   flushHistory();
 }
 

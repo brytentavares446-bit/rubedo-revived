@@ -18,6 +18,7 @@ import { canPunish } from "../moderation/staff.js";
 import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurvivalFly, WL_KINDS } from "../moderation/whitelist.js";
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
+import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
@@ -103,6 +104,7 @@ export function openSettingsMenu(player) {
   }
   buttons.push([`Players\n§8${world.getPlayers().length} online`, "textures/ui/rubedo_earth", () => openPlayerList(player)]);
   buttons.push([`Ore Alerts\n§8${oreAlertsOn() ? "§aon" : "off"} · ${oreHistory().length} finds`, "textures/blocks/diamond_ore", () => openOreAlerts(player)]);
+  buttons.push([`Admin Log\n§8What staff did (${adminLog().length})`, "textures/items/book_written", () => openAdminLog(player)]);
   buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
@@ -197,6 +199,7 @@ function openAutoMod(player) {
     });
     if (changed.length) {
       alertAdmins(`§e${player.name}§7 changed Auto Mod: ${changed.join("§7, ")}`);
+      logAction(player.name, "changed Auto Mod", "", changed.join(", "));
       console.warn(`[Rubedo] ${player.name} changed modules: ${changed.join(", ").replace(/§./g, "")}`);
     }
     openSettingsMenu(player);
@@ -536,6 +539,8 @@ export function openPlayerPage(player, id) {
     ["View ender chest", "textures/blocks/ender_chest_front", () => openEnderFromUI(player, id, () => openPlayerPage(player, id))],
     ["History\n§8Ores, flags, punishments", headIcon(id), () => openHistoryOf(player, id, () => openPlayerPage(player, id))],
   ];
+  const did = actionsBy(t.name).length;
+  if (permLevel(t) >= 1 || did) buttons.push([`Admin actions (${did})\n§8What ${t.name} did as staff`, "textures/items/book_written", () => openAdminLog(player, t.name, () => openPlayerPage(player, id))]);
   if (punish) {
     buttons.push(
       ["§6Kick", "textures/items/iron_boots", () => openKickForm(player, id)],
@@ -653,6 +658,7 @@ function doUnmute(player, id) {
   const t = punishable(player, id);
   if (!t) return openPlayerList(player);
   unmute(t.name);
+  logAction(player.name, "unmute", t.name);
   t.sendMessage("§aYou have been unmuted");
   alertStaff(`§e${player.name}§7 unmuted §e${t.name}`);
   openPlayerPage(player, id);
@@ -689,6 +695,7 @@ function doFreeze(player, id, on) {
     t.sendMessage(`§cYou have been frozen by §f"${player.name}"`);
   } else {
     unfreeze(t);
+    logAction(player.name, "unfreeze", t.name);
     t.sendMessage("§aYou can move again");
   }
   alertStaff(`§e${player.name}§7 ${on ? "froze" : "unfroze"} §e${t.name}`);
@@ -902,6 +909,50 @@ function openOreList(player) {
   menu(player, "Which ores", "§7Ores that trigger an alert. Tap one to remove it.", buttons);
 }
 
+// ── Admin Log ────────────────────────────────────────────────────────
+
+/**
+ * The Admin Log: everything staff did, newest first. With a name, only what
+ * that person did. Staff and up can read it; only the Owner can clear it.
+ * @param {Player} player @param {string} [only] @param {() => void} [back]
+ */
+function openAdminLog(player, only, back) {
+  const goBack = back ?? (() => openSettingsMenu(player));
+  const all = only ? actionsBy(only) : adminLog();
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [];
+  if (!only && permLevel(player) >= 4 && all.length) {
+    buttons.push([`§cClear the Admin Log (${all.length})\n§8Owner only`, "textures/items/bucket_lava", () => menu(player, "Clear the Admin Log?", "§7Delete every entry? Staff won't be able to see what happened before now. This can't be undone.", [
+      ["§c§lYes, clear it", "textures/items/bucket_lava", () => {
+        if (permLevel(player) < 4) return;
+        const n = clearAdminLog();
+        logAction(player.name, "cleared the Admin Log", "", `${n} entries`);
+        alertStaff(`§e${player.name}§7 cleared the Admin Log (${n} entries)`);
+        openAdminLog(player);
+      }],
+      ["Cancel", "textures/items/arrow", () => openAdminLog(player)],
+    ])]);
+  }
+  for (const e of all.slice(0, 100)) {
+    buttons.push([`§e${e.by}§7 ${e.action}${e.target ? ` §f${e.target}` : ""}\n§8${formatMs(Date.now() - e.at)} ago${e.detail ? ` · ${e.detail}` : ""}`, undefined, () => openLogEntry(player, e, () => openAdminLog(player, only, back))]);
+  }
+  buttons.push([BACK, "textures/items/arrow", goBack]);
+  const body = only
+    ? `§7What §f${only}§7 did as staff, newest first (${all.length}).`
+    : `§7Everything staff did, newest first: bans, kicks, mutes, freezes, sky jail, whitelists, survival flying, gamemode changes, ender chest wipes, roles, lockdown, Auto Mod and Nerd Settings.\n§7Keeps the newest ${MAX_LOG}. ${permLevel(player) >= 4 ? "§7Only you (the Owner) can clear it." : "§8Only the Owner can clear it."}${all.length ? "" : "\n\n§aNothing yet."}`;
+  menu(player, only ? `Admin actions: ${only}` : "Admin Log", body, buttons);
+}
+
+/** @param {Player} player @param {import("../core/adminlog.js").LogEntry} e @param {() => void} back */
+function openLogEntry(player, e, back) {
+  /** @type {[string, string | undefined, () => void][]} */
+  const buttons = [[`Everything ${e.by} did`, "textures/items/book_written", () => openAdminLog(player, e.by, () => openLogEntry(player, e, back))]];
+  const target = e.target && world.getPlayers().find((p) => p.name === e.target);
+  if (target) buttons.push([`${e.target}'s page`, headIcon(target.id), () => openPlayerPage(player, target.id)]);
+  buttons.push([BACK, "textures/items/arrow", back]);
+  menu(player, "Admin Log", [`§7Who: §e${e.by}`, `§7Did: §f${e.action}`, ...(e.target ? [`§7To: §f${e.target}`] : []), ...(e.detail ? [`§7Details: §f${e.detail}`] : []), `§7When: §f${formatMs(Date.now() - e.at)} ago`].join("\n"), buttons);
+}
+
 // ── Player History ───────────────────────────────────────────────────
 
 /** "online now" / "2h ago" @param {import("../moderation/history.js").HistoryRecord} r */
@@ -962,6 +1013,8 @@ function openHistoryOf(player, id, back) {
     ])]);
   }
   if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, id)]);
+  const did = actionsBy(r.name).length;
+  if (did) buttons.push([`Admin actions (${did})\n§8What ${r.name} did as staff`, "textures/items/book_written", () => openAdminLog(player, r.name, () => openHistoryOf(player, id, back))]);
   buttons.push([BACK, "textures/items/arrow", back]);
   menu(player, `History: ${r.name}`, body, buttons);
 }
@@ -977,7 +1030,7 @@ function openNerd(player) {
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = NERD_PAGES.map(([id, title, desc]) => [`${title}\n§8${desc}`, undefined, () => openNerdPage(player, id)]);
   buttons.push(["§cReset ALL Nerd Settings", undefined, () => menu(player, "Reset everything?", "§cEvery Nerd Setting goes back to its default from config.js.§r\n§7(Auto Mod switches, roles and banned items aren't touched.)", [
-    ["§c§lYes, reset everything", undefined, () => { if (!isNerd(player)) return; resetNerd(); alertAdmins(`§e${player.name}§7 reset all Nerd Settings to defaults`); openNerd(player); }],
+    ["§c§lYes, reset everything", undefined, () => { if (!isNerd(player)) return; resetNerd(); logAction(player.name, "reset ALL Nerd Settings"); alertAdmins(`§e${player.name}§7 reset all Nerd Settings to defaults`); openNerd(player); }],
     ["Cancel", undefined, () => openNerd(player)],
   ])]);
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
@@ -1008,6 +1061,7 @@ function openNerdPage(player, page) {
     if (v[list.length] === true) {
       resetNerd(page);
       alertAdmins(`§e${player.name}§7 reset Nerd Settings → ${title} to defaults`);
+      logAction(player.name, `reset Nerd Settings → ${title}`);
       return openNerd(player);
     }
     /** @type {Record<string, any>} */
@@ -1023,6 +1077,7 @@ function openNerdPage(player, page) {
     if (changed.length) {
       tell(player, `§aSaved: §f${changed.join("§7, §f")}`);
       alertAdmins(`§e${player.name}§7 changed Nerd Settings → ${title}: §f${changed.join("§7, §f")}`);
+      logAction(player.name, `Nerd Settings → ${title}`, "", changed.join(", "));
       console.warn(`[Rubedo] ${player.name} changed Nerd Settings: ${changed.join(", ").replace(/§./g, "")}`);
     }
     openNerd(player);

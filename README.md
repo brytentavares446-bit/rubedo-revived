@@ -39,6 +39,8 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   open their options in Rubedo Settings. **Watching for admin abuse:** whitelisting
   (anti-cheat, mining alerts, survival flying), role changes, custom roles, gamemode
   changes and ender chest wipes now alert **Staff and every higher role**, not just admins.
+  **Admin Log** (Rubedo Settings): everything staff did is **saved**, so staff who were
+  offline can see it later (see [Admin Log](#admin-log)).
 * **v2.14.0:** **Players** in Rubedo Settings (`-gui`): everyone online with their
   status (role, gamemode, flags, muted, frozen, whitelisted). Tap a player to view their
   inventory or ender chest, kick, ban, mute, freeze, clear flags, change their
@@ -390,6 +392,27 @@ freezes, sky jail, and who gave them). **Clear all** is at the top of the list a
 this player's history** at the top of a player's page (both ask first, Admins and up;
 bans and roles aren't touched). It keeps the last 300 players and saves about once a
 minute, so it doesn't cause lag.
+
+## Admin Log
+
+Alerts only reach staff who are online. The **Admin Log** saves every powerful action,
+so nothing done while others were offline goes unnoticed (for example an admin
+whitelisting a friend at 3 a.m.).
+
+* **Rubedo Settings → Admin Log** (Staff and up): newest first, *who* did *what* to
+  *whom*, when, and the reason. Tap an entry for details, everything that person did,
+  or the player's page.
+* **What's saved:** bans, unbans, kicks, mutes, unmutes, freezes, sky jail and bringing
+  back, anti-cheat whitelists, mining alerts whitelists, survival flying, gamemode
+  changes, ender chest wipes, roles (given, made, changed, deleted), lockdown, Auto Mod
+  and Nerd Settings changes. Things the anti-cheat does by itself aren't in it (they're
+  in each player's history).
+* **Per person:** Staff and higher have an **Admin actions** button on their page in
+  Players (and in Player History), and the chest GUI's **Player Status** shows
+  *Admin actions: N (last: …)* when you hover their head.
+* It keeps the **newest 200** entries (the oldest drop off by themselves).
+* **Only the Owner can clear it**, so nobody can delete what they did. Clearing it is
+  itself logged.
 
 ## Players and the anti-cheat whitelist
 

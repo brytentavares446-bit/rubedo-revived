@@ -3,6 +3,7 @@ import { PREFIX, MESSAGES, fill } from "../config.js";
 import { Table } from "../core/db.js";
 import { alertStaff, isValid, setHeld } from "../core/utils.js";
 import { addPunishment } from "./history.js";
+import { logAction } from "../core/adminlog.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 /*
@@ -106,6 +107,7 @@ export function releaseSkyJail(target, by) {
   if (!rec) return false;
   db_skyjail.delete(target.id);
   hold(target, false);
+  logAction(by, "brought back from sky jail", target.name);
   const f = rec.from;
   try {
     target.teleport({ x: f.x, y: f.y, z: f.z }, { dimension: world.getDimension(f.dimension) });
