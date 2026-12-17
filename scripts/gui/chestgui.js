@@ -17,6 +17,7 @@ import { openSettingsMenu } from "./menu.js";
 import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
 import { addPunishment } from "../moderation/history.js";
 import { logAction } from "../core/adminlog.js";
+import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -1434,6 +1435,7 @@ export function openEnderFromUI(viewer, playerId, back) {
 export function openGui(player) {
   uiReturn.delete(player.id);
   enderUiReturn.delete(player.id);
+  if (!isUnlocked()) return tellLocked(player);
   if (!isStaff(player)) {
     player.sendMessage(`${PREFIX} §cOnly Rubedo staff can use the GUI`);
     return;

@@ -2,7 +2,8 @@ import { world, system, ItemTypes } from "@minecraft/server";
 import { VERSION, MODULES, PREFIX } from "../config.js";
 import { db_settings } from "./db.js";
 import { BETA } from "./beta.js";
-import { moduleOn, ownerRecord, isAdmin, isOperator } from "./utils.js";
+import { moduleOn, ownerRecord, isAdmin, isOperator, isJoining } from "./utils.js";
+import { isUnlocked } from "./unlock.js";
 import { duplicateDetected } from "./instance.js";
 import { isLockdown } from "../moderation/lockdown.js";
 import { oreAlertsOn } from "../moderation/ores.js";
@@ -38,6 +39,7 @@ export function runChecks() {
   /** @type {Check[]} */
   const out = [];
   out.push({ name: "Scripts", status: "ok", text: `Rubedo Revived v${VERSION} is running` });
+  out.push(isUnlocked() ? { name: "Unlocked", status: "ok", text: "Rubedo Settings, the GUI and commands are unlocked" } : { name: "Unlocked", status: "warn", text: "Rubedo is still locked (the anti-cheat is on)", fix: "Run /function rubedo/start" });
 
   const beta = Object.entries(BETA).filter(([, v]) => v).map(([k]) => k);
   out.push({
@@ -115,14 +117,21 @@ export function sendShort(player, checks) {
 /** Owners/Admins who already saw this session's check */
 const shown = new Set();
 
-// Runs by itself: each Owner/Admin sees the result the first time they join.
+// Runs by itself once Rubedo is unlocked: each Owner/Admin sees the result
+// the first time they join, after they've finished loading (slow devices or
+// slow internet don't miss it).
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-  if (!initialSpawn) return;
-  system.runTimeout(() => {
-    if (!player.isValid || shown.has(player.id) || !(isAdmin(player) || isOperator(player))) return;
+  if (!initialSpawn || !isUnlocked()) return;
+  let waited = 0;
+  const id = system.runInterval(() => {
+    waited += 20;
+    if (!player.isValid) return system.clearRun(id);
+    if (isJoining(player) && waited < 40 * 20) return; // still loading in
+    system.clearRun(id);
+    if (shown.has(player.id) || !(isAdmin(player) || isOperator(player))) return;
     shown.add(player.id);
     sendShort(player, runChecks());
-  }, 100);
+  }, 20);
 });
 
 // And in the server log when the world starts

@@ -141,35 +141,62 @@ expect(e.cancel, "breaking bedrock cancelled");
 { const { MODULES } = await import("../scripts/config.js");
   expect(MODULES.nuker.action==="ban" && !MODULES.nuker.banMinutes, "nuker bans (forever) by default, it's too dangerous for a kick"); }
 
-// ── welcome + self-check (no /function rubedo/start needed)
+// ── locked until /function rubedo/start (Step 1), then /function rubedo/op (Step 2)
 {
   const { isSetUp } = await import("../scripts/core/setup.js");
-  const all=op.msgs.join("\n");
-  expect(isSetUp() && all.includes("Worlds") && all.includes("Realms") && all.includes("Servers") && !all.includes("Run §f/function rubedo/start"), "no extra step: the first operator to join gets the welcome by itself (no 'run /function rubedo/start' reminder)");
-  expect(op.msgs.some(m=>m.includes("Self-check: 1 problem") && m.includes("Nobody is Owner yet") && m.includes("/function rubedo/op")), "the self-check runs by itself when an Owner/Admin joins (here: ⚠ nobody is Owner yet → /function rubedo/op)");
-  expect(!bob.msgs.some(m=>m.includes("Self-check")) && !bob.msgs.some(m=>m.includes("Worlds, Realms")), "members don't get the welcome or the self-check");
-  const n0=op.msgs.length; run(200);
-  expect(!op.msgs.slice(n0).some(m=>m.includes("Self-check")), "it's shown once per session, not repeated");
+  const { db_settings } = await import("../scripts/core/db.js");
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  expect(isSetUp() && logs.some(l=>l.includes("Existing setup found")), "a world that already has staff counts as unlocked (updating never locks a running server)");
+  // lock it like a brand-new world
+  db_settings.delete("setup");
+  let r=cmd("ban",op,[bob],1,"minutes","x");
+  expect(r.status===1 && r.message.includes("/function rubedo/start") && !kicked("Bob"), "locked: commands say to run /function rubedo/start first");
+  expect(cmd("bans",null).status===0, "the server console isn't locked");
+  const rg=cmd("gui",op);
+  const m0=op.msgs.length; world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); run(2); await tick(3);
+  expect(rg.status===1 && rg.message.includes("locked") && op.msgs.slice(m0).some(m=>m.includes("Rubedo is locked")), "locked: -gui and the GUI diamond say it's locked");
+  const nop=makePlayer("NewOp",{playerPermissionLevel:2}); nop.isOnGround=false; joinFresh(nop); run(100);
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:nop}); run(2);
+  expect(!nop.hasTag("Op") && nop.msgs.some(m=>m.includes("Rubedo is locked")), "locked: /function rubedo/op waits until Step 1 is done");
+  // the anti-cheat still works while locked
+  const bad=makePlayer("LockedHacker"); bad.location={x:1,y:64,z:1}; join(bad); run(2);
+  const ev=world.beforeEvents.playerBreakBlock.fire({player:bad,block:{typeId:"minecraft:bedrock",location:{x:1,y:0,z:1},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+  expect(ev.cancel, "while locked, the anti-cheat still protects (breaking bedrock is cancelled)");
+  // the reminder waits until they've loaded in (slow device / slow internet)
+  expect(!nop.msgs.some(m=>m.includes("Step 1")), "no reminder while they're still loading (floating, under 30 s)");
+  nop.isOnGround=true; run(500);
+  expect(nop.msgs.some(m=>m.includes("Step 1") && m.includes("/function rubedo/start")) && nop.titles.some(t=>t.subtitle?.includes("Step 1")), "once loaded: Step 1 reminder in chat and on screen");
+  expect(!bob.msgs.some(m=>m.includes("Step 1")) && !bad.msgs.some(m=>m.includes("Step 1")), "members don't get it");
+  const n1=nop.msgs.filter(m=>m.includes("Step 1")).length; leave(nop); const nop2=makePlayer("NewOp",{playerPermissionLevel:2}); join(nop2); run(300);
+  expect(nop2.msgs.some(m=>m.includes("Step 1")), "it repeats every join until it's done");
+  // Step 1
   const before=op.msgs.length;
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:op});
-  run(15*4);
+  run(15*6);
   const mid=op.msgs.slice(before);
-  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")), "/function rubedo/start runs the self-check with a progress bar: each step is a real check");
-  run(15*12);
+  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")) && !isSetUp(), "/function rubedo/start runs the self-check with a progress bar: each step is a real check");
+  run(15*14);
   const out=op.msgs.slice(before).join("\n");
-  expect(out.includes("all checks passed") && out.includes("Resource pack") && out.includes("chest GUI"), "…ends with the result; the resource pack can't be checked, so it explains how to check it yourself");
+  expect(isSetUp() && out.includes("Worlds") && out.includes("Step 2") && out.includes("/function rubedo/op") && op.titles.some(t=>t.title.includes("unlocked")), "…then Rubedo is unlocked, with the welcome and Step 2: /function rubedo/op");
+  expect(out.includes("Resource pack") && out.includes("chest GUI"), "the resource pack can't be checked, so it explains how to check it yourself");
   const n=op.msgs.length; run(60);
   expect(op.msgs.length===n, "it stops after one run (no repeating messages)");
+  expect(cmd("bans",op).status===0, "unlocked: commands work");
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:nop2}); run(2);
+  expect(nop2.hasTag("Op"), "Step 2: /function rubedo/op works now");
+  system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:nop2}); run(1);
+  // after unlocking, the self-check shows by itself when an admin joins (after loading)
+  const lateAdmin=makePlayer("LateAdmin"); lateAdmin.addTag("Op"); join(lateAdmin); run(300);
+  expect(lateAdmin.msgs.some(m=>m.includes("Self-check")), "after unlocking, Owners/Admins see the self-check when they join");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start"});
-  expect(logs.some(l=>l.includes("set up from the console")) && logs.some(l=>l.includes("Self-check")), "console: the self-check result is in the server log");
-  // a problem shows as a warning with how to fix it
+  expect(logs.some(l=>l.includes("set up from the console")) && logs.some(l=>l.includes("Self-check")), "console: can run Step 1 too, and the self-check is in the server log");
   const { runChecks, summary } = await import("../scripts/core/selfcheck.js");
-  const { db_settings } = await import("../scripts/core/db.js");
   db_settings.set("module.nuker", false);
   const c=runChecks();
   expect(summary(c).includes("1 problem") && c.some(x=>x.status==="warn" && x.name==="Anti-cheat" && x.fix.includes("Auto Mod")), "nuker off → ⚠ 1 problem, with how to fix it");
   db_settings.delete("module.nuker");
-  expect(c.some(x=>x.name==="Pack items" && x.status==="ok") && c.some(x=>x.name==="Saving" && x.status==="ok") && c.some(x=>x.name==="Owner" && x.status==="ok"), "it really checks saving, the pack's items and the Owner");
+  expect(c.some(x=>x.name==="Pack items" && x.status==="ok") && c.some(x=>x.name==="Saving" && x.status==="ok") && c.some(x=>x.name==="Unlocked" && x.status==="ok"), "it really checks saving, the pack's items and that Rubedo is unlocked");
+  leave(nop2); leave(bad); leave(lateAdmin);
 }
 
 // ── cbe

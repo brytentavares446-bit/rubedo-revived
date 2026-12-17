@@ -21,6 +21,7 @@ import { setWhitelist, whitelistBlocked, listWhitelist, WL_KINDS } from "./moder
 import { skyJail, releaseSkyJail, jailOf, jailed } from "./moderation/skyjail.js";
 import { addPunishment } from "./moderation/history.js";
 import { setRegistration } from "./core/selfcheck.js";
+import { isUnlocked, LOCKED } from "./core/unlock.js";
 import { logAction, adminLog, actionsBy } from "./core/adminlog.js";
 import { allRoles, findRole, roleOf, whyNot, setRole, createRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "./moderation/roles.js";
 import { isLockdown, lockdownState, setLockdown } from "./moderation/lockdown.js";
@@ -893,6 +894,7 @@ export function canUse(cmd, origin) {
  * @param {Cmd} cmd @param {import("@minecraft/server").CustomCommandOrigin} origin @param {any[]} args
  */
 export function execute(cmd, origin, args) {
+  if (!isUnlocked() && origin.sourceType !== CustomCommandSource.Server) return err(LOCKED.replace(/^§c/, ""));
   if (!canUse(cmd, origin)) return err(cmd.opOnly ? "Only Rubedo admins can use this command (/function rubedo/op)" : "You are not Rubedo staff. A Rubedo admin can give you access with -op");
   const who = senderOf(origin)?.name ?? "Console";
   if (!cmd.public) console.warn(`[Rubedo] ${who} ran ${cmd.name} ${args.filter((a) => a !== undefined).map((a) => (Array.isArray(a) ? a.map((p) => p.name).join(",") : a)).join(" ")}`);

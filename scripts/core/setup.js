@@ -1,27 +1,25 @@
 import { world, system } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
 import { VERSION } from "../config.js";
-import { db_settings } from "./db.js";
 import { BETA } from "./beta.js";
-import { isOperator, isAdmin } from "./utils.js";
+import { isOperator, isAdmin, isJoining } from "./utils.js";
+import { isUnlocked, unlock } from "./unlock.js";
 import { runChecks, reportLines, summary } from "./selfcheck.js";
 
 /*
 |--------------------------------------------------------------------------
-| Welcome + /function rubedo/start
+| Step 1: /function rubedo/start
 |--------------------------------------------------------------------------
-| No extra step: the first time an Owner, Admin or operator joins, they get
-| the welcome message (what Rubedo does, what to do next), and the self-check
-| (core/selfcheck.js) runs by itself. /function rubedo/start runs the
-| self-check now, with a progress bar where every step is a real check.
+| The anti-cheat protects right away, but Rubedo Settings, the GUI and the
+| commands stay locked (core/unlock.js) until an operator runs
+| /function rubedo/start. It runs the self-check with a progress bar where
+| every step is a real check, unlocks Rubedo, and shows the welcome with
+| Step 2 (/function rubedo/op). Until then, operators are reminded every time
+| they join, once they've finished loading.
 */
 
-const KEY = "setup";
-
-/** Has the welcome been shown in this world? */
-export function isSetUp() {
-  return !!db_settings.get(KEY);
-}
+/** Has /function rubedo/start unlocked Rubedo in this world? */
+export const isSetUp = isUnlocked;
 
 /** "■■■■■□□□□□ 50%" @param {number} pct */
 function bar(pct) {
@@ -52,7 +50,8 @@ function welcome(player) {
     " §a✔ §7Rubedo Settings menu, reports and a chest GUI",
     "",
     "§6Next steps:",
-    ` §f1. §e/function rubedo/op §7- become a Rubedo admin${isAdmin(player) ? " §a(done)" : ""}`,
+    " §a✔ §7Step 1: §f/function rubedo/start §7- done, Rubedo is unlocked",
+    ` §f§lStep 2: §r§e/function rubedo/op §7- become the Owner${isAdmin(player) ? " §a(done)" : ""}`,
     ` §f2. §e${BETA.chat ? "-gui" : "/rubedo:gui"} §7- Rubedo Settings (§e-gui get§7: the chest GUI diamond)`,
     ` §f3. §e${BETA.chat ? "-help" : "/rubedo:help"} §7- every command`,
     ` §f4. §e${BETA.chat ? "-examples" : "/rubedo:examples"} §7- how to ban, kick and mute`,
@@ -83,12 +82,17 @@ export function runSetup(player) {
     if (++i < list.length) return;
     system.clearRun(id);
     const first = !isSetUp();
-    db_settings.set(KEY, { by: player.name, date: Date.now(), version: VERSION });
+    unlock(player.name, { version: VERSION });
     try {
       player.onScreenDisplay.setTitle("§cRubedo §7Revived", { subtitle: "§aProtection active", fadeInDuration: 10, stayDuration: 60, fadeOutDuration: 20 });
       player.playSound("random.levelup");
     } catch {}
-    if (first) welcome(player);
+    if (first) {
+      try {
+        player.onScreenDisplay.setTitle("§a§lRubedo unlocked!", { subtitle: "§eStep 2: /function rubedo/op", fadeInDuration: 10, stayDuration: 80, fadeOutDuration: 20 });
+      } catch {}
+      welcome(player);
+    }
     const checks = runChecks();
     player.sendMessage(`${summary(checks)}${checks.some((c) => c.status === "warn") ? "\n" + reportLines(checks.filter((c) => c.status === "warn")).join("\n") : ""}`);
     console.warn(`[Rubedo] Self-check run by ${player.name}: ${summary(checks).replace(/§./g, "")}`);
@@ -99,18 +103,27 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   if (ev.id !== "rubedo:start") return;
   const p = ev.sourceEntity;
   if (p?.typeId === "minecraft:player") return runSetup(/** @type {Player} */ (p));
-  // From the server console: no screen to show, just mark it done
-  db_settings.set(KEY, { by: "Console", date: Date.now(), version: VERSION });
+  // From the server console: no screen to show, just unlock it
+  unlock("Console", { version: VERSION });
   console.warn(`[Rubedo] Rubedo Revived v${VERSION} set up from the console. Protects Worlds, Realms and Servers.`);
 });
 
-// No extra step needed: the first time an Owner, Admin or operator joins,
-// they get the welcome message once (the self-check runs by itself too).
+// Until it's unlocked, every operator/admin who joins is told Step 1, once
+// they've finished loading (so slow devices or slow internet don't miss it),
+// on screen and in chat. It repeats every join until it's done.
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-  if (!initialSpawn || isSetUp() || !(isOperator(player) || isAdmin(player))) return;
-  system.runTimeout(() => {
-    if (!player.isValid || isSetUp()) return;
-    db_settings.set(KEY, { by: player.name, date: Date.now(), version: VERSION, auto: true });
-    welcome(player);
-  }, 60);
+  if (!initialSpawn || isSetUp()) return;
+  let waited = 0;
+  const id = system.runInterval(() => {
+    waited += 20;
+    if (!player.isValid || isSetUp()) return system.clearRun(id);
+    if (isJoining(player) && waited < 40 * 20) return; // still loading in
+    system.clearRun(id);
+    if (!(isOperator(player) || isAdmin(player))) return;
+    player.sendMessage(`§l§4[§cRubedo§4]§r §e§lStep 1: §r§fRun §e/function rubedo/start §fto unlock Rubedo.\n§7The anti-cheat is already protecting the world, but Rubedo Settings, the GUI and commands stay locked until then. §8Step 2 after that: /function rubedo/op`);
+    try {
+      player.onScreenDisplay.setTitle("§cRubedo §7is locked", { subtitle: "§eStep 1: /function rubedo/start", fadeInDuration: 10, stayDuration: 100, fadeOutDuration: 20 });
+      player.onScreenDisplay.setActionBar("§eStep 1: run /function rubedo/start to unlock Rubedo");
+    } catch {}
+  }, 20);
 });

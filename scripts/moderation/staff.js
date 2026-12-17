@@ -3,6 +3,7 @@ import { STAFF_TAG, ADMIN_TAG, CO_OWNER_TAG, OWNER_TAG, PREFIX } from "../config
 import { Table } from "../core/db.js";
 import { isAdmin, isStaff, isTrusted, isOperator, permLevel, LEVEL, CUSTOM_ROLE_TAG } from "../core/utils.js";
 import { claimOwnerIfFree, releaseOwner } from "./roles.js";
+import { isUnlocked, tellLocked } from "../core/unlock.js";
 
 /**
  * Rubedo staff management.
@@ -177,6 +178,9 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   const p = ev.sourceEntity;
   if (p?.typeId !== "minecraft:player") return;
   const player = /** @type {Player} */ (p);
-  if (ev.id === "rubedo:op") makeAdmin(player);
+  if (ev.id === "rubedo:op") {
+    if (!isUnlocked()) return tellLocked(player);
+    makeAdmin(player);
+  }
   else deop(player.name, `${player.name} (function)`);
 });

@@ -20,6 +20,7 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
+import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
@@ -82,6 +83,7 @@ const tell = (player, msg) => player.sendMessage(`${PREFIX} ${msg}`);
 
 /** Open Rubedo Settings. @param {Player} player */
 export function openSettingsMenu(player) {
+  if (!isUnlocked()) return tellLocked(player);
   if (!isStaff(player)) return tell(player, "§cOnly Rubedo staff can open the settings");
   const admin = isAdmin(player);
   const names = Object.keys(MODULES);
