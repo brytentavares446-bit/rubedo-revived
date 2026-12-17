@@ -80,7 +80,7 @@ export function runChecks() {
   out.push(duplicateDetected() ? { name: "One pack", status: "warn", text: "Two Rubedo packs are running", fix: "Remove one of them in the world's behavior packs (keep only Normal or Beta)" } : { name: "One pack", status: "ok", text: "Only one Rubedo pack is on" });
 
   const owner = ownerRecord();
-  out.push(owner ? { name: "Owner", status: "ok", text: `Owner: ${owner.name}` } : { name: "Owner", status: "warn", text: "Nobody is Owner yet", fix: "Run /function rubedo/op (the first one becomes Owner)" });
+  out.push(owner ? { name: "Owner", status: "ok", text: `Owner: ${owner.name}` } : { name: "Owner", status: "info", text: "Nobody is Owner yet", fix: "Next: Step 2, /function rubedo/op (the first one becomes Owner and gets the GUI diamond)" });
 
   out.push({ name: "Resource pack", status: "info", text: "Can't be checked automatically", fix: "Open the chest GUI (the diamond): if it looks like a chest, the resource pack works" });
   if (isLockdown()) out.push({ name: "Lockdown", status: "info", text: "Lockdown is ON: only admins can join" });

@@ -179,24 +179,27 @@ expect(e.cancel, "breaking bedrock cancelled");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:op});
   run(15*6);
   const mid=op.msgs.slice(before);
-  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")) && !isSetUp(), "/function rubedo/start runs the self-check with a progress bar: each step is a real check");
+  expect(mid.some(m=>m.includes("✔") && m.includes("Commands")) && mid.some(m=>m.includes("Saving")) && mid.some(m=>m.includes("✔") && m.includes("Enabled")) && !mid.some(m=>m.includes("isn't enabled")) && !mid.some(m=>m.includes("0/12")), "/function rubedo/start enables Rubedo first, then the self-check shows ✔ (no false 'not enabled' or '0 checks on')");
   run(15*14);
   const out=op.msgs.slice(before).join("\n");
   expect(isSetUp() && out.includes("Worlds") && out.includes("Step 2") && out.includes("/function rubedo/op") && op.titles.some(t=>t.title.includes("enabled")), "…then Rubedo is enabled, with the welcome and Step 2: /function rubedo/op");
-  expect(op.inv[4]?.typeId==="rubedo:gui" && out.includes("middle of your hotbar"), "at the end, the GUI diamond is in the middle of their hotbar");
+  expect(op.inv[4]?.typeId==="rubedo:gui" && out.includes("middle of your hotbar"), "an Owner/Admin running Step 1 gets the GUI diamond in the middle of their hotbar right away");
+  expect(out.includes("all checks passed"), "right after Step 1: all checks passed");
   { const ev2=world.beforeEvents.playerBreakBlock.fire({player:bad,block:{typeId:"minecraft:bedrock",location:{x:5000,y:0,z:5000},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
     expect(ev2.cancel, "now the anti-cheat is on (breaking bedrock is cancelled)"); }
   expect(out.includes("Resource pack") && out.includes("chest GUI"), "the resource pack can't be checked, so it explains how to check it yourself");
   run(2); const n=op.msgs.length; run(60);
   expect(op.msgs.length===n, "it stops after one run (no repeating messages)");
   expect(cmd("bans",op).status===0, "unlocked: commands work");
-  // an operator who isn't staff yet keeps the diamond, but needs Step 2 to use it
-  system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:nop2}); run(15*16);
-  expect(nop2.inv[4]?.typeId==="rubedo:gui", "an operator who ran Step 1 keeps the diamond (not removed)");
-  const m2=nop2.msgs.length; world.afterEvents.itemUse.fire({source:nop2,itemStack:nop2.inv[4]}); run(2); await tick(3);
-  expect(nop2.msgs.slice(m2).some(m=>m.includes("Step 2") && m.includes("/function rubedo/op")), "using it before Step 2 says: run /function rubedo/op");
+  // an operator who isn't staff yet: Step 1 tells them Step 2; /function rubedo/op gives the diamond
+  const s1=nop2.msgs.length; system.afterEvents.scriptEventReceive.fire({id:"rubedo:start",sourceEntity:nop2}); run(15*16);
+  expect(!nop2.inv[4] && nop2.msgs.slice(s1).some(m=>m.includes("Next") && m.includes("/function rubedo/op") && m.includes("GUI diamond")), "not Owner/Admin yet: Step 1 says 'Next: /function rubedo/op to get the GUI diamond'");
+  const held=new ItemStack("rubedo:gui"); nop2.inv[6]=held; run(4);
+  const m2=nop2.msgs.length; world.afterEvents.itemUse.fire({source:nop2,itemStack:held}); run(2); await tick(3);
+  expect(nop2.inv[6]===held && nop2.msgs.slice(m2).some(m=>m.includes("Step 2") && m.includes("/function rubedo/op")), "an operator holding the diamond before Step 2 keeps it; using it says run /function rubedo/op");
+  nop2.inv[6]=undefined; nop2.inv[4]=new ItemStack("minecraft:stone");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:op",sourceEntity:nop2}); run(2);
-  expect(nop2.hasTag("Op"), "Step 2: /function rubedo/op works now");
+  expect(nop2.hasTag("Op") && nop2.inv[4]?.typeId==="rubedo:gui" && nop2.inv.some((x,i)=>i!==4 && x?.typeId==="minecraft:stone"), "Step 2: /function rubedo/op puts the GUI diamond in the middle of the hotbar (what was there moves)");
   system.afterEvents.scriptEventReceive.fire({id:"rubedo:deop",sourceEntity:nop2}); run(1);
   // after unlocking, the self-check shows by itself when an admin joins (after loading)
   const lateAdmin=makePlayer("LateAdmin"); lateAdmin.addTag("Op"); join(lateAdmin); run(300);

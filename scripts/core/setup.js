@@ -13,9 +13,10 @@ import { runChecks, reportLines, summary } from "./selfcheck.js";
 |--------------------------------------------------------------------------
 | Like the original Rubedo, nothing works (core/unlock.js) until an operator
 | runs /function rubedo/start. It runs the self-check with a progress bar
-| where every step is a real check, enables Rubedo, puts the GUI diamond in
-| the middle of their hotbar, and shows the welcome with Step 2
-| (/function rubedo/op, needed to use the diamond). Until then, operators are
+| where every step is a real check (Rubedo is enabled first, so the checks
+| see it running), and shows the welcome with Step 2: /function rubedo/op,
+| which makes them the Owner and puts the GUI diamond in the middle of
+| their hotbar. Until then, operators are
 | reminded in chat when they join (once they've finished loading) and every 10 minutes.
 */
 
@@ -52,10 +53,10 @@ function welcome(player) {
     "",
     "§6Next steps:",
     " §a✔ §7Step 1: §f/function rubedo/start §7- done, Rubedo is enabled",
-    ` §f§lStep 2: §r§e/function rubedo/op §7- become the Owner${isAdmin(player) ? " §a(done)" : ""}`,
-    ` §f2. §e${BETA.chat ? "-gui" : "/rubedo:gui"} §7- Rubedo Settings (§e-gui get§7: the chest GUI diamond)`,
-    ` §f3. §e${BETA.chat ? "-help" : "/rubedo:help"} §7- every command`,
-    ` §f4. §e${BETA.chat ? "-examples" : "/rubedo:examples"} §7- how to ban, kick and mute`,
+    ` §f§lStep 2: §r§e/function rubedo/op §7- become the Owner and get the GUI diamond${isAdmin(player) ? " §a(done)" : ""}`,
+    ` §f3. §e${BETA.chat ? "-gui" : "/rubedo:gui"} §7- Rubedo Settings (or right-click the GUI diamond)`,
+    ` §f4. §e${BETA.chat ? "-help" : "/rubedo:help"} §7- every command`,
+    ` §f5. §e${BETA.chat ? "-examples" : "/rubedo:examples"} §7- how to ban, kick and mute`,
     "",
     "§7Tip: set the world's default permission to §fMember§7,",
     "§7so only people you trust can run commands.",
@@ -67,6 +68,10 @@ function welcome(player) {
 
 /** Run the setup for a player. @param {Player} player */
 export function runSetup(player) {
+  // Enable Rubedo first, so the self-check sees it running (no false
+  // "not enabled" or "0 checks on" while it's starting)
+  const first = !isSetUp();
+  if (first) unlock(player.name, { version: VERSION });
   const list = steps();
   let i = 0;
   try {
@@ -82,23 +87,25 @@ export function runSetup(player) {
     player.sendMessage(`§8[${pct}%] ${text}`);
     if (++i < list.length) return;
     system.clearRun(id);
-    const first = !isSetUp();
-    unlock(player.name, { version: VERSION });
+    if (!first) unlock(player.name, { version: VERSION });
     try {
       player.onScreenDisplay.setTitle("§cRubedo §7Revived", { subtitle: "§aProtection active", fadeInDuration: 10, stayDuration: 60, fadeOutDuration: 20 });
       player.playSound("random.levelup");
     } catch {}
-    // The GUI diamond goes in the middle of their hotbar (it opens after Step 2)
-    try {
-      giveGuiItemMiddle(player);
-    } catch {}
+    // Already Owner/Admin: the GUI diamond goes in the middle of their hotbar now.
+    // Otherwise /function rubedo/op (Step 2) gives it.
+    if (isAdmin(player)) {
+      try {
+        giveGuiItemMiddle(player);
+      } catch {}
+    }
     if (first) {
       try {
         player.onScreenDisplay.setTitle("§a§lRubedo is enabled!", { subtitle: isAdmin(player) ? "§aThe GUI diamond is in your hotbar" : "§eStep 2: /function rubedo/op", fadeInDuration: 10, stayDuration: 80, fadeOutDuration: 20 });
       } catch {}
       welcome(player);
     }
-    player.sendMessage(isAdmin(player) ? "§l§4[§cRubedo§4]§r §bThe Rubedo GUI diamond is in the middle of your hotbar: right-click it." : "§l§4[§cRubedo§4]§r §bThe Rubedo GUI diamond is in the middle of your hotbar. §eRun /function rubedo/op (Step 2) to use it.");
+    player.sendMessage(isAdmin(player) ? "§l§4[§cRubedo§4]§r §bThe Rubedo GUI diamond is in the middle of your hotbar: right-click it." : "§l§4[§cRubedo§4]§r §eNext: run §f/function rubedo/op §e(Step 2) to become the Owner and get the GUI diamond.");
     const checks = runChecks();
     player.sendMessage(`${summary(checks)}${checks.some((c) => c.status === "warn") ? "\n" + reportLines(checks.filter((c) => c.status === "warn")).join("\n") : ""}`);
     console.warn(`[Rubedo] Self-check run by ${player.name}: ${summary(checks).replace(/§./g, "")}`);

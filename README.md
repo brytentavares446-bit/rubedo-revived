@@ -46,10 +46,10 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   offline can see it later (see [Admin Log](#admin-log)).
   **Step 1 / Step 2:** like the original Rubedo, **nothing works until an operator runs
   `/function rubedo/start`** (Step 1): not the anti-cheat, Rubedo Settings, the GUI or the
-  commands. It runs a real **self-check** (scripts, commands, saving, pack items,
-  anti-cheat checks, a second pack, an Owner), **enables** Rubedo and puts the **GUI
-  diamond in the middle of your hotbar**; then **`/function rubedo/op`** (Step 2) to use
-  it. Until it's enabled, operators are told *"Rubedo is NOT enabled yet!"* when they
+  commands. It **enables** Rubedo and runs a real **self-check** (scripts, commands,
+  saving, pack items, anti-cheat checks, a second pack, an Owner); then
+  **`/function rubedo/op`** (Step 2) makes you the Owner and puts the **GUI diamond in the
+  middle of your hotbar**. Until it's enabled, operators are told *"Rubedo is NOT enabled yet!"* when they
   join (once they've finished loading) and **every 10 minutes**. Existing worlds with
   staff stay enabled. Afterwards, Owners/Admins see the self-check when they join, and in
   **Rubedo Settings → Self-check**. See [Step 1 and the self-check](#step-1-and-the-self-check).
@@ -233,9 +233,9 @@ For Realms or single player, open the `.mcaddon` (it imports both packs), add th
 behavior **and** resource pack to the world, and (for the beta build) enable
 **Beta APIs** under Experiments. Then, as the world owner:
 
-1. **`/function rubedo/start`**: runs the self-check, **enables** Rubedo and gives you the
-   GUI diamond (middle of your hotbar)
-2. **`/function rubedo/op`**: makes you the Owner, so the diamond opens
+1. **`/function rubedo/start`**: **enables** Rubedo and runs the self-check
+2. **`/function rubedo/op`**: makes you the Owner and puts the **GUI diamond in the middle
+   of your hotbar**
 
 **Always do Step 1 first:** like the original Rubedo, nothing works until then, the
 anti-cheat included (see [Step 1 and the self-check](#step-1-and-the-self-check)).
@@ -475,10 +475,12 @@ and up), or with the `-region` commands.
   **every 10 minutes** until it's done.
 * Until then, **`-` chat commands don't exist at all**: `-help` is just a normal chat
   message. `/rubedo:` slash commands answer that Rubedo isn't enabled yet.
-* It runs the **self-check** with a progress bar where every step is a real check, then
-  **enables** Rubedo, puts the **Rubedo GUI diamond in the middle of the hotbar** and
-  shows the welcome with **Step 2: `/function rubedo/op`**. The diamond only opens after
-  Step 2 (operators can hold it until then).
+* It **enables** Rubedo, then runs the **self-check** with a progress bar where every
+  step is a real check (so it shows ✔, not "not enabled"), and shows the welcome with
+  **Step 2: `/function rubedo/op`**.
+* **Step 2** makes you the Owner and puts the **Rubedo GUI diamond in the middle of your
+  hotbar** (whatever was there moves to a free slot). If you're already the Owner or an
+  Admin when you run Step 1, you get the diamond straight away.
 * **Updating?** Worlds that already have an Owner or staff count as enabled, so a
   running server never switches itself off.
 

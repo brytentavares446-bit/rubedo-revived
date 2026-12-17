@@ -237,7 +237,7 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
 });
 world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
   const s = getState(source);
-  if (itemStack.typeId === "minecraft:ender_pearl") s.lastPearl = system.currentTick;
+  if (itemStack?.typeId === "minecraft:ender_pearl") s.lastPearl = system.currentTick;
   if (itemStack.typeId === "minecraft:wind_charge" || itemStack.typeId === "minecraft:firework_rocket") s.lastLaunch = system.currentTick;
 });
 world.afterEvents.itemCompleteUse.subscribe(({ source, itemStack }) => {

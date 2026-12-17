@@ -4,6 +4,7 @@ import { Table } from "../core/db.js";
 import { isAdmin, isStaff, isTrusted, isOperator, permLevel, LEVEL, CUSTOM_ROLE_TAG } from "../core/utils.js";
 import { claimOwnerIfFree, releaseOwner } from "./roles.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
+import { giveGuiItemMiddle } from "../gui/chestgui.js";
 
 /**
  * Rubedo staff management.
@@ -73,16 +74,27 @@ export function op(target, by) {
 export function makeAdmin(player) {
   if (claimOwnerIfFree(player)) {
     remember(player, "function");
+    diamond(player);
     return;
   }
   if (isAdmin(player)) {
     player.sendMessage(`${PREFIX} §eYou're already a Rubedo admin or higher`);
+    diamond(player);
     return;
   }
   player.addTag(ADMIN_TAG);
   remember(player, "function");
+  diamond(player);
   console.warn(`[Rubedo] ${player.name} became a Rubedo admin (/function rubedo/op)`);
   player.sendMessage(`${PREFIX} §aYou are now a Rubedo admin. Use §e-op <player>§a to add staff, §e-gui§a for Rubedo Settings, §e-gui get§a for the chest GUI diamond.\n§7Undo with /function rubedo/deop or /tag @s remove ${ADMIN_TAG}`);
+}
+
+/** Step 2 done: the GUI diamond in the middle of their hotbar. @param {Player} player */
+function diamond(player) {
+  try {
+    giveGuiItemMiddle(player);
+    player.sendMessage(`${PREFIX} §bThe Rubedo GUI diamond is in the middle of your hotbar: right-click it.`);
+  } catch {}
 }
 
 /** @param {Player} p */
