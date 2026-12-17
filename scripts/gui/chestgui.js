@@ -15,11 +15,7 @@ import { BETA } from "../core/beta.js";
 import { ChestFormData } from "./chestui/forms.js";
 import { openSettingsMenu } from "./menu.js";
 import { whitelistBlocked, wipeEnderChest } from "../moderation/whitelist.js";
-import { addPunishment, headIcon } from "../moderation/history.js";
-import { getMute } from "../moderation/mute.js";
-import { isFrozen } from "../moderation/freeze.js";
-import { jailOf } from "../moderation/skyjail.js";
-import { whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
+import { addPunishment } from "../moderation/history.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -61,30 +57,16 @@ const GLASS = () => icon("minecraft:gray_stained_glass_pane", "minecraft:glass_p
 const BORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53];
 const INNER = [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43];
 
-/**
- * A player's head: their own head picture (the same one as in the UI) and
- * their status. @param {Player} target @param {string[]} extra @returns {Slot}
- */
+/** @param {Player} target @param {string[]} extra @returns {Slot} */
 function playerHead(target, extra) {
   const vls = Object.entries(getViolations(target)).map(([k, v]) => `§c${k} ${v.toFixed(0)}`);
   const { x, y, z } = target.location;
-  const role = roleOf(target);
-  const wl = whitelistOf(target);
-  const status = [
-    ...(getMute(target) ? ["§emuted"] : []),
-    ...(isFrozen(target) ? ["§bfrozen"] : []),
-    ...(jailOf(target) ? ["§5sky jail"] : []),
-    ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})`] : []),
-    ...(target.hasTag(WL_FLY) ? ["§bsurvival flying"] : []),
-    ...(target.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!"] : []),
-  ];
   return {
     name: `§e${target.name}`,
-    icon: headIcon(target.id),
+    icon: icon("minecraft:player_head", "minecraft:skull"),
     lore: [
-      `${role.color}${role.name} §8| §7${gameModeOf(target)} §8| §7${target.dimension.id.replace("minecraft:", "")} ${Math.floor(x)} ${Math.floor(y)} ${Math.floor(z)}`,
+      `§7${gameModeOf(target)} §8| §7${target.dimension.id.replace("minecraft:", "")} ${Math.floor(x)} ${Math.floor(y)} ${Math.floor(z)}`,
       vls.length ? `§7Flags: ${vls.join("§7, ")}` : "§aNo flags",
-      ...(status.length ? [status.join("§7, ")] : []),
       ...extra,
     ],
   };

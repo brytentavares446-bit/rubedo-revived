@@ -1312,13 +1312,10 @@ if (!BETA_MODE) {
   const k=shown.length; responses.push({selection:20}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(4);
   const list=shown[k+1];
   const ti=list.buttons.findIndex(b=>label(b).includes("§eAaron§r"));
-  expect(list.buttons[ti].icon===headIcon(tg.id) && label(list.buttons[ti]).includes("Member"), "chest player list: their own head picture and role");
+  expect(ti>=0 && !list.buttons[ti].icon.startsWith("textures/ui/rubedo_head_") && !label(list.buttons[ti]).includes("Member"), "the chest GUI's Inventory Viewer is unchanged (plain player heads, no status)");
   const k2=shown.length; responses.push({selection:20},{selection:ti}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(6);
   expect(label(shown[k2+2].buttons[45]).includes("Back to players"), "opened from the diamond: « Back to players as before");
-  cmd("freeze",op,[tg],"x"); run(1);
-  const k3=shown.length; responses.push({selection:20}); world.afterEvents.itemUse.fire({source:op,itemStack:new ItemStack("rubedo:gui")}); await tick(4);
-  expect(label(shown[k3+1].buttons[ti]).includes("frozen"), "the chest player list shows their status (frozen)");
-  cmd("unfreeze",op,[tg]); leave(tg);
+  leave(tg);
 }
 
 // ── whitelist from mining alerts
