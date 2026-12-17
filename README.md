@@ -95,7 +95,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   in the Admin Log.
   **Testing the anti-cheat:** Staff and higher are never checked, so test with a Member
   account. Turn on *"Beta testing: show anti-cheat alerts to everyone"* (Nerd Settings →
-  General, off by default) and that Member account sees the alerts too.
+  General, off by default) and that Member account sees the alerts too. While it's on,
+  the self-check warns *"Beta testing alerts are ON"* (Staff see it when they join), so
+  nobody forgets to turn it off.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every
     time someone joined a **server** (Aternos, BDS, Realms). Players still loading in are

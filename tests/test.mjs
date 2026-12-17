@@ -1649,7 +1649,13 @@ if (!BETA_MODE) {
     expect(!tester.msgs.some(m=>m.includes("failed §creach")) && !watcher.msgs.some(m=>m.includes("failed §creach")), "off by default: Members don't see anti-cheat alerts");
     LIVE.alertsToEveryone=true; flag(tester,"reach","test 2",0.1); run(25);
     expect(tester.msgs.some(m=>m.includes("Tester§7 failed §creach")) && watcher.msgs.some(m=>m.includes("Tester§7 failed §creach")) && staff.msgs.some(m=>m.includes("test 2")), "on: everyone sees anti-cheat alerts, Members too");
-    LIVE.alertsToEveryone=false; leave(tester); leave(watcher);
+    const { runChecks: rc, summary: sm2 } = await import("../scripts/core/selfcheck.js");
+    const c2=rc(); const bt=c2.find(x=>x.name==="Beta testing");
+    expect(bt && bt.status==="warn" && bt.fix.includes("Nerd Settings") && sm2(c2).includes("problem"), "while it's on, the self-check warns: Beta testing alerts are ON");
+    const rem=makePlayer("RemindMe"); rem.addTag("Staff"); join(rem); run(300);
+    expect(rem.msgs.some(m=>m.includes("Beta testing alerts are ON")), "staff are reminded when they join");
+    LIVE.alertsToEveryone=false; leave(tester); leave(watcher); leave(rem);
+    expect(!rc().some(x=>x.name==="Beta testing"), "turned off: the reminder is gone");
   }
   const AL=await import("../scripts/core/adminlog.js");
   expect(AL.adminLog().some(e=>e.by==="Rubedo" && e.action==="removed operator" && e.target==="OpGuy") && AL.adminLog().some(e=>e.action==="couldn't remove operator" && e.target==="HostGuy"), "automatic operator removals are saved in the Admin Log (by Rubedo)");
