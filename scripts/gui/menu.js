@@ -19,9 +19,9 @@ import { setWhitelist, whitelistBlocked, setGameModeFor, wipeEnderChest, setSurv
 import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon } from "../moderation/history.js";
-import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY } from "../moderation/ores.js";
+import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
 import { openReports as reportsList } from "../moderation/report.js";
-import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY } from "../core/utils.js";
+import { kick, alertStaff, getViolations, clearViolations, gameModeOf, whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
 import { allRoles, roleOf, whyNot, setRole, createRole, editRole, deleteRole, roleCounts, COLORS, LEVEL_NAMES } from "../moderation/roles.js";
 import { permLevel, customRoles } from "../core/utils.js";
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -499,6 +499,7 @@ function statusLine(p) {
     ...(isFrozen(p) ? ["§bfrozen§8"] : []),
     ...(jailOf(p) ? ["§5sky jail§8"] : []),
     ...(p.hasTag(WL_FLY) ? ["§bsurvival flying§8"] : []),
+    ...(p.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!§r§8"] : []),
     ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})§8`] : []),
   ].join(" · ");
 }
@@ -549,6 +550,11 @@ function openPlayerPage(player, id) {
     buttons.push(["Gamemode\n§8" + gameModeOf(t), "textures/blocks/grass_side_carried", () => openGamemode(player, id)]);
     buttons.push([`Survival flying\n§8${t.hasTag(WL_FLY) ? "§aon" : "off"}`, "textures/items/elytra", () => toggleSurvivalFly(player, id)]);
     if (!self) buttons.push([`Whitelist\n§8${wl ? (wl === "full" ? "every check" : "fly + gamemode") : "off"}`, "textures/items/book_enchanted", () => openWhitelist(player, id)]);
+    if (!self) buttons.push([t.hasTag(WL_ORES) ? "§aMining alerts: whitelisted\n§8Tap to watch their mining again" : "Whitelist from mining alerts\n§8Stop Ore Alerts for this player", "textures/blocks/diamond_ore", () => {
+      const x = adminTarget(player, id);
+      if (x) setOreWhitelist(x, !x.hasTag(WL_ORES), player.name);
+      openPlayerPage(player, id);
+    }]);
     if (!self) buttons.push(["§4Wipe ender chest", "textures/items/bucket_lava", () => openWipeConfirm(player, id)]);
   }
   buttons.push([BACK, "textures/items/arrow", () => openPlayerList(player)]);
@@ -560,6 +566,7 @@ function openPlayerPage(player, id) {
     `§7Muted: ${muted ? `§eyes§7 (${muted.expire ? formatMs(muted.expire - Date.now()) + " left" : "forever"})` : "§fno"}`,
     `§7Frozen: ${frozen ? "§byes" : "§fno"}`,
     ...(jailOf(t) ? [`§7Sky jail: §5yes§7 (by ${jailOf(t)?.by}: ${jailOf(t)?.reason})`] : []),
+    ...(t.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!"] : []),
     `§7Whitelist: ${wl ? `§6${wl === "full" ? "every check" : "fly + gamemode"}${wl === "gm" ? " (until back to survival)" : ""}` : "§foff"}`,
     ...(!self && !punish ? ["", "§8They're staff or higher than you: you can't punish them."] : []),
   ].join("\n");
@@ -850,6 +857,12 @@ function openOreFind(player, f) {
     ["Their history", headIcon(f.playerId), () => openHistoryOf(player, f.playerId, () => openOreFind(player, f))],
   ];
   if (online) buttons.push(["Their player page", "textures/ui/rubedo_earth", () => openPlayerPage(player, online.id)]);
+  if (online && isAdmin(player) && !whitelistBlocked(player, online)) {
+    buttons.push([online.hasTag(WL_ORES) ? "§aWhitelisted for mining alerts\n§8Tap to watch them again" : "Whitelist from mining alerts\n§8Legit miner? Stop their alerts", "textures/blocks/diamond_ore", () => {
+      setOreWhitelist(online, !online.hasTag(WL_ORES), player.name);
+      openOreFind(player, f);
+    }]);
+  }
   buttons.push([BACK, "textures/items/arrow", () => openOreAlerts(player)]);
   menu(player, `${f.player}: ${oreName(f.ore)}`, [
     `§7Player: §f${f.player} ${online ? "§a(online)" : "§8(offline)"}`,

@@ -19,7 +19,7 @@ import { addPunishment, headIcon } from "../moderation/history.js";
 import { getMute } from "../moderation/mute.js";
 import { isFrozen } from "../moderation/freeze.js";
 import { jailOf } from "../moderation/skyjail.js";
-import { whitelistOf, WL_FLY } from "../core/utils.js";
+import { whitelistOf, WL_FLY, WL_ORES } from "../core/utils.js";
 import { BUILTIN_ROLES, roleOf, whyNot, setRole, roleCounts } from "../moderation/roles.js";
 import { typeIdToID, typeIdToDataId } from "./chestui/typeIds.js";
 import { custom_content_keys } from "./chestui/constants.js";
@@ -76,6 +76,7 @@ function playerHead(target, extra) {
     ...(jailOf(target) ? ["§5sky jail"] : []),
     ...(wl ? [`§6whitelisted (${wl === "full" ? "every check" : "fly + gamemode"})`] : []),
     ...(target.hasTag(WL_FLY) ? ["§bsurvival flying"] : []),
+    ...(target.hasTag(WL_ORES) ? ["§6§lWHITELISTED FOR MINING ALERTS!"] : []),
   ];
   return {
     name: `§e${target.name}`,

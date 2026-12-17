@@ -1,7 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { ORE_ALERTS } from "../config.js";
 import { db_settings } from "../core/db.js";
-import { alertStaff, isStaff } from "../core/utils.js";
+import { alertStaff, isStaff, alertAdmins, WL_ORES } from "../core/utils.js";
 import { addOres } from "./history.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
@@ -152,7 +152,7 @@ function close(key) {
 }
 
 world.afterEvents.playerBreakBlock.subscribe(({ player, brokenBlockPermutation, block, dimension }) => {
-  if (!oreAlertsOn() || isStaff(player)) return;
+  if (!oreAlertsOn() || isStaff(player) || player.hasTag(WL_ORES)) return;
   const ore = trackedOreFor(brokenBlockPermutation.type.id);
   if (!ore) return;
   oreBroken(player, ore, block.location, dimension.id);
@@ -171,3 +171,16 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => {
   for (const m of [recent, session]) for (const key of [...m.keys()]) if (key.startsWith(`${playerId}:`)) m.delete(key);
   for (const key of [...watched]) if (key.startsWith(`${playerId}:`)) watched.delete(key);
 });
+
+/**
+ * Whitelist a player from Ore Alerts (no alerts or history for their mining),
+ * e.g. a legit strip-miner who keeps getting "keep an eye on them".
+ * @param {Player} target @param {boolean} on @param {string} by
+ */
+export function setOreWhitelist(target, on, by) {
+  if (on) target.addTag(WL_ORES);
+  else target.removeTag(WL_ORES);
+  for (const key of [...open.keys()]) if (key.startsWith(`${target.id}:`)) open.delete(key);
+  alertAdmins(`§e${by}§7 ${on ? "§awhitelisted" : "§cun-whitelisted"}§7 §f${target.name}§7 for Ore Alerts`);
+  console.warn(`[Rubedo] ${by} ${on ? "whitelisted" : "un-whitelisted"} ${target.name} for Ore Alerts`);
+}

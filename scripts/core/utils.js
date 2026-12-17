@@ -92,6 +92,7 @@ export function isTrusted(player) {
 export const WL_FULL = "rubedo:wl:full"; // every check skips them
 export const WL_AUTO = "rubedo:wl:auto"; // fly + gamemode only
 export const WL_GM = "rubedo:wl:gm"; // fly + gamemode, given automatically with creative/spectator from the menu
+export const WL_ORES = "rubedo:wl:ores"; // no Ore Alerts for this player (e.g. a legit strip-miner)
 export const WL_FLY = "rubedo:wl:fly"; // survival flying turned on from the menu: the fly check skips them
 /** The checks the auto whitelist skips */
 export const AUTO_WHITELIST_CHECKS = ["fly", "gamemode"];

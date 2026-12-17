@@ -1321,4 +1321,34 @@ if (!BETA_MODE) {
   cmd("unfreeze",op,[tg]); leave(tg);
 }
 
+// ── whitelist from mining alerts
+{
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
+  const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
+  const ores=await import("../scripts/moderation/ores.js");
+  const mine=(p,id,x,y,z)=>world.afterEvents.playerBreakBlock.fire({player:p,brokenBlockPermutation:{type:{id}},block:{location:{x,y,z}},dimension:{id:"minecraft:overworld"}});
+  ores.setOreAlerts(true);
+  const sm=makePlayer("Aastrip"); join(sm); run(1);
+  const pIdx=btn((await via(op))[0],"Players");
+  const li=btn((await via(op,pIdx))[1],"Aastrip");
+  const pg=(await via(op,pIdx,li))[2];
+  const wi=btn(pg,"Whitelist from mining alerts");
+  expect(wi>=0 && pg.buttons[wi].icon==="textures/blocks/diamond_ore", "a player's page: Whitelist from mining alerts (admins and up)");
+  await via(op,pIdx,li,wi);
+  expect(sm.hasTag("rubedo:wl:ores"), "tap it: whitelisted");
+  const st=(await via(op,pIdx))[1];
+  expect(st.buttons[btn(st,"Aastrip")].text.includes("WHITELISTED FOR MINING ALERTS!") && (await via(op,pIdx,li))[2].body.includes("WHITELISTED FOR MINING ALERTS!"), "their status says WHITELISTED FOR MINING ALERTS!");
+  const before=ores.oreHistory().length, sm1=staff.msgs.length;
+  for(let i=0;i<5;i++) mine(sm,"minecraft:deepslate_diamond_ore",10+i,-58,10); run(200);
+  expect(ores.oreHistory().length===before && !staff.msgs.slice(sm1).some(m=>m.includes("Aastrip") && m.includes("⛏")), "a whitelisted strip-miner at y -58 gets no ore alerts");
+  const sp=(await via(staff,btn((await via(staff))[0],"Players"),btn((await via(staff,btn((await via(staff))[0],"Players")))[1],"Aastrip")))[2];
+  expect(btn(sp,"mining alerts")<0, "staff can't change it");
+  await via(op,pIdx,li,btn((await via(op,pIdx,li))[2],"Mining alerts: whitelisted"));
+  expect(!sm.hasTag("rubedo:wl:ores"), "tap again: watched again");
+  mine(sm,"minecraft:diamond_ore",50,-58,50); run(200);
+  expect(ores.oreHistory()[0]?.player==="Aastrip", "…and their mining shows up in Ore Alerts again");
+  ores.setOreAlerts(false); leave(sm);
+}
+
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

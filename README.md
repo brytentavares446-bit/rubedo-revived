@@ -369,6 +369,11 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
   find comes in, the oldest is removed. **Clear history** is at the top (asks first).
   Tap a find to **teleport there**, see the player's history or open their player page.
 * The numbers (when a vein ends, the 30, the 50 and the hour) are in **Nerd Settings → Ore Alerts**.
+* **Legit miners** (like strip-mining at y -58, where lots of diamonds are normal) can be
+  **whitelisted from mining alerts**: Players → tap them → *Whitelist from mining alerts*,
+  or from one of their finds in the history (Admins and up). Their status then says
+  **WHITELISTED FOR MINING ALERTS!**, and their mining isn't alerted or saved. Tap it
+  again to watch them again. It only affects Ore Alerts, not the anti-cheat.
 
 **Player History** (Rubedo Settings → Player History, and a **History** button on each
 player's page in Players): everyone who has joined, most recently seen first. Each player
