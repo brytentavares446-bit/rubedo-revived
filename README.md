@@ -39,7 +39,7 @@ From weakest to strongest. You can only punish or change players **below** you.
   so **only Staff and higher may be operators**: once there's an Owner, Rubedo takes
   operator away from anyone whose role is **Member** (on by default). Give someone a
   role like Staff first if they should stay an operator. Both are switches in
-  **Rubedo Settings → Operators** (Admins and up, which also lists who's an operator)
+  **Rubedo Settings → Operators** (Staff can look, Admins and up can switch; it also lists who's an operator)
   and in Nerd Settings → General: *"Take operator away from Members"* (on) and
   *"The anti-cheat checks game operators with the Member role"* (off). Every removal is
   saved in the **Admin Log** (as done by "Rubedo").
@@ -91,7 +91,7 @@ From weakest to strongest. You can only punish or change players **below** you.
   `/function rubedo/op` first. The world host and a Realm owner can't lose operator:
   they and staff are told once, and Rubedo stops trying. And a new switch (off by default) makes **the anti-cheat check
   operators** whose role is Member. Both are on the new **Operators** page in Rubedo
-  Settings (Admins and up) and in Nerd Settings → General, and every removal is saved
+  Settings (Staff can look, Admins and up can switch) and in Nerd Settings → General, and every removal is saved
   in the Admin Log.
   **Bug fixes in v2.15.0:**
   * A red `InvalidEntityError` (`hasTag` … `gamemode.js`) showed in the server log every

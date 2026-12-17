@@ -113,7 +113,7 @@ export function openSettingsMenu(player) {
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
   if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
   buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
-  if (admin) buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, crownIcon(), () => openOperators(player)]);
+  buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, crownIcon(), () => openOperators(player)]);
   buttons.push(["Chest GUI\n§8Inventories, quick ban...", "textures/items/diamond", () => openGui(player)]);
   menu(
     player,
@@ -1146,9 +1146,14 @@ function openRegion(player, key) {
 /** The crown, or a pig wearing it for Techno fans (Nerd Settings → General). */
 const crownIcon = () => (LIVE.technoFan ? "textures/ui/rubedo_crown_pig" : "textures/ui/rubedo_crown");
 
-/** The two operator switches, also in Nerd Settings → General. @param {Player} player */
+/**
+ * Who's an operator, and the two operator switches (also in Nerd Settings →
+ * General). Staff can look; Admins and up can flip the switches.
+ * @param {Player} player
+ */
 function openOperators(player) {
-  if (!isAdmin(player)) return openSettingsMenu(player);
+  if (!isStaff(player)) return openSettingsMenu(player);
+  const canFlip = isAdmin(player);
   const ops = world.getPlayers().filter((p) => isOperator(p));
   const line = (/** @type {Player} */ p) => {
     const r = roleOf(p);
@@ -1161,10 +1166,14 @@ function openOperators(player) {
     ...ops.map(line),
     "",
     "§8Removals are saved in the Admin Log. The same switches are in Nerd Settings → General.",
+    ...(canFlip ? [] : ["§8Only Admins and up can change these."]),
   ].join("\n");
   /** @param {string} key @param {string} what */
   const flip = (key, what) => {
-    if (!isAdmin(player)) return openSettingsMenu(player);
+    if (!isAdmin(player)) {
+      tell(player, "§cOnly Admins and up can change this");
+      return openOperators(player);
+    }
     const on = !LIVE[/** @type {"deopMembers" | "checkOperators"} */ (key.split(".")[1])];
     saveNerd({ [key]: on });
     logAction(player.name, `Operators: ${what} ${on ? "on" : "off"}`);

@@ -873,8 +873,8 @@ if (!BETA_MODE) {
   // -gui opens the settings form, not the chest
   let f=await viaMenu(staff);
   const main=f[0];
-  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===11, "-gui opens Rubedo Settings (a button list)");
-  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Ore Alerts") && main.buttons[7].text.includes("Admin Log") && main.buttons[8].text.includes("Player History") && main.buttons[9].text.includes("Self-check") && main.buttons[10].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Ore Alerts, Admin Log, Player History, Self-check, Chest GUI");
+  expect(main && main.title==="Rubedo Settings" && !main.modal && main.buttons.length===12, "-gui opens Rubedo Settings (a button list)");
+  expect(main.buttons[0].text.includes("Auto Mod") && main.buttons[1].text.includes("Banned Items") && main.buttons[3].text.includes("1 open") && main.buttons[4].text.includes("Roles") && main.buttons[5].text.includes("Players") && main.buttons[6].text.includes("Ore Alerts") && main.buttons[7].text.includes("Admin Log") && main.buttons[8].text.includes("Player History") && main.buttons[9].text.includes("Self-check") && main.buttons[10].text.includes("Operators") && main.buttons[11].text.includes("Chest GUI"), "buttons: Auto Mod, Banned Items, Chat, Reports, Roles, Players, Ore Alerts, Admin Log, Player History, Self-check, Operators, Chest GUI");
   expect(main.buttons.every(b=>!b.icon || b.icon.startsWith("textures/")), "buttons have texture icons");
   expect(main.buttons[1].icon==="textures/items/nether_star", "Banned Items uses the nether star here too");
   expect(!main.buttons.some(b=>/Lockdown|Appeal/.test(b.text)), "staff don't see admin-only buttons");
@@ -965,7 +965,7 @@ if (!BETA_MODE) {
     expect(getSlowMode()===0, "slow mode back off");
   } else expect(f[1] && !f[1].modal && f[1].body.includes("beta build"), "Chat: explains slow mode needs the beta build");
   // chest GUI button
-  f=await viaMenu(staff,10);
+  f=await viaMenu(staff,11);
   expect(f[1] && f[1].buttons.length===54, "Chest GUI button opens the chest GUI");
   cmd("reports",op,"clear"); run(1);
   leave(rep); leave(ben); leave(bnd);
@@ -1648,7 +1648,13 @@ if (!BETA_MODE) {
   const via=async(who,...sel)=>{ const k=shown.length; responses.push(...sel.map(x=>typeof x==="number"?{selection:x}:x)); cmd("gui",who); await tick(sel.length+5); return shown.slice(k); };
   const btn=(form,txt)=>form.buttons.findIndex(b=>String(b.text??"").includes(txt));
   const mm=(await via(op))[0]; const oi=btn(mm,"Operators");
-  expect(oi>=0 && mm.buttons[oi].icon==="textures/ui/rubedo_crown" && btn((await via(staff))[0],"Operators")<0, "admins have an Operators page (crown); staff don't");
+  expect(oi>=0 && mm.buttons[oi].icon==="textures/ui/rubedo_crown", "admins have an Operators page with the crown");
+  const sm=(await via(staff))[0]; const so=btn(sm,"Operators");
+  expect(so>=0 && sm.buttons[so].icon==="textures/ui/rubedo_crown", "staff see the Operators button (and the crown) too");
+  const spg=(await via(staff,so))[1];
+  expect(spg.body.includes("Only Admins and up can change these"), "staff can look but not change");
+  await via(staff,so,btn(spg,"Take operator away"));
+  expect(LIVE.deopMembers===true && staff.msgs.some(m=>m.includes("Only Admins and up can change this")), "staff tapping a switch: nothing changes");
   LIVE.technoFan=true;
   expect((await via(op))[0].buttons[oi].icon==="textures/ui/rubedo_crown_pig", "Techno fan on (Nerd Settings): a pig wearing the crown");
   LIVE.technoFan=false;
