@@ -44,6 +44,11 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   changes and ender chest wipes now alert **Staff and every higher role**, not just admins.
   **Admin Log** (Rubedo Settings): everything staff did is **saved**, so staff who were
   offline can see it later (see [Admin Log](#admin-log)).
+  **Anti-gamemode:** a member who **joins** in creative or spectator is simply put in
+  survival (no punishment, the world or server may have done it). Getting creative or
+  spectator **after** joining is cancelled and **bans** them (1 hour by default). To give
+  someone creative, use Rubedo Settings → Players → Gamemode: it whitelists them.
+  Fixed a red `InvalidEntityError` in the server log when players join a server.
   **Step 1 / Step 2:** like the original Rubedo, **nothing works until an operator runs
   `/function rubedo/start`** (Step 1): not the anti-cheat, Rubedo Settings, the GUI or the
   commands. It **enables** Rubedo and runs a real **self-check** (scripts, commands,
@@ -185,7 +190,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
 | `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
-| `gamemode` | Non-staff in creative/spectator | change cancelled. 1h ban if found anyway |
+| `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
 | `nuker` | Breaking faster than 70 ms or >15/s, breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
 | `place` | Placing banned blocks | remove block |

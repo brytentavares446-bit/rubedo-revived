@@ -8,7 +8,7 @@ await import("../scripts/main.js");
 system.beforeEvents.startup.fire({customCommandRegistry:{registerEnum(n,v){reg.enums[n]=v},registerCommand(c,cb){reg.cmds[c.name]={c,cb}}}});
 let ok=true; const expect=(c,m)=>{W((c?"PASS ":"FAIL ")+m); if(!c) ok=false};
 const run=(n,f)=>{for(let i=0;i<n;i++){f?.(i);system.step()}};
-const { endJoinGrace, isJoining, exempt: exemptFn, getViolations: getV } = await import("../scripts/core/utils.js");
+const { endJoinGrace, isJoining, exempt: exemptFn, getViolations: getV, permLevel: permLevelFn } = await import("../scripts/core/utils.js");
 // most tests use players who have finished loading in; joinFresh keeps the join grace
 const joinFresh=(p)=>{world.afterEvents.playerSpawn.fire({player:p,initialSpawn:true})};
 const join=(p)=>{joinFresh(p); endJoinGrace(p)};
@@ -120,8 +120,27 @@ staff.location={x:0.5,y:64,z:0.5}; bob.location={x:0.5,y:64,z:0.5};
 }
 
 // ── gamemode
-e=world.beforeEvents.playerGameModeChange.fire({player:bob,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
-expect(e.cancel, "non-staff switch to creative cancelled");
+{
+  const gc=makePlayer("GmCheat"); join(gc); run(2);
+  e=world.beforeEvents.playerGameModeChange.fire({player:gc,toGameMode:"Creative",fromGameMode:"Survival",cancel:false}); run(5);
+  expect(e.cancel && kicked("GmCheat"), "a member who gets creative after joining: cancelled and banned");
+  // joining in creative: quietly put in survival, no punishment
+  const jc=makePlayer("JoinCreative"); jc.gm="Creative";
+  e=world.beforeEvents.playerGameModeChange.fire({player:jc,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
+  expect(!e.cancel, "while loading in, Minecraft may set their gamemode");
+  run(25);
+  expect(jc.gm==="Survival" && !kicked("JoinCreative") && !getV(jc).gamemode, "a member who joins in creative is set to survival, not punished");
+  joinFresh(jc); jc.gm="Spectator"; run(25);
+  expect(jc.gm==="Survival" && !kicked("JoinCreative") && jc.msgs.some(m=>m.includes("You joined in")), "still in join grace: set to survival again with a message, no punishment");
+  endJoinGrace(jc); run(2); jc.gm="Creative"; run(25);
+  expect(jc.gm==="Survival" && kicked("JoinCreative"), "creative again after joining: banned");
+  // a player that isn't readable yet (still loading) doesn't throw
+  const ghost=makePlayer("Ghost"); ghost.isValid=false; ghost.hasTag=()=>{throw new Error("InvalidEntityError")};
+  let threw=false; try{ exemptFn(ghost,"gamemode"); permLevelFn(ghost); }catch{ threw=true; }
+  expect(!threw && exemptFn(ghost,"gamemode") && permLevelFn(ghost)===0, "a player still loading in: no error, checked again later");
+  world.beforeEvents.playerGameModeChange.fire({player:ghost,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
+  for (const p of [gc,jc,ghost]) leave(p);
+}
 e=world.beforeEvents.playerGameModeChange.fire({player:staff,toGameMode:"Creative",fromGameMode:"Survival",cancel:false});
 expect(!e.cancel, "staff may switch to creative");
 cmd("spectate",staff); run(1); const was=staff.gm; cmd("spectate",staff); run(1);

@@ -64,6 +64,8 @@ export function customRoleOf(player) {
  * @param {Player} player
  */
 export function permLevel(player) {
+  // A player still loading in (or already gone) can't be read yet: treat them as a member
+  if (!isValid(player)) return LEVEL.member;
   if (player.hasTag(OWNER_TAG) && ownerRecord()?.id === player.id) return LEVEL.owner;
   if (player.hasTag(CO_OWNER_TAG) || player.hasTag(OWNER_TAG)) return LEVEL.coowner;
   if (player.hasTag(ADMIN_TAG)) return LEVEL.admin;
@@ -146,11 +148,13 @@ export function whitelistOf(player) {
 /**
  * Should this anti-cheat check skip the player? Staff and operators always;
  * whitelisted players for the checks their whitelist covers.
- * @param {Player} player @param {string} check
+ * Players still loading in (not readable yet) are skipped: the check sees them a moment later.
+ * @param {Player} player @param {string} check @param {{ignoreJoin?: boolean}} [opts] ignoreJoin: don't count join grace
  */
-export function exempt(player, check) {
+export function exempt(player, check, opts = {}) {
+  if (!isValid(player)) return true;
   if (isTrusted(player)) return true;
-  if ((joining.has(player.id) || held.has(player.id)) && !JOIN_GRACE.ignoredChecksExcept.includes(check)) return true;
+  if (((!opts.ignoreJoin && joining.has(player.id)) || held.has(player.id)) && !JOIN_GRACE.ignoredChecksExcept.includes(check)) return true;
   if (check === "fly" && player.hasTag(WL_FLY)) return true;
   const wl = whitelistOf(player);
   if (wl === "full") return true;
