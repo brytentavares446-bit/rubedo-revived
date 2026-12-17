@@ -444,7 +444,7 @@ function utilityTools() {
       set: (/** @type {boolean} */ on) => saveNerd({ "general.antiBot": on }),
     },
     {
-      id: "antiGrief", name: "Anti-Grief", icon: "minecraft:tnt", on: !!ANTI_GRIEF.enabled,
+      id: "antiGrief", name: "Anti-Grief", icon: "minecraft:creeper_head", on: !!ANTI_GRIEF.enabled,
       desc: ["§e[BETA] §7New, may still have bugs.", "Explosions: explode and break", "blocks switches per thing, block", "lists, explosives for Admins only.", "Regions have their own.", "§8Switches: -gui → Anti-Grief"],
       set: (/** @type {boolean} */ on) => saveNerd({ "antiGrief.enabled": on }),
     },

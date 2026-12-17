@@ -112,7 +112,7 @@ export function openSettingsMenu(player) {
   buttons.push([`Admin Log\n§8What staff did (${adminLog().length})`, "textures/items/book_written", () => openAdminLog(player)]);
   buttons.push([`Player History\n§8Everyone who has joined`, "textures/ui/rubedo_head_1", () => openHistoryList(player)]);
   if (permLevel(player) >= 3) buttons.push(["§5Nerd Settings\n§8Owner & Co-Owners: change everything", "textures/items/redstone_dust", () => openNerd(player)]);
-  if (admin) buttons.push([`Anti-Grief\n§8${ANTI_GRIEF.enabled ? "§aon" : "off"} · explosions and explosives`, "textures/blocks/tnt_side", () => openAntiGrief(player)]);
+  if (admin) buttons.push([`Anti-Grief\n§8${ANTI_GRIEF.enabled ? "§aon" : "off"} · explosions and explosives`, "textures/ui/rubedo_creeper", () => openAntiGrief(player)]);
   if (admin) buttons.push([`Regions\n§8${getAllRegions().length} protected area${getAllRegions().length === 1 ? "" : "s"}`, "textures/items/map_filled", () => openRegions(player)]);
   buttons.push([`Self-check\n§8Is everything working?`, "textures/items/spyglass", () => openSelfCheck(player)]);
   buttons.push([`Operators\n§8Members lose operator: ${LIVE.deopMembers ? "§aon" : "§coff"}`, crownIcon(), () => openOperators(player)]);
@@ -953,7 +953,7 @@ function openAntiGrief(player) {
   };
   const dim = (/** @type {string} */ t) => (on ? t : `§8${t.replace(/§./g, "")}`);
   /** @type {[string, string | undefined, () => void][]} */
-  const buttons = [[on ? "§aAnti-Grief: ON\n§8Tap to turn off" : "§cAnti-Grief: OFF\n§8Tap to turn on", "textures/blocks/tnt_side", () => flip("enabled", !on, "Anti-Grief")]];
+  const buttons = [[on ? "§aAnti-Grief: ON\n§8Tap to turn off" : "§cAnti-Grief: OFF\n§8Tap to turn on", "textures/ui/rubedo_creeper", () => flip("enabled", !on, "Anti-Grief")]];
   for (const [k, name, , pic] of EXPLOSION_SOURCES) {
     const r = /** @type {any} */ (ANTI_GRIEF.sources)[k];
     const scope = { ...WORLD_SCOPE(player), self: () => openExplosionSource(player, k, scope) };
