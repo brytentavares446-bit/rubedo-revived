@@ -141,6 +141,8 @@ export const MODULES = {
   speed: { enabled: true, action: "kick", vl: 40 },
   // Noclip / phase: moving through solid blocks. Sets you back, kicked after 20.
   phase: { enabled: true, action: "kick", vl: 20 },
+  // Jesus: walking on water or lava. Sets you back, kicked after 20.
+  jesus: { enabled: true, action: "kick", vl: 20 },
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
@@ -209,6 +211,7 @@ export const MOVEMENT = {
   groundSpoofBuffer: 12,
   maxTickDistance: 4,
   phaseTicks: 3, // ticks moving inside solid blocks before it counts as phase
+  jesusTicks: 10, // ticks standing on top of water or lava before it counts as Jesus
 };
 
 /** Combat tuning */
@@ -273,6 +276,8 @@ export const CHEST_STEAL = { maxLookAngle: 75, maxOpensPerSecond: 3, maxStacksPe
  */
 export const BETA_CHECKS = {
   phase: true,
+  jesus: true,
+  combat: { part: "GhostHand", detail: "ghosthand:" },
   chestSteal: true,
   place: { part: "Scaffold", detail: "scaffold:" },
   fastBreak: true,

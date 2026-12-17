@@ -9,7 +9,7 @@ export const commands=[]; export const kickFails=new Set(); export const mockFla
 const props=new Map();
 const blocks=new Map(); export function setBlock(x,y,z,id){blocks.set(`${x},${y},${z}`,id)}
 export function mkBlock(x,y,z,dim){const id=blocks.get(`${x},${y},${z}`)??(y<64?"minecraft:stone":"minecraft:air");
-  return {typeId:id,isAir:id==="minecraft:air",isLiquid:false,location:{x,y,z},dimension:dim,getTags:()=>id.includes("wheat")?["minecraft:crop"]:[],
+  return {typeId:id,isAir:id==="minecraft:air",isLiquid:/^minecraft:(flowing_)?(water|lava)$/.test(id),location:{x,y,z},dimension:dim,getTags:()=>id.includes("wheat")?["minecraft:crop"]:[],
    setType(t){blocks.set(`${x},${y},${z}`,t);this.typeId=t}}}
 export const entities=[]; let entN=0;
 function mkContainer(size){const a=new Array(size).fill(undefined);return{size,get emptySlotsCount(){return a.filter(x=>!x).length},getItem:i=>a[i],setItem:(i,v)=>{a[i]=v},addItem:(it)=>{const k=a.findIndex(x=>!x);if(k<0)return it;a[k]=it;return undefined},_a:a}}

@@ -285,6 +285,7 @@ export const MODULE_INFO = {
   fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"] },
   speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
   phase: { icon: "minecraft:ender_eye", name: "Phase", desc: ["Moving through solid blocks", "(noclip; sets you back)"] },
+  jesus: { icon: "minecraft:water_bucket", name: "Jesus", desc: ["Walking on water or lava", "(sets you back)"] },
   gamemode: { icon: "minecraft:grass_block", name: "Gamemode", desc: ["Non-staff in creative or spectator"] },
   nameSpoof: { icon: "minecraft:name_tag", name: "Name Spoof", desc: ["Fake or invalid names (Toolbox", "spoof, duplicates), on join"] },
   nuker: { icon: "minecraft:diamond_pickaxe", name: "Nuker", desc: ["Breaking lots of blocks fast,", "or blocks you aren't looking at"] },
@@ -302,7 +303,7 @@ export const MODULE_INFO = {
  * same groups as headings. A module in no category goes under "Other checks".
  */
 export const MODULE_CATEGORIES = [
-  { id: "movement", name: "Movement checks", icon: "minecraft:feather", modules: ["fly", "speed", "phase"] },
+  { id: "movement", name: "Movement checks", icon: "minecraft:feather", modules: ["fly", "speed", "phase", "jesus"] },
   { id: "combat", name: "Combat checks", icon: "minecraft:diamond_sword", modules: ["reach", "combat"] },
   { id: "blocks", name: "Block checks", icon: "minecraft:diamond_pickaxe", modules: ["nuker", "fastBreak", "place", "chestSteal"] },
   { id: "items", name: "Item and player checks", icon: "minecraft:command_block", modules: ["cbe", "crasher", "gamemode", "nameSpoof"] },

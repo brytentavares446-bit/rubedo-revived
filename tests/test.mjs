@@ -659,7 +659,7 @@ if (!BETA_MODE) {
   const catSlot=(m)=>CS[cats.indexOf(catOf(m))];
   const slotOf=(m)=>SS[catOf(m).modules.indexOf(m)];
   expect(cats.map(c=>c.name).join(",")==="Movement checks,Combat checks,Block checks,Item and player checks,Chat checks" && allMods.every(m=>catOf(m)), "the anti-cheat settings are grouped into 5 categories, and every check is in one");
-  expect(cats.every((c,i)=>label(st[0].buttons[CS[i]]).includes(c.name)) && label(st[0].buttons[CS[0]]).includes("(3/3 on)"), "the Anti-Cheat Settings page shows the categories with how many checks are on");
+  expect(cats.every((c,i)=>label(st[0].buttons[CS[i]]).includes(c.name)) && label(st[0].buttons[CS[0]]).includes("(4/4 on)"), "the Anti-Cheat Settings page shows the categories with how many checks are on");
   expect(catOf("phase").id==="movement" && catOf("chestSteal").id==="blocks", "Phase is under Movement checks, Chest Stealer under Block checks");
   const cat=async(m,...sel)=>{ const r=await settings(catSlot(m),...sel); return r.slice(1); }; // [category page, after click...]
   st=await cat("fly");
@@ -679,7 +679,7 @@ if (!BETA_MODE) {
   expect(!isOn("fly") && st[1] && label(st[1].buttons[slotOf("fly")+9]).includes("OFF") && op.msgs.some(m=>m.includes("turned Fly §cOFF")), "clicking the switch turns a check off (and tells admins), and you stay on the category page");
   expect(!gm.msgs.some(m=>m.includes("turned Fly")) && !staff.msgs.some(m=>m.includes("turned Fly")) && !bob.msgs.some(m=>m.includes("turned Fly")), "settings changes are NOT shown to staff or players, only admins");
   st=await settings();
-  expect(label(st[0].buttons[catSlot("fly")]).includes("(2/3 on)") && st[0].buttons[catSlot("fly")].enchanted!==true, "the category shows 2/3 on (and doesn't glow) when one is off");
+  expect(label(st[0].buttons[catSlot("fly")]).includes("(3/4 on)") && st[0].buttons[catSlot("fly")].enchanted!==true, "the category shows 3/4 on (and doesn't glow) when one is off");
   await cat("fly",slotOf("fly"));
   expect(isOn("fly"), "clicking the check's icon turns it back on");
   await cat("chatFilter",slotOf("chatFilter"));
@@ -1996,6 +1996,46 @@ if (!BETA_MODE) {
   run(4,()=>{lg.location={...lg.location,z:lg.location.z+0.25}}); run(4); lg.location={...lg.location,x:29029.25,z:29034.0}; run(2);
   expect(!logs.some(l=>l.includes("LaggyPast failed phase")), "a lag catch-up near a log isn't phase");
   for(const p of [nc,wk,st,vd,wt,ar,lg]) leave(p);
+}
+// ── Jesus (walking on water or lava) and GhostHand (hitting through walls)
+{
+  const { MODULES: M2 } = await import("../scripts/config.js");
+  const { MODULE_INFO, moduleCategories } = await import("../scripts/gui/chestgui.js");
+  expect(M2.jesus?.action==="kick" && M2.jesus.vl===20 && MODULE_INFO.jesus?.name==="Jesus" && moduleCategories().find(c=>c.id==="movement").modules.includes("jesus"), "Jesus is its own module under Movement checks, kick at 20");
+  for(let x=36000;x<=36030;x++) for(let z=36000;z<=36004;z++) setBlock(x,63,z,"minecraft:water");
+  const je=makePlayer("WaterWalker"); join(je); je.location={x:36000.5,y:64,z:36002.5}; run(45);
+  run(15,()=>{je.location={...je.location,x:je.location.x+0.2}});
+  expect(logs.some(l=>l.includes("WaterWalker failed jesus [BETA] (walking on water for 10 ticks)")) && je.tp>0, "Jesus: walking on water is caught and set back");
+  for(let x=36100;x<=36130;x++) setBlock(x,63,36002,"minecraft:lava");
+  const jl=makePlayer("LavaWalker"); join(jl); jl.location={x:36100.5,y:64,z:36002.5}; run(45);
+  run(15,()=>{jl.location={...jl.location,x:jl.location.x+0.2}});
+  expect(logs.some(l=>l.includes("LavaWalker failed jesus [BETA] (walking on lava")), "Jesus: walking on lava is caught");
+  // swimming, lily pads and boats are fine
+  const sw=makePlayer("Swimmer"); join(sw); sw.location={x:36010.5,y:64,z:36000.5}; sw.isInWater=true; run(45);
+  run(15,()=>{sw.location={...sw.location,x:sw.location.x+0.2}});
+  for(let x=36000;x<=36030;x++) setBlock(x,64,36004,"minecraft:waterlily");
+  const lp=makePlayer("LilyHopper"); join(lp); lp.location={x:36000.5,y:64.09,z:36004.5}; run(45);
+  run(15,()=>{lp.location={...lp.location,x:lp.location.x+0.2}});
+  const { entities: ents } = await import("@minecraft/server"); const boat={id:"boat-1",typeId:"minecraft:boat",location:{x:36020.5,y:63.5,z:36001.5},dimension:je.dimension}; ents.push(boat);
+  const bt=makePlayer("BoatStander"); join(bt); bt.location={x:36020.5,y:64,z:36001.5}; run(45);
+  run(15,()=>{bt.location={...bt.location,x:bt.location.x+0.02}; boat.location={...bt.location,y:63.5}});
+  ents.splice(ents.indexOf(boat),1);
+  expect(!logs.some(l=>/(Swimmer|LilyHopper|BoatStander) failed/.test(l)), "swimming, standing on lily pads and on a boat aren't Jesus");
+  for(const p of [je,jl,sw,lp,bt]) leave(p);
+
+  // GhostHand: hitting a mob through a stone wall
+  const gh=makePlayer("GhostHand"); join(gh); gh.location={x:37000.5,y:64,z:37000.5}; gh.view={x:0,y:0,z:1}; run(45);
+  for(let x=36998;x<=37003;x++) for(let y=64;y<=67;y++) setBlock(x,y,37002,"minecraft:stone");
+  const zb={id:"zomb-gh",typeId:"minecraft:zombie",location:{x:37000.5,y:64,z:37003.5},dimension:gh.dimension,isValid:true};
+  const hitZ=(p)=>BETA_MODE?world.beforeEvents.playerItemAttackEntity.fire({player:p,target:zb,cancel:false}):world.beforeEvents.entityHurt.fire({hurtEntity:zb,damageSource:{damagingEntity:p,cause:"entityAttack"},damage:4,cancel:false});
+  const g1=hitZ(gh); run(5); hitZ(gh); run(1);
+  expect(g1.cancel && logs.some(l=>l.includes("GhostHand failed combat [BETA] (ghosthand: hit zombie through stone")), "GhostHand: hits through a stone wall are blocked and flagged [BETA]");
+  // a normal hit with nothing in the way, and over a 1-block wall (its head shows)
+  const ok=makePlayer("FairFighter"); join(ok); ok.location={x:37100.5,y:64,z:37100.5}; ok.view={x:0,y:0,z:1}; run(45);
+  zb.location={x:37100.5,y:64,z:37102.5}; const n1=hitZ(ok); run(5);
+  setBlock(37100,64,37101,"minecraft:stone"); const n2=hitZ(ok); run(5);
+  expect(!n1.cancel && !n2.cancel && !logs.some(l=>l.includes("FairFighter failed")), "normal hits, and hitting over a 1-block wall, are fine");
+  for(const p of [gh,ok]) leave(p);
 }
 // ── Chest stealer / chest aura (Rubedo Settings only)
 {

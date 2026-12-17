@@ -15,6 +15,7 @@ import { isFrozen } from "../moderation/freeze.js";
  *          claiming to be on the ground over air (NoFall / ground spoof),
  *          blinking / short teleports
  *   speed: horizontal speed averaged over 5 ticks
+ *   jesus: standing or walking on top of water or lava
  *   phase: moving while your body is inside full solid blocks (noclip),
  *          MOVEMENT.phaseTicks ticks in a row, or walking straight through one
  * Like the original, cheaters get teleported back to their last grounded
@@ -28,7 +29,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
 /**
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
- *   ignoreUntil: number, speedBuf: number, phaseBuf: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
+ *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, lastPearl: number, lastLaunch: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
@@ -38,7 +39,7 @@ const states = new Map();
 function getState(player) {
   let s = states.get(player.id);
   if (!s) {
-    s = { hist: [], ignoreUntil: system.currentTick + 40, speedBuf: 0, phaseBuf: 0, spoofBuf: 0, airTicks: 0, hover: 0,
+    s = { hist: [], ignoreUntil: system.currentTick + 40, speedBuf: 0, phaseBuf: 0, jesus: 0, spoofBuf: 0, airTicks: 0, hover: 0,
       lastIce: -1e9, bounceUntil: -1e9, lastHurt: -1e9, lastPearl: -1e9, lastLaunch: -1e9 };
     states.set(player.id, s);
   }
@@ -129,6 +130,25 @@ function touchingGround(player) {
   return false;
 }
 
+/**
+ * Standing on the surface of water or lava: liquid right under the feet,
+ * air at the feet, and nothing solid (or a mob / boat) to stand on.
+ * @param {Player} player
+ */
+function onLiquid(player) {
+  const { x, y, z } = player.location;
+  const below = blockAt(player.dimension, x, y - 0.1, z);
+  if (!below?.isLiquid && !/^minecraft:(flowing_)?(water|lava)$/.test(below?.typeId ?? "")) return false;
+  const feet = blockAt(player.dimension, x, y + 0.1, z);
+  if (!feet || !feet.isAir) return false; // in it, or on a lily pad / carpet
+  if (touchingGround(player)) return false;
+  try {
+    return !player.dimension.getEntities({ location: { x, y: y - 0.5, z }, maxDistance: 1.5, excludeTypes: ["minecraft:item"] }).some((e) => e.id !== player.id);
+  } catch {
+    return false;
+  }
+}
+
 /** @param {Player} player */
 function supported(player) {
   const { x, y, z } = player.location;
@@ -199,7 +219,7 @@ function setback(player, s) {
   }
 }
 
-/** @param {Player} player @param {"fly"|"speed"|"phase"} module @param {string} detail @param {MoveState} s */
+/** @param {Player} player @param {"fly"|"speed"|"phase"|"jesus"} module @param {string} detail @param {MoveState} s */
 function fail(player, module, detail, s, weight = 1) {
   flag(player, module, detail, weight);
   setback(player, s);
@@ -337,6 +357,17 @@ function check(player) {
       }
     } else s.speedBuf = Math.max(0, s.speedBuf - 0.25);
   }
+
+  // Jesus: on top of water or lava without sinking (not swimming in it,
+  // nothing solid under the feet: lily pads, Frost Walker ice and boats are fine)
+  if (moduleOn("jesus") && !exempt(player, "jesus") && !inWater && !gliding && dy > -0.1 && onLiquid(player)) {
+    if (++s.jesus >= M.jesusTicks) {
+      const what = belowId.includes("lava") ? "lava" : "water";
+      const ticks = s.jesus;
+      s.jesus = 0;
+      return fail(player, "jesus", `walking on ${what} for ${ticks} ticks`, s, 2);
+    }
+  } else s.jesus = 0;
 
   // Ground spoof / NoFall
   if (player.isOnGround) {

@@ -161,6 +161,14 @@ From weakest to strongest. You can only punish or change players **below** you.
   pushed out of a block you got stuck in never counts (nor for 1 second after a block is
   placed or a piston moves right next to you). Change it in Nerd Settings →
   Check sensitivity.
+  **Jesus** (new module, under Movement checks, on by default, kicks at 20): standing or
+  walking on top of water or lava for half a second sets you back. Swimming, lily pads,
+  Frost Walker ice, boats and riding striders are fine. The tick count is in Nerd
+  Settings → Check sensitivity.
+  **GhostHand** (new part of Combat): hitting a player or mob through a full solid block
+  (stone, logs, dirt…) is blocked; 2 in a row are flagged. Glass, fences, doors, slabs and
+  other blocks you can see or hit through don't count, and a target you can see any part of
+  (its head over a 1-block wall) is fine.
   **Chest Stealer** (new module, on by default, kicks at 10): **chest aura** — opening a
   chest, barrel, shulker box and so on while looking more than 75° away from it (phone and
   tablet players are skipped), or more than 3 containers in 1 second; the open is
@@ -179,8 +187,8 @@ From weakest to strongest. You can only punish or change players **below** you.
   Settings → General → Allow long teleports**.
   **[BETA] labels**: new checks that may still have bugs say **[BETA]** in the chest GUI,
   in Rubedo Settings → Auto Mod and in their alerts (*"failed phase [BETA] (…)"*). In
-  v2.15.0 that's **Phase**, **Chest Stealer**, **Fast Break**, and the new parts **scaffold**
-  (Placing), **long teleports** (Fly) and **enchanted food** (Illegal Items). Got a false flag from one? Please
+  v2.15.0 that's **Phase**, **Jesus**, **Chest Stealer**, **Fast Break**, and the new parts **scaffold**
+  (Placing), **GhostHand** (Combat), **long teleports** (Fly) and **enchanted food** (Illegal Items). Got a false flag from one? Please
   report it on Discord. The label comes off once a check has proven itself.
   **Nuker** now flags more than **10** blocks a second (was 15; blocks you can legitimately
   mine instantly, like stone with Efficiency V + Haste II, don't count) and breaking blocks
@@ -356,13 +364,14 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `fly` | Survival flight, hovering, high jumps, NoFall/ground spoof, blink | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
 | `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
+| `jesus` **[BETA]** | Jesus: standing or walking on top of water or lava (swimming, lily pads, Frost Walker ice and boats are fine) | set back, kick at VL 20 |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
 | `nuker` | Breaking lots of blocks: faster than 70 ms or more than 10 a second (blocks you can legitimately mine instantly don't count), blocks you aren't looking at (3 in a row), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
 | `fastBreak` **[BETA]** | Fast break: one block mined in less than half the time it should take (clicking or holding). The break is cancelled | kick at VL 20 |
 | `place` | Placing banned blocks, and scaffold **[BETA]** (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
-| `combat` | Killaura (hits behind you, multi-target), >20 CPS | cancel hit (beta), kick at VL 20 |
+| `combat` | Killaura (hits behind you, multi-target), >20 CPS, GhostHand **[BETA]** (hits through solid blocks) | cancel hit (beta), kick at VL 20 |
 | `chestSteal` **[BETA]** | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). | kick at VL 10 |
 | `chatFilter` | Messages with words from `lang/profanity.js` (beta) | block message, mute 5 min after 3. **Off by default**: the list is broad |
 | `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
@@ -537,7 +546,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, phase ticks, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, phase ticks, Jesus ticks, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
@@ -828,7 +837,7 @@ of its checks are on (it glows when all of them are):
 
 | Category | Checks |
 |---|---|
-| **Movement checks** | Fly (with NoFall / ground spoof and blink), Speed, Phase |
+| **Movement checks** | Fly (with NoFall / ground spoof and blink), Speed, Phase, Jesus |
 | **Combat checks** | Reach, Combat (killaura, autoclicker) |
 | **Block checks** | Nuker, Fast Break, Placing (with scaffold), Chest Stealer |
 | **Item and player checks** | Illegal Items (CBE), Crasher, Gamemode, Name Spoof |
@@ -845,7 +854,7 @@ check has an icon and a glass pane under it:
   |---|---|---|
   | ⬜ white | none: the cheat is just blocked or removed | |
   | 🟨 yellow | mute: the message is blocked, then a mute | chat filter, anti-spam |
-  | 🟥 red | kick (they can rejoin) | fly, speed, phase, reach, combat, placing, chest stealer, illegal items, name spoof |
+  | 🟥 red | kick (they can rejoin) | fly, speed, phase, Jesus, reach, combat, placing, chest stealer, illegal items, name spoof |
   | ⬛ black | ban | crasher, gamemode, nuker |
 
   The colours follow each check's punishment (set in Rubedo Settings → Auto Mod,

@@ -46,7 +46,7 @@ function welcome(player) {
     "§e§lWorlds§r§f, §b§lRealms §r§fand §d§lServers§r§f.",
     "",
     "§6What it does:",
-    " §a✔ §7Stops fly, speed, phase, reach, killaura, nuker and crashers",
+    " §a✔ §7Stops fly, speed, phase, Jesus, reach, killaura, nuker and crashers",
     " §a✔ §7Removes hacked items (32k, illegal stacks, banned items)",
     ` §a✔ §7Bans, kicks, ${BETA.chat ? "mutes, " : ""}freezes, regions and lockdown`,
     " §a✔ §7Rubedo Settings menu, reports and a chest GUI",
