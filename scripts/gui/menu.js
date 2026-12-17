@@ -948,8 +948,74 @@ const REGION_SWITCHES = /** @type {[string, string, string, string][]} */ ([
   ["enter", "Entering", "Coming in at all (off = pushed back out)", "textures/items/door_iron"],
 ]);
 
-/** First corner while making a region: player id -> {x, z, dim} */
-const corners = new Map();
+/**
+ * Making a region: tap "+ Make a region", then crouch on one corner and crouch
+ * on the opposite corner. player id -> {c1?, wasSneaking, until}
+ * @type {Map<string, {c1?: {x: number, z: number, dim: string}, wasSneaking: boolean, until: number}>}
+ */
+const claiming = new Map();
+const CLAIM_TICKS = 3 * 60 * 20; // gives up after 3 minutes
+
+/** @param {Player} player */
+function startClaim(player) {
+  claiming.set(player.id, { wasSneaking: !!player.isSneaking, until: system.currentTick + CLAIM_TICKS });
+  tell(player, "§a§lMaking a region: §r§fcrouch (sneak) on a block to set §ecorner 1§f, then crouch on the §eopposite corner§f. §8Open Regions to cancel.");
+  try {
+    player.onScreenDisplay.setActionBar("§eCrouch on a block to set corner 1");
+  } catch {}
+}
+
+/** Both corners set: ask for a name and make it. @param {Player} player @param {{x: number, z: number, dim: string}} a @param {{x: number, z: number}} b */
+function finishRegion(player, a, b) {
+  const form = new ModalFormData().title("Name the region").textField(`From ${a.x}, ${a.z} to ${b.x}, ${b.z} (${Math.abs(b.x - a.x) + 1}×${Math.abs(b.z - a.z) + 1} blocks, full height)`, "Spawn", { defaultValue: "" });
+  showForm(player, form, (res) => {
+    if (!isAdmin(player)) return;
+    const name = String(res.formValues?.[0] ?? "").replace(/§./g, "").trim().slice(0, 32) || `Region ${getAllRegions().length + 1}`;
+    const r = createRegion({ x: a.x, z: a.z }, b, a.dim, name, player.name);
+    logAction(player.name, `made region "${name}"`, "", `${regionSize(r)}`);
+    alertAdmins(`§e${player.name}§7 made the region §f${name}§7 (${regionSize(r)})`);
+    openRegion(player, r.key);
+  });
+}
+
+// Watch for the crouch (the moment they start sneaking) while making a region
+system.runInterval(() => {
+  if (!claiming.size) return;
+  for (const p of world.getPlayers()) {
+    const c = claiming.get(p.id);
+    if (!c) continue;
+    if (system.currentTick > c.until || !isAdmin(p)) {
+      claiming.delete(p.id);
+      tell(p, "§7Making the region was cancelled (it took longer than 3 minutes).");
+      continue;
+    }
+    const sneaking = !!p.isSneaking;
+    const pressed = sneaking && !c.wasSneaking;
+    c.wasSneaking = sneaking;
+    if (!pressed) continue;
+    const spot = { x: Math.floor(p.location.x), z: Math.floor(p.location.z) };
+    if (!c.c1) {
+      c.c1 = { ...spot, dim: p.dimension.id };
+      tell(p, `§aCorner 1 set at §f${spot.x}, ${spot.z}§a. Now walk to the opposite corner and crouch there.`);
+      try {
+        p.onScreenDisplay.setActionBar(`§aCorner 1: ${spot.x}, ${spot.z} §7· §eCrouch on the opposite corner`);
+        p.playSound("random.orb");
+      } catch {}
+      continue;
+    }
+    if (c.c1.dim !== p.dimension.id) {
+      tell(p, "§cBoth corners must be in the same dimension. Crouch on a block in the same dimension as corner 1.");
+      continue;
+    }
+    claiming.delete(p.id);
+    try {
+      p.onScreenDisplay.setActionBar(`§aCorner 2: ${spot.x}, ${spot.z} §7· §fname your region`);
+      p.playSound("random.levelup");
+    } catch {}
+    finishRegion(p, c.c1, spot);
+  }
+}, 2);
+world.afterEvents.playerLeave.subscribe(({ playerId }) => claiming.delete(playerId));
 
 /** @param {import("../moderation/region.js").RegionData} r */
 const regionSize = (r) => `${Math.abs(r.to.x - r.from.x) + 1}×${Math.abs(r.to.z - r.from.z) + 1}`;
@@ -958,39 +1024,18 @@ const regionSize = (r) => `${Math.abs(r.to.x - r.from.x) + 1}×${Math.abs(r.to.z
 function openRegions(player) {
   if (!isAdmin(player)) return openSettingsMenu(player);
   const all = getAllRegions();
-  const c1 = corners.get(player.id);
+  const claim = claiming.get(player.id);
   const here = regionAt(player.location, player.dimension.id);
-  const { x, z } = player.location;
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = [];
-  if (!c1) {
-    buttons.push(["§2+ Make a region\n§8Set corner 1 where you stand", "textures/items/sign", () => {
-      corners.set(player.id, { x: Math.floor(player.location.x), z: Math.floor(player.location.z), dim: player.dimension.id });
-      tell(player, `§aCorner 1 set at §f${Math.floor(player.location.x)}, ${Math.floor(player.location.z)}§a. Walk to the opposite corner, then open Regions again.`);
-      openRegions(player);
+  if (!claim) {
+    buttons.push(["§2+ Make a region\n§8Then crouch on two corners", "textures/items/sign", () => {
+      startClaim(player);
     }]);
   } else {
-    buttons.push([`§2Set corner 2 here\n§8Corner 1: ${c1.x}, ${c1.z} · here: ${Math.floor(x)}, ${Math.floor(z)}`, "textures/items/sign", () => {
-      const a = corners.get(player.id);
-      if (!a) return openRegions(player);
-      if (a.dim !== player.dimension.id) {
-        tell(player, "§cBoth corners must be in the same dimension");
-        return openRegions(player);
-      }
-      const b = { x: Math.floor(player.location.x), z: Math.floor(player.location.z) };
-      const form = new ModalFormData().title("Name the region").textField(`From ${a.x}, ${a.z} to ${b.x}, ${b.z} (${Math.abs(b.x - a.x) + 1}×${Math.abs(b.z - a.z) + 1} blocks, full height)`, "Spawn", { defaultValue: "" });
-      showForm(player, form, (res) => {
-        if (!isAdmin(player)) return;
-        const name = String(res.formValues?.[0] ?? "").replace(/§./g, "").trim().slice(0, 32) || `Region ${getAllRegions().length + 1}`;
-        const r = createRegion({ x: a.x, z: a.z }, b, a.dim, name, player.name);
-        corners.delete(player.id);
-        logAction(player.name, `made region "${name}"`, "", `${regionSize(r)}`);
-        alertAdmins(`§e${player.name}§7 made the region §f${name}§7 (${regionSize(r)})`);
-        openRegion(player, r.key);
-      });
-    }]);
-    buttons.push(["§cCancel the new region", "textures/blocks/barrier", () => {
-      corners.delete(player.id);
+    buttons.push(["§cCancel making a region", "textures/blocks/barrier", () => {
+      claiming.delete(player.id);
+      tell(player, "§7Making the region was cancelled.");
       openRegions(player);
     }]);
   }
@@ -1005,7 +1050,7 @@ function openRegions(player) {
     "Regions",
     [
       "§7Protected areas (full height). Inside, members can only do what the region's switches allow. Staff and higher can always build.",
-      c1 ? `\n§eMaking a region: corner 1 is at ${c1.x}, ${c1.z}. Walk to the opposite corner and tap Set corner 2.` : "",
+      claim ? `\n§eMaking a region: ${claim.c1 ? `corner 1 is at ${claim.c1.x}, ${claim.c1.z}. Crouch on the opposite corner.` : "crouch on a block to set corner 1."}` : "",
       all.length ? "" : "\n§8No regions yet.",
     ].join(""),
     buttons,

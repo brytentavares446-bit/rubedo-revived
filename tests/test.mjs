@@ -1551,19 +1551,31 @@ if (!BETA_MODE) {
   expect(btn((await via(staff))[0],"Regions")<0, "staff don't see Regions (admins and up)");
   const ri=btn((await via(op))[0],"Regions");
   const rp=(await via(op,ri))[1];
-  expect(rp.title==="Regions" && rp.buttons[0].text.includes("Make a region") && rp.buttons.every(b=>b.icon?.startsWith("textures/")), "Regions page: + Make a region, every button with a picture");
-  // corner 1 here, walk, corner 2 there, name it
-  op.location={x:8000.5,y:64,z:8000.5};
+  expect(rp.title==="Regions" && rp.buttons[0].text.includes("Make a region") && rp.buttons[0].text.includes("crouch") && rp.buttons.every(b=>b.icon?.startsWith("textures/")), "Regions page: + Make a region (then crouch on two corners), every button with a picture");
+  // tap + Make a region, crouch on corner 1, walk, crouch on corner 2, name it
+  const crouch=async(p,x,z,name)=>{ p.location={x,y:64,z}; p.isSneaking=false; run(3); if(name!==undefined) responses.push({formValues:[name]}); p.isSneaking=true; run(3); await tick(4); p.isSneaking=false; run(3); };
+  const m0=op.msgs.length;
   await via(op,ri,0);
-  op.location={x:8020.5,y:64,z:8010.5};
+  expect(op.msgs.slice(m0).some(m=>m.includes("crouch") && m.includes("corner 1")), "tapping it says: crouch on a block to set corner 1");
   const before=reg.getAllRegions().length;
-  await via(op,ri,0,{formValues:["Base"]});
+  await crouch(op,8000.5,8000.5);
+  expect(op.msgs.some(m=>m.includes("Corner 1 set at") && m.includes("8000, 8000")) && reg.getAllRegions().length===before, "crouch: corner 1 set (no menu needed)");
+  const pend=(await via(op,ri))[1];
+  expect(pend.body.includes("corner 1 is at 8000, 8000") && pend.buttons[0].text.includes("Cancel making a region"), "the Regions page shows it's in progress, with Cancel");
+  await crouch(op,8020.5,8010.5,"Base");
   const base=reg.getAllRegions().find(r=>r.name==="Base");
   expect(reg.getAllRegions().length===before+1 && base && base.from.x===8000 && base.to.x===8020 && base.to.z===8010 && base.by==="Owner", "stand on corner 1, walk to corner 2, name it: region 'Base' made by Owner");
   expect(log.adminLog().some(e=>e.action.includes('made region "Base"')), "making it is in the Admin Log");
   // second region to show switches are separate
-  op.location={x:9000.5,y:64,z:9000.5}; await via(op,ri,0); op.location={x:9005.5,y:64,z:9005.5}; await via(op,ri,0,{formValues:["Market"]});
+  await via(op,ri,0); await crouch(op,9000.5,9000.5); await crouch(op,9005.5,9005.5,"Market");
   const market=reg.getAllRegions().find(r=>r.name==="Market");
+  // cancel, and the 3-minute limit
+  { const n=reg.getAllRegions().length;
+    await via(op,ri,0); await crouch(op,9500.5,9500.5); await via(op,ri,0);
+    await crouch(op,9510.5,9510.5);
+    expect(reg.getAllRegions().length===n && op.msgs.some(m=>m.includes("was cancelled")), "Cancel making a region: crouching does nothing after that");
+    await via(op,ri,0); run(3*60*20+10);
+    expect(op.msgs.at(-1).includes("longer than 3 minutes"), "it gives up by itself after 3 minutes"); }
   // region page
   const bi=btn((await via(op,ri))[1],"Base");
   const page=(await via(op,ri,bi))[2];

@@ -54,7 +54,7 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
   staff stay enabled. Afterwards, Owners/Admins see the self-check when they join, and in
   **Rubedo Settings → Self-check**. See [Step 1 and the self-check](#step-1-and-the-self-check).
   **Regions in the menu** (Rubedo Settings → Regions, Admins and up): make a region by
-  standing on two corners (no typing coordinates), see who made it and who's inside,
+  crouching on two corners (no typing coordinates), see who made it and who's inside,
   and flip a switch (with a picture) for each thing members may do inside: **mining,
   placing, doors & switches, containers, using blocks, PvP, explosions (TNT), entering**. Every
   region has its own switches. See [Regions](#regions).
@@ -429,8 +429,10 @@ Protected areas (full height) where members can only do what you allow. **Staff 
 higher can always build inside.** Manage them in **Rubedo Settings → Regions** (Admins
 and up), or with the `-region` commands.
 
-* **Make one without typing coordinates:** tap **+ Make a region** where you stand
-  (corner 1), walk to the opposite corner, tap **Set corner 2 here** and give it a name.
+* **Make one without typing coordinates:** tap **+ Make a region**, then **crouch (sneak)
+  on a block** for corner 1, walk to the opposite corner and **crouch again**. A box asks
+  for its name, and that's it: no going back to the menu in between. The action bar shows
+  each step. Open Regions to cancel; it also gives up by itself after 3 minutes.
 * The list shows each region's size, **how many players are inside** and **who made it**.
   **Region I'm standing in** jumps straight to the one you're in.
 * Each region has **its own switches** (changing one region never changes another):
