@@ -446,6 +446,10 @@ and up), or with the `-region` commands.
 | Explosions | TNT | blocked | TNT and creepers destroying blocks inside |
 | Entering | iron door | allowed | coming in at all. Blocked: members who walk, fly, ride or teleport in are pushed back to where they were (*"You can't enter Base"*); anyone already inside is moved to the nearest edge |
 
+* **When Entering is blocked, everything else is blocked for members too** (mining,
+  placing, doors, containers, using blocks, PvP), even from just outside the edge. Those
+  switches show as greyed out *"Because Entering is blocked"*; their settings are kept
+  and work again as soon as you allow Entering.
 * **Teleport there**, and **Delete** (asks first). Making, changing and deleting regions
   goes in the **Admin Log**.
 * Regions made before v2.15.0 get the new switches with their defaults.

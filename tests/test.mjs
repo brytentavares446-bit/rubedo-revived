@@ -1603,6 +1603,19 @@ if (!BETA_MODE) {
     staff.location={x:8005.5,y:64,z:8005.5}; run(6);
     expect(staff.location.x===8005.5, "staff can still go in");
     expect(!Object.keys(getV(walker)).length, "being pushed out doesn't flag them for speed/fly");
+    // Entering blocked → everything a member would do there is blocked too (even from the edge)
+    const edge=(id,item,x)=>world.beforeEvents.playerInteractWithBlock.fire({player:walker,block:{typeId:id,location:{x,y:63,z:8005},dimension:{id:"minecraft:overworld"}},itemStack:item?{typeId:item}:undefined,cancel:false});
+    const eb=world.beforeEvents.playerBreakBlock.fire({player:walker,block:{typeId:"minecraft:stone",location:{x:8000,y:63,z:8005},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+    expect(reg.getRegion(base.key).permissions.break===true && eb.cancel && edge("minecraft:stone","minecraft:dirt",8000).cancel && edge("minecraft:oak_door",undefined,8000).cancel && edge("minecraft:chest",undefined,8000).cancel, "Entering blocked: mining, placing, doors and chests inside are blocked too, even from the edge");
+    const pg4=(await via(op,ri,btn((await via(op,ri))[1],"Base")))[2];
+    const mI=btn(pg4,"Mining");
+    expect(pg4.buttons[mI].text.includes("Because Entering is blocked") && pg4.body.includes("Entering is blocked"), "the page shows them greyed out: Because Entering is blocked");
+    await via(op,ri,btn((await via(op,ri))[1],"Base"),mI);
+    expect(reg.getRegion(base.key).permissions.break===true, "tapping a greyed switch doesn't change it (allow Entering first)");
+    await via(op,ri,btn((await via(op,ri))[1],"Base"),btn(pg4,"Entering:"));
+    const m2=makePlayer("Miner2"); m2.location={x:7995.5,y:64,z:8005.5}; join(m2); run(2);
+    const eb2=world.beforeEvents.playerBreakBlock.fire({player:m2,block:{typeId:"minecraft:stone",location:{x:8000,y:63,z:8005},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});
+    expect(reg.getRegion(base.key).permissions.enter===true && !eb2.cancel, "Entering allowed again: the old switches (Mining on) work again");
     staff.location={x:0.5,y:64,z:0.5}; leave(walker); leave(tp); }
   // staff always build
   const sb=world.beforeEvents.playerBreakBlock.fire({player:staff,block:{typeId:"minecraft:stone",location:{x:9002,y:63,z:9002},getTags:()=>[]},dimension:{id:"minecraft:overworld"},cancel:false});

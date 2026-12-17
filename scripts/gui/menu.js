@@ -20,7 +20,7 @@ import { skyJail, releaseSkyJail, jailOf } from "../moderation/skyjail.js";
 import { NERD_PAGES, settingsOn, currentValue, defaultValue, parseValue, saveNerd, resetNerd } from "../core/nerd.js";
 import { logAction, adminLog, actionsBy, clearAdminLog, MAX_LOG } from "../core/adminlog.js";
 import { runChecks, reportLines, summary } from "../core/selfcheck.js";
-import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, playersIn } from "../moderation/region.js";
+import { getAllRegions, getRegion, createRegion, deleteRegion, regionAt, setRegionPermission, playersIn, allowed, MEMBER_SWITCHES } from "../moderation/region.js";
 import { isUnlocked, tellLocked } from "../core/unlock.js";
 import { addPunishment, allHistory, historyOf, clearHistoryOf, clearAllHistory, flushHistory, headIcon, suspectOf, clearSuspect } from "../moderation/history.js";
 import { oreAlertsOn, setOreAlerts, trackedOres, addOre, removeOre, resetOres, oreHistory, clearOreHistory, oreName, MAX_HISTORY, setOreWhitelist } from "../moderation/ores.js";
@@ -1020,9 +1020,16 @@ function openRegion(player, key) {
     tell(player, "§cThat region was deleted");
     return openRegions(player);
   }
+  const closed = r.permissions.enter === false;
   /** @type {[string, string | undefined, () => void][]} */
   const buttons = REGION_SWITCHES.map(([k, label, , pic]) => {
     const on = !!(/** @type {any} */ (r.permissions)[k]);
+    if (closed && MEMBER_SWITCHES.includes(k)) {
+      return /** @type {[string, string | undefined, () => void]} */ ([`§8${label}: blocked\n§8Because Entering is blocked`, pic, () => {
+        tell(player, `§eEntering is blocked for ${r.name}, so members can't do anything there. Allow Entering first to change ${label}.`);
+        openRegion(player, key);
+      }]);
+    }
     return /** @type {[string, string | undefined, () => void]} */ ([`${on ? "§a" : "§c"}${label}: ${on ? "allowed" : "blocked"}\n§8Tap to ${on ? "block" : "allow"}`, pic, () => {
       const cur = getRegion(key);
       if (!cur || !isAdmin(player)) return openRegions(player);
@@ -1060,7 +1067,8 @@ function openRegion(player, key) {
     "§8These switches are for this region only.",
     "",
     "§7What members may do inside. Tap a switch to change it:",
-    ...REGION_SWITCHES.map(([k, label, desc]) => `${(/** @type {any} */ (r.permissions))[k] ? "§a✔" : "§c✘"} §f${label}§8: ${desc}`),
+    ...(closed ? ["§c§lEntering is blocked:§r§c members can't come in, so everything they'd do there is blocked too."] : []),
+    ...REGION_SWITCHES.map(([k, label, desc]) => `${(k === "explosions" || k === "enter" ? (/** @type {any} */ (r.permissions))[k] : allowed(r, k)) ? "§a✔" : "§c✘"} §f${label}§8: ${desc}`),
   ].join("\n");
   menu(player, `Region: ${r.name}`, body, buttons);
 }

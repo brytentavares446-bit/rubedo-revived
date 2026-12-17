@@ -22,6 +22,19 @@ function withDefaults(r) {
   return { ...r, permissions: { ...DEFAULT_REGION_PERMISSIONS, ...(r.permissions ?? {}) } };
 }
 
+/** Things members do inside a region (explosions aren't a member action) */
+export const MEMBER_SWITCHES = ["break", "place", "doorsAndSwitches", "openContainers", "useBlocks", "pvp"];
+
+/**
+ * Is a member allowed to do this in the region? When Entering is blocked,
+ * nothing a member does is allowed there (not even from the edge).
+ * @param {RegionData} r @param {string} key
+ */
+export function allowed(r, key) {
+  if (MEMBER_SWITCHES.includes(key) && r.permissions.enter === false) return false;
+  return !!(/** @type {any} */ (r.permissions)[key]);
+}
+
 /** @returns {RegionData[]} */
 export function getAllRegions() {
   return db_regions.values().map(withDefaults);
@@ -35,7 +48,9 @@ export function getRegion(key) {
 
 /** @param {string} key */
 export function deleteRegion(key) {
-  return db_regions.delete(key);
+  const had = db_regions.delete(key);
+  forget();
+  return had;
 }
 
 export function createRegion(from, to, dimension, name, by = "") {
@@ -43,6 +58,7 @@ export function createRegion(from, to, dimension, name, by = "") {
   /** @type {RegionData} */
   const region = { key, name: name || key, from, to, dimension, permissions: { ...DEFAULT_REGION_PERMISSIONS }, by, date: Date.now() };
   db_regions.set(key, region);
+  forget();
   return region;
 }
 
@@ -63,13 +79,16 @@ export function playersIn(r) {
 
 export function removeRegionAt(loc, dimension) {
   const region = regionAt(loc, dimension);
-  return region ? (db_regions.delete(region.key), region) : undefined;
+  if (region) db_regions.delete(region.key);
+  forget();
+  return region;
 }
 
 /** @param {RegionData} region @param {string} key @param {boolean} value */
 export function setRegionPermission(region, key, value) {
   region.permissions[key] = value;
   db_regions.set(region.key, region);
+  forget();
 }
 
 // ── Protection ─────────────────────────────────────────────────────
@@ -78,6 +97,10 @@ const CONTAINERS = /chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dro
 
 /** Regions cached per tick so busy servers don't re-read storage constantly */
 let cache = { tick: -1, regions: /** @type {RegionData[]} */ ([]) };
+/** A region changed: read them again next time. */
+function forget() {
+  cache = { tick: -1, regions: [] };
+}
 function regionAtCached(loc, dimension) {
   if (cache.tick !== system.currentTick) cache = { tick: system.currentTick, regions: getAllRegions() };
   return cache.regions.find(
@@ -91,7 +114,7 @@ function regionAtCached(loc, dimension) {
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   if (isTrusted(ev.player)) return;
   const region = regionAtCached(ev.block.location, ev.dimension.id);
-  if (region && !region.permissions.break) ev.cancel = true;
+  if (region && !allowed(region, "break")) ev.cancel = true;
 });
 
 /** Is this item a block that gets placed? @param {string | undefined} id */
@@ -109,7 +132,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   const region = regionAtCached(ev.block.location, ev.block.dimension.id);
   if (!region) return;
   const id = ev.block.typeId;
-  const p = region.permissions;
+  const p = { place: allowed(region, "place"), doorsAndSwitches: allowed(region, "doorsAndSwitches"), openContainers: allowed(region, "openContainers"), useBlocks: allowed(region, "useBlocks") };
   // Sneaking with a block in hand = placing it, even against a door or chest
   const placing = isBlockItem(ev.itemStack?.typeId) && (ev.player.isSneaking || !(DOORS_SWITCHES.test(id) || CONTAINERS.test(id)));
   if (placing) {
@@ -141,7 +164,7 @@ function pvpBlocked(hurtEntity, attacker) {
   if (hurtEntity.typeId !== "minecraft:player" || attacker?.typeId !== "minecraft:player") return false;
   if (isTrusted(/** @type {Player} */ (attacker))) return false;
   const region = regionAtCached(hurtEntity.location, hurtEntity.dimension.id);
-  return !!region && !region.permissions.pvp;
+  return !!region && !allowed(region, "pvp");
 }
 
 if (BETA.hurt) {
