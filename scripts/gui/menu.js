@@ -883,7 +883,8 @@ function openAntiGrief(player) {
   const on = ANTI_GRIEF.enabled;
   /** @type {[string, string, string, string][]} key, label, what it does, picture */
   const SWITCHES = [
-    ["noBlockDamage", "Explosions don't break blocks", "TNT, fireballs, end crystals, anchors, beds", "textures/blocks/tnt_side"],
+    ["explosivesExplode", "Explosives explode", "Off: TNT, crystals… do nothing", "textures/blocks/tnt_side"],
+    ["explosivesBreakBlocks", "Explosives break blocks", "Off: they hurt, but the ground stays", "textures/blocks/stone"],
     ["creeperExplode", "Creepers explode", "Off: they vanish right before blowing up", "textures/items/gunpowder"],
     ["creeperBreakBlocks", "Creepers break blocks", "Off: they explode, but the ground stays", "textures/blocks/grass_side_carried"],
     ["noFire", "Remove fire from explosions", "Puts out what a blast sets on fire", "textures/items/flint_and_steel"],
@@ -906,9 +907,9 @@ function openAntiGrief(player) {
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const body = [
     `§7Anti-Grief §e[BETA]§7 is ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default; the switches below work once it's on)"}.`,
-    "§fExplosions don't break blocks:§7 TNT, fireballs, end crystals, respawn anchors, beds and TNT minecarts still explode, hurt and push players, but the ground stays. Even an Admin's TNT, until Anti-Grief is off.",
+    "§fExplosives:§7 TNT, fireballs, end crystals, respawn anchors, beds and TNT minecarts (anyone can light them). Explode off: nothing happens, no damage and no broken blocks. Break blocks off (default): they hurt and push players, but the ground stays.",
     "§fCreepers:§7 their own two switches (both on, like normal Minecraft). Creepers explode off: a creeper disappears right before it blows up. Creepers break blocks off: they still explode, but the ground stays.",
-    "§fOnly Admins can have explosives:§7 TNT, end crystals, fire charges, respawn anchors and TNT minecarts are taken from Members and Staff, they can't pick them up, and ones they place or light are removed.",
+    "§fOnly Admins can have explosives:§7 TNT, end crystals, fire charges, respawn anchors and TNT minecarts are taken from Members and Staff, and they can't pick them up or place them.",
   ].join("\n");
   menu(player, "Anti-Grief", body, buttons);
 }

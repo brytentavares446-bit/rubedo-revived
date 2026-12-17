@@ -6,19 +6,18 @@ import { BETA } from "../core/beta.js";
 /**
  * Anti-Grief [BETA] (off by default; Rubedo Settings → Anti-Grief)
  * --------------------------------------------------------------------------
- * - Explosions don't break blocks: TNT, fireballs, end crystals, respawn
- *   anchors, beds and TNT minecarts still blow up (they hurt and push players)
- *   but the ground stays. Creepers have their own two switches: explode
- *   (off: they disappear right before blowing up) and break blocks.
+ * - Explosives (TNT, fireballs, end crystals, respawn anchors, beds, TNT
+ *   minecarts; anyone can light them) and creepers each have two switches:
+ *   explode (off: nothing happens, the TNT or creeper just disappears) and
+ *   break blocks (off: they still hurt and push players, the ground stays).
  * - The fire an explosion leaves is put out.
  * - Only Admins and up can have explosives: TNT, end crystals, fire charges,
  *   respawn anchors and TNT minecarts are taken from everyone else, they can't
- *   pick them up, and ones they set off are removed.
+ *   pick them up or place them.
  * --------------------------------------------------------------------------
  */
 
 export const EXPLOSIVE_ITEMS = ["minecraft:tnt", "minecraft:end_crystal", "minecraft:fire_charge", "minecraft:respawn_anchor", "minecraft:tnt_minecart"];
-const EXPLOSIVE_ENTITIES = ["minecraft:tnt", "minecraft:ender_crystal", "minecraft:end_crystal", "minecraft:tnt_minecart", "minecraft:fireball"];
 
 const on = () => ANTI_GRIEF.enabled;
 
@@ -32,8 +31,8 @@ world.beforeEvents.explosion.subscribe((ev) => {
     creeper = ev.source?.typeId === "minecraft:creeper";
     at = ev.source?.location;
   } catch {}
-  if (creeper && !ANTI_GRIEF.creeperExplode) {
-    // the creeper disappears right before it blows up
+  if (creeper ? !ANTI_GRIEF.creeperExplode : !ANTI_GRIEF.explosivesExplode) {
+    // no explosion at all: the creeper or TNT just disappears
     ev.cancel = true;
     const src = ev.source;
     system.run(() => {
@@ -45,7 +44,7 @@ world.beforeEvents.explosion.subscribe((ev) => {
   }
   const blocks = ev.getImpactedBlocks();
   if (!at && blocks.length) at = blocks[Math.floor(blocks.length / 2)].location;
-  const protect = creeper ? !ANTI_GRIEF.creeperBreakBlocks : ANTI_GRIEF.noBlockDamage;
+  const protect = creeper ? !ANTI_GRIEF.creeperBreakBlocks : !ANTI_GRIEF.explosivesBreakBlocks;
   if (protect && blocks.length) ev.setImpactedBlocks([]);
   if (ANTI_GRIEF.noFire && at) {
     const where = { ...at };
@@ -107,7 +106,7 @@ if (BETA.pickup) {
   });
 }
 
-// Placed or lit by a non-Admin (with nobody Admin around): removed
+// Placed by a non-Admin: removed
 world.afterEvents.playerPlaceBlock.subscribe(({ player, block }) => {
   if (!explosivesOn() || isAdmin(player)) return;
   try {
@@ -115,32 +114,5 @@ world.afterEvents.playerPlaceBlock.subscribe(({ player, block }) => {
       block.setType("minecraft:air");
       tellOnce(player);
     }
-  } catch {}
-});
-world.afterEvents.entitySpawn.subscribe(({ entity }) => {
-  if (!explosivesOn()) return;
-  let id, loc, dimId;
-  try {
-    id = entity.typeId;
-    if (!EXPLOSIVE_ENTITIES.includes(id)) return;
-    loc = entity.location;
-    dimId = entity.dimension.id;
-  } catch {
-    return;
-  }
-  // Who set it off? The nearest player within 8 blocks.
-  let nearest, best = 64;
-  for (const p of world.getPlayers()) {
-    try {
-      if (p.dimension.id !== dimId) continue;
-      const d = (p.location.x - loc.x) ** 2 + (p.location.y - loc.y) ** 2 + (p.location.z - loc.z) ** 2;
-      if (d < best) [nearest, best] = [p, d];
-    } catch {}
-  }
-  if (!nearest || isAdmin(nearest)) return;
-  if (id === "minecraft:fireball") return; // ghasts shoot these too: the blast just won't break blocks
-  try {
-    entity.remove();
-    tellOnce(nearest);
   } catch {}
 });

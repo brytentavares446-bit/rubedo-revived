@@ -156,7 +156,8 @@ const SETTINGS = [
   },
   // Anti-Grief has its own menu (Rubedo Settings → Anti-Grief), not a Nerd page
   { key: "antiGrief.enabled", page: "antigrief", label: "Anti-Grief", kind: "bool", obj: ANTI_GRIEF, prop: "enabled" },
-  { key: "antiGrief.noBlockDamage", page: "antigrief", label: "Explosions don't break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "noBlockDamage" },
+  { key: "antiGrief.explosivesExplode", page: "antigrief", label: "Explosives explode", kind: "bool", obj: ANTI_GRIEF, prop: "explosivesExplode" },
+  { key: "antiGrief.explosivesBreakBlocks", page: "antigrief", label: "Explosives break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "explosivesBreakBlocks" },
   { key: "antiGrief.creeperExplode", page: "antigrief", label: "Creepers explode", kind: "bool", obj: ANTI_GRIEF, prop: "creeperExplode" },
   { key: "antiGrief.creeperBreakBlocks", page: "antigrief", label: "Creepers break blocks", kind: "bool", obj: ANTI_GRIEF, prop: "creeperBreakBlocks" },
   { key: "antiGrief.noFire", page: "antigrief", label: "Remove fire from explosions", kind: "bool", obj: ANTI_GRIEF, prop: "noFire" },
