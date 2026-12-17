@@ -845,7 +845,7 @@ function openOreAlerts(player) {
   }
   buttons.push([BACK, "textures/items/arrow", () => openSettingsMenu(player)]);
   const body = [
-    `§7Ore Alerts are ${on ? "§aON" : "§cOFF"}§7.`,
+    `§7Ore Alerts are ${on ? "§aON" : "§cOFF"}§7${on ? "" : " (off by default: nothing is tracked, warned or marked X-RAY SUSPECT until it's on)"}.`,
     "§7Staff get a message when someone mines a vein of a tracked ore. A whole vein is one alert. Nothing in the world is changed.",
     `§7History: the newest ${MAX_HISTORY} finds; the oldest is removed when a new one comes in.`,
     ...(admin ? [] : ["", "§8Only Admins and up can change these settings."]),

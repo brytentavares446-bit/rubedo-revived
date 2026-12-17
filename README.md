@@ -27,7 +27,9 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
   340"*), one alert per vein, a mild *"might want to check on them"* at 30–49 of one ore
-  within an hour, and *"keep an eye on them!"* at 50 or more. Pick the ores yourself (type them, like `iron_ore`; deepslate
+  within an hour, *"keep an eye on them!"* at 50 or more, and a lasting **⚠ X-RAY SUSPECT**
+  mark at 2 stacks (128) of one ore in 1½ hours. **Off by default**: an Admin turns it on
+  in Rubedo Settings → Ore Alerts. Pick the ores yourself (type them, like `iron_ore`; deepslate
   counts too). A history of the newest 100 finds, with the clear button at the top and
   a teleport button for each find. **Player History**: everyone who has joined, with
   last seen, joins, ores mined, flags, punishments and reports. Both are in the UI;
@@ -372,7 +374,9 @@ tells staff who finds a lot of ores instead, and changes nothing in the world.
 * **History**: the newest 100 finds, newest first, each with the ore's picture. When a new
   find comes in, the oldest is removed. **Clear history** is at the top (asks first).
   Tap a find to **teleport there**, see the player's history or open their player page.
-* **X-RAY SUSPECT:** mining **2 stacks (128) of one ore within 1½ hours**, counted
+* **X-RAY SUSPECT** (part of Ore Alerts, so it's **off by default** too: nothing is
+  tracked or marked until an Admin turns Ore Alerts on): mining **2 stacks (128) of one
+  ore within 1½ hours**, counted
   **across leaving and rejoining**, is almost impossible without x-ray. Staff get a big
   alert, and the player is marked **⚠ X-RAY SUSPECT** on their status (Players and Player
   History). The mark **stays** (also after rejoining or a restart) until an Admin or higher
