@@ -10,9 +10,11 @@ screen, regions and moderation tools, plus the Smelly API extras it shipped with
 
 ## 🎬 Watch the video
 
-See Rubedo Revived in action: **https://youtu.be/kO-U4VojqsQ**
+What's new in v2.15.0: **https://youtu.be/qEVdtuGdrKQ**
 
-[![Rubedo Revived showcase](https://img.youtube.com/vi/kO-U4VojqsQ/hqdefault.jpg)](https://youtu.be/kO-U4VojqsQ)
+[![Rubedo Revived v2.15.0](https://img.youtube.com/vi/qEVdtuGdrKQ/hqdefault.jpg)](https://youtu.be/qEVdtuGdrKQ)
+
+The first showcase: **https://youtu.be/kO-U4VojqsQ**
 
 ## 💬 Discord: suggestions and bug reports
 
