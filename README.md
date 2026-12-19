@@ -8,6 +8,9 @@ Rubedo Revived keeps Rubedo's modules, the chest GUI (player heads → inventori
 screen, regions and moderation tools, plus the Smelly API extras it shipped with
 (`-ping`, `-database`, `-itemdb`, watchdog protection).
 
+**Credits:** idea, design and testing by **Talking Ben3117**. Code made with help from
+**Claude (AI)**. Based on **Rubedo** by **Smell of curry** (MIT).
+
 ## 🎬 Watch the video
 
 What's new in v2.15.0: **https://youtu.be/qEVdtuGdrKQ**
