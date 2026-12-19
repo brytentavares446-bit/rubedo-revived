@@ -12,7 +12,7 @@ import { isFrozen } from "../moderation/freeze.js";
  * - Hitting a target far outside your view direction
  * - Hitting many different targets within a few ticks
  * - More than maxCps hits per second
- * - GhostHand [BETA]: hitting through a full solid block (every line from
+ * - GhostHand: hitting through a full solid block (every line from
  *   your eyes to the target goes through stone, logs, dirt…)
  * With the beta API the offending hits are cancelled, not just flagged.
  * --------------------------------------------------------------------------
@@ -20,16 +20,21 @@ import { isFrozen } from "../moderation/freeze.js";
 
 /**
  * Is a full solid block in the way on the straight line from a to b?
- * The last bit next to the target is skipped (it may stand in a doorway).
+ * The last bit next to the target is skipped (it may stand in a doorway),
+ * and so is the block the target point itself is in (a mob pushed half into
+ * a wall can still be hit).
  * @param {import("@minecraft/server").Dimension} dim @param {import("@minecraft/server").Vector3} a @param {import("@minecraft/server").Vector3} b
  */
 function blockedLine(dim, a, b) {
   const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   const steps = Math.ceil(len / 0.1);
+  const end = { x: Math.floor(b.x), y: Math.floor(b.y), z: Math.floor(b.z) };
   for (let i = 1; i < steps - 1; i++) {
     const t = i / steps;
+    const at = { x: Math.floor(a.x + (b.x - a.x) * t), y: Math.floor(a.y + (b.y - a.y) * t), z: Math.floor(a.z + (b.z - a.z) * t) };
+    if (at.x === end.x && at.y === end.y && at.z === end.z) continue;
     try {
-      const blk = dim.getBlock({ x: Math.floor(a.x + (b.x - a.x) * t), y: Math.floor(a.y + (b.y - a.y) * t), z: Math.floor(a.z + (b.z - a.z) * t) });
+      const blk = dim.getBlock(at);
       if (blk && isFullSolid(blk.typeId)) return blk.typeId;
     } catch {}
   }
@@ -124,17 +129,27 @@ onAttack((player, hitEntity, ctx) => {
 world.afterEvents.playerLeave.subscribe(({ playerId }) => state.delete(playerId));
 
 /**
- * Velocity [BETA] (anti-knockback)
+ * Velocity (anti-knockback)
  * --------------------------------------------------------------------------
  * A hit always knocks you back a bit (even full netherite only cuts it by
  * 40%). Anti-knockback hacks don't move AT ALL. After a melee hit we watch
  * the player for a few ticks; not moving even a tiny bit, COMBAT.velocityBuffer
  * hits in a row, is flagged. Skipped when a block behind them stops the
  * knockback, in cobwebs, riding, frozen, or with movement turned off.
+ * Lag: a laggy player doesn't move either (nothing reaches the server), but
+ * then everything they missed arrives at once. So each still hit waits one
+ * more second: a sudden catch-up jump in that time means it was lag.
  * --------------------------------------------------------------------------
  */
 const VELOCITY_TICKS = 6;
-/** @type {Map<string, {from: import("@minecraft/server").Vector3, until: number, moved: number, zeroHits: number, pending: boolean}>} */
+/** Ticks to wait for a lag catch-up after a still hit */
+const LAG_WAIT = 20;
+/** A jump this big in one tick (blocks, sideways) is a lag catch-up, not walking or sprinting */
+const CATCH_UP = 0.7;
+/**
+ * @type {Map<string, {from: import("@minecraft/server").Vector3, until: number, moved: number, zeroHits: number, pending: boolean,
+ *   prev?: import("@minecraft/server").Vector3, judging: {at: number, lagged: boolean}[]}>}
+ */
 const kb = new Map();
 
 /** Would something stop the knockback? @param {import("@minecraft/server").Player} p @param {import("@minecraft/server").Entity} attacker */
@@ -175,8 +190,9 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
     if (p.inputPermissions?.isPermissionCategoryEnabled?.(InputPermissionCategory.Movement) === false) return;
   } catch {}
   if (isFrozen(p) || knockbackBlocked(p, attacker)) return;
-  if (!s) kb.set(p.id, (s = { from: { ...p.location }, until: 0, moved: 0, zeroHits: 0, pending: false }));
+  if (!s) kb.set(p.id, (s = { from: { ...p.location }, until: 0, moved: 0, zeroHits: 0, pending: false, judging: [] }));
   s.from = { ...p.location };
+  if (!s.judging.length) s.prev = { ...p.location };
   s.until = system.currentTick + VELOCITY_TICKS;
   s.moved = 0;
   s.pending = true;
@@ -186,23 +202,35 @@ system.runInterval(() => {
   if (!kb.size) return;
   const now = system.currentTick;
   for (const [id, s] of kb) {
-    if (!s.pending) continue;
+    if (!s.pending && !s.judging.length) continue;
     const p = world.getPlayers().find((q) => q.id === id);
     if (!p || !isValid(p)) {
       kb.delete(id);
       continue;
     }
     const l = p.location;
+    // A sudden jump: everything they missed arrived at once (lag)
+    const step = s.prev ? Math.hypot(l.x - s.prev.x, l.z - s.prev.z) : 0;
+    s.prev = { ...l };
+    if (step >= CATCH_UP) for (const j of s.judging) j.lagged = true;
+    while (s.judging.length && now >= s.judging[0].at) {
+      const j = /** @type {{at: number, lagged: boolean}} */ (s.judging.shift());
+      if (j.lagged) continue; // lag, not anti-knockback
+      if (++s.zeroHits >= COMBAT.velocityBuffer) {
+        flag(/** @type {import("@minecraft/server").Player} */ (p), "combat", `velocity: didn't move after ${s.zeroHits} hits (anti-knockback)`);
+      }
+    }
+    if (!s.pending) continue;
     s.moved = Math.max(s.moved, Math.hypot(l.x - s.from.x, l.y - s.from.y, l.z - s.from.z));
     if (now < s.until) continue;
     s.pending = false;
     if (s.moved >= 0.02) {
       s.zeroHits = 0;
+      s.judging = [];
       continue;
     }
-    if (++s.zeroHits >= COMBAT.velocityBuffer) {
-      flag(/** @type {import("@minecraft/server").Player} */ (p), "combat", `velocity: didn't move after ${s.zeroHits} hits (anti-knockback)`);
-    }
+    // Didn't move: wait a moment to see if it was lag
+    s.judging.push({ at: now + LAG_WAIT, lagged: false });
   }
 }, 1);
 

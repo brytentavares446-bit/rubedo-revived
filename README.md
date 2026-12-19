@@ -90,6 +90,52 @@ From weakest to strongest. You can only punish or change players **below** you.
 
 ## What's new
 
+* **v2.16.0:** **Rubber-band [BETA]** (new check under Movement checks, on, **alert
+  only**): on servers, Minecraft pulls a player back when their movement doesn't add up
+  (its own movement correction), and movement hacks get pulled back over and over. Being
+  pulled back 1.5+ blocks to a spot they just left **10 times in 30 seconds** is an alert
+  (*"failed rubberBand [BETA] (pulled back 10 times in 30s (movement hack?))"*). Lag can do
+  it too, so it doesn't kick by default (Rubedo Settings → Auto Mod can change that). Ender
+  pearls, teleports, knockback, slime, water, respawning and riding don't count. The
+  distance, count and seconds are in Nerd Settings → Check sensitivity.
+  **Out of beta:** tested in game and fixed up, these lost their **[BETA]** label:
+  **Phase**, **Jesus**, **Vehicle**, **Fast Break**, **GhostHand** and **Velocity**
+  (Combat), **through walls** (Nuker) and **ElytraFly** (Fly). Still **[BETA]** until
+  they're tested more: **Chest Stealer**, **Rubber-band**, **scaffold** (Placing), **long
+  teleports** and **NoFall** (Fly), **enchanted food** (Illegal Items) and **Anti-Grief**.
+  **Bug fixes in v2.16.0:**
+  * **NoFall** false flags (it also gives back the damage, so some could kill you):
+    * killed in mid-air, or teleported, set back or sent through a portal while falling:
+      the fall counted from where it started, so respawning or arriving was a huge fall
+    * `/gamerule falldamage false`: no fall hurts, so every big fall was flagged
+    * a **mace** smash attack (the hit takes the fall damage away)
+    * knocked back on the way down (a hit, an explosion)
+    * falling through **cobwebs**, berry bushes or powder snow (the fall starts over there)
+    * landing on a **waterlogged** block, or riding down on a **happy ghast's** back
+    * and one the other way: landing on **bedrock** counted as a soft landing (like a
+      bed), so NoFall hacks got away with it there
+  * **Lag in mid-air:** a game that froze for half a second in the middle of a jump (like
+    a phone loading chunks) was *"hovering"*. Not moving at all now has to go on for 3
+    seconds; hovering while moving is still caught after 12 ticks. Same for elytras.
+  * **ElytraFly:** a shulker's levitation, a TNT launcher or a hit while gliding was
+    flagged.
+  * **Happy ghasts:** standing on one's back was *ground spoof* (and going up with it
+    *"rose"*), and flying one was *EntityFly*. Mounts from add-ons that fly aren't checked
+    for flying either.
+  * **Vehicle:** passengers were checked as if they were steering (only the rider in
+    front is now), horses and pigs on **ice** were *too fast*, and pigs, striders and camels
+    had limits that were too low.
+  * **Velocity:** lag (not moving, then everything arriving at once) counted as no
+    knockback. A hit they didn't move after now waits a second for that catch-up.
+  * **GhostHand:** a mob pushed half into a wall couldn't be hit.
+  * **Scaffold:** towering up with **scaffolding** (it goes on top wherever you look) was
+    flagged, and so could fast real turns while bridging: only the tick right before and
+    right after a placement counts now.
+  * **Chest Stealer:** crafting next to an open chest, and one stack landing in two
+    inventory slots, counted as taking stacks. Only what the chest really lost counts now
+    (a whole chest taken at once is still caught).
+  * **Phase** and **Speed:** being pulled back by the server counted as walking through a
+    wall or as speed.
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
   340"*), one alert per vein, a mild *"might want to check on them"* at 30–49 of one ore
@@ -410,7 +456,7 @@ From weakest to strongest. You can only punish or change players **below** you.
 
 | | **Beta build** (default) | **Stable build** |
 |---|---|---|
-| File | `RubedoRevived-v2.15.0-beta.mcaddon` | `RubedoRevived-v2.15.0-stable.mcaddon` |
+| File | `RubedoRevived-v2.16.0-beta.mcaddon` | `RubedoRevived-v2.16.0-stable.mcaddon` |
 | Needs | **Beta APIs** experiment ON, Minecraft **1.26.70** | Nothing, Minecraft **1.26.60+** |
 | Chat commands (`-ban`, `-help`…) | ✅ | ❌ use `/rubedo:ban` |
 | Mutes | ✅ | ❌ |
@@ -458,19 +504,20 @@ entity, which broke vanilla features as well as Rubedo on every update.
 |---|---|---|
 | `cbe` | Banned items, 32k enchants, oversized stacks, crash names, command block minecarts | remove item, kick at VL 5 |
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
-| `fly` | Survival flight, hovering, high jumps, ground spoof, blink, Click TP (blink 4–64 blocks in a tick, long teleports **[BETA]** over 64; `tag @p add rubedo:tp` before a command block `tp`), NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied), ElytraFly **[BETA]** (climbing, hovering or racing with an elytra and no firework) | setback, kick at VL 30 |
+| `fly` | Survival flight, hovering, high jumps, ground spoof, blink, Click TP (blink 4–64 blocks in a tick, long teleports **[BETA]** over 64; `tag @p add rubedo:tp` before a command block `tp`), NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied), ElytraFly (climbing, hovering or racing with an elytra and no firework) | setback, kick at VL 30 |
 | `speed` | Speed/bhop | setback, kick at VL 40 |
-| `phase` **[BETA]** | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
+| `phase` | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | Anti-Grief **[BETA]** (Rubedo Settings → Anti-Grief, off by default) | Explode / break blocks / hurt mobs switches for each exploding thing (and per region), Never destroyed / Can still be destroyed block lists, Never hurt mob list, fire from explosions put out, explosives for Admins only | explosion stopped or blocks kept, items removed |
-| `vehicle` **[BETA]** | EntityFly, EntitySpeed and EntityJesus: a boat, horse, pig, strider, camel or minecart flying, too fast or walking on water | put back, kick at VL 20 |
-| `jesus` **[BETA]** | Jesus: standing or walking on top of water or lava (swimming, lily pads, Frost Walker ice and boats are fine) | set back, kick at VL 20 |
+| `vehicle` | EntityFly, EntitySpeed and EntityJesus: a boat, horse, pig, strider, camel, llama or minecart flying, too fast or walking on water (only the rider steering is checked; happy ghasts may fly) | put back, kick at VL 20 |
+| `jesus` | Jesus: standing or walking on top of water or lava (swimming, lily pads, Frost Walker ice and boats are fine) | set back, kick at VL 20 |
+| `rubberBand` **[BETA]** | Rubber-band: Minecraft keeps pulling them back (its own movement correction on servers), 10 times in 30 seconds. Pearls, teleports, knockback, slime and water don't count | **alert only** (lag can do it too) |
 | `gamemode` | Non-staff in creative/spectator | **joining** in creative/spectator: quietly set to survival, no punishment. **After joining:** change cancelled and a 1h ban |
 | `nameSpoof` | Invalid gamertags, Toolbox spoof, duplicate names | kick on join (duplicates are only ever kicked) |
-| `nuker` | Breaking lots of blocks: faster than 70 ms or more than 10 a second (blocks you can legitimately mine instantly don't count), blocks you aren't looking at (3 in a row), blocks hidden behind walls **[BETA]** (Fucker / bed breakers), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
-| `fastBreak` **[BETA]** | Fast break: one block mined in less than half the time it should take (clicking or holding). The break is cancelled | kick at VL 20 |
+| `nuker` | Breaking lots of blocks: faster than 70 ms or more than 10 a second (blocks you can legitimately mine instantly don't count), blocks you aren't looking at (3 in a row), blocks hidden behind walls (Fucker / bed breakers), breaking bedrock etc. | cancel break, **ban** at VL 20 (forever) |
+| `fastBreak` | Fast break: one block mined in less than half the time it should take (clicking or holding). The break is cancelled | kick at VL 20 |
 | `place` | Placing banned blocks, and scaffold **[BETA]** (placing under your feet without looking, bridging or towering too fast) | remove block, kick at 20 |
 | `reach` | Block use/break/place beyond 7, hits beyond 4 | cancel, kick at VL 20 |
-| `combat` | Killaura (hits behind you, multi-target), >20 CPS, GhostHand **[BETA]** (hits through solid blocks), Velocity **[BETA]** (no knockback at all) | cancel hit (beta), kick at VL 20 |
+| `combat` | Killaura (hits behind you, multi-target), >20 CPS, GhostHand (hits through solid blocks), Velocity (no knockback at all) | cancel hit (beta), kick at VL 20 |
 | `chestSteal` **[BETA]** | Chest aura (opening a container while looking far away from it, or more than 3 in 1 second: cancelled) and chest stealer (more than 15 item stacks taken in 1 second). | kick at VL 10 |
 | `chatFilter` | About 1,000 bad words and slurs in English and 15+ other languages, also spelled around the filter (f\*ck, sh1t, fuuuck, motherfucking). Your own blocked and allowed words in Nerd Settings → Chat filter (beta build) | block message, mute 5 min after 3. **On by default** |
 | `spam` | A 4th message within 1 second, or the same message 4 times in a row (beta) | block message; after 3, a mute that gets **longer each time**: 1m, 2m, 3m, 5m, 8m, 14m, 30m, 1h, then forever |
@@ -507,7 +554,7 @@ toggled on under Experiments, then copy it to the server.
 
 Then start BDS and look for:
 ```
-[Rubedo] Rubedo Revived v2.15.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
+[Rubedo] Rubedo Revived v2.16.0 loaded (beta features: chat, hurt, place, attack, pickup, watchdog)
 ```
 
 For Realms or single player, open the `.mcaddon` (it imports both packs), add the
@@ -645,7 +692,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, blink distance, long teleport distance, ender pearl landing distance, staff teleport distance, Anti-Bot times and tries, phase ticks, Jesus ticks, NoFall height, ElytraFly climb time and top speed, Vehicle air time and speed, Velocity hits, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, blink distance, long teleport distance, ender pearl landing distance, staff teleport distance, Anti-Bot times and tries, phase ticks, Jesus ticks, rubber-band distance, count and seconds, NoFall height, ElytraFly climb time and top speed, Vehicle air time and speed, Velocity hits, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
@@ -936,9 +983,9 @@ of its checks are on (it glows when all of them are):
 
 | Category | Checks |
 |---|---|
-| **Movement checks** | Fly (with NoFall **[BETA]**, ElytraFly **[BETA]**, ground spoof, blink and long teleports **[BETA]**), Speed, Phase, Jesus, Vehicle |
-| **Combat checks** | Reach, Combat (killaura, autoclicker, GhostHand **[BETA]**, Velocity **[BETA]**) |
-| **Block checks** | Nuker, Fast Break, Placing (with scaffold), Chest Stealer |
+| **Movement checks** | Fly (with NoFall **[BETA]**, ElytraFly, ground spoof, blink and long teleports **[BETA]**), Speed, Phase, Jesus, Vehicle, Rubber-band **[BETA]** |
+| **Combat checks** | Reach, Combat (killaura, autoclicker, GhostHand, Velocity) |
+| **Block checks** | Nuker, Fast Break, Placing (with scaffold **[BETA]**), Chest Stealer **[BETA]** |
 | **Item and player checks** | Illegal Items (CBE), Crasher, Gamemode, Name Spoof |
 | **Chat checks** | Chat Filter, Anti-Spam |
 

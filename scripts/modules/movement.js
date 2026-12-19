@@ -31,7 +31,8 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{x:number,y:number,z:number}} V3
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
- *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, knocked?: number, knockLen?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number}} MoveState
+ *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, knocked?: number, knockLen?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number,
+ *   trail: {x:number,y:number,z:number,t:number}[], snaps?: number[], frozenAir?: number, frozenGlide?: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 /**
@@ -48,7 +49,7 @@ function getState(player) {
   let s = states.get(player.id);
   if (!s) {
     s = { hist: [], ignoreUntil: system.currentTick + 40, speedBuf: 0, phaseBuf: 0, jesus: 0, spoofBuf: 0, airTicks: 0, hover: 0,
-      lastIce: -1e9, bounceUntil: -1e9, lastHurt: -1e9, lastPearl: -1e9, lastLaunch: -1e9 };
+      lastIce: -1e9, bounceUntil: -1e9, lastHurt: -1e9, lastPearl: -1e9, lastLaunch: -1e9, trail: [] };
     states.set(player.id, s);
   }
   return s;
@@ -157,8 +158,67 @@ function onLiquid(player) {
   }
 }
 
-/** Blocks that soften or stop fall damage */
-const SOFT_LANDING = /slime|hay_block|bed|honey|powder_snow|web|scaffolding|water|bubble|vine|ladder|sweet_berry/;
+/** Blocks that soften or stop fall damage (a bed, not bedrock) */
+const SOFT_LANDING = /slime|hay_block|honey|powder_snow|web|scaffolding|water|bubble|vine|ladder|sweet_berry|(^minecraft:|_)bed$/;
+
+/** Did they land on (or in) something soft: hay, slime, a bed, water, a waterlogged block…? @param {import("@minecraft/server").Dimension} dim @param {V3} loc */
+function softLanding(dim, loc) {
+  for (const dy of [-0.2, 0.1]) {
+    const b = blockAt(dim, loc.x, loc.y + dy, loc.z);
+    if (!b) continue;
+    if (SOFT_LANDING.test(b.typeId)) return true;
+    try {
+      if (b.isWaterlogged) return true;
+    } catch {}
+  }
+  return false;
+}
+
+/** Is fall damage on in this world? (/gamerule falldamage false: nobody gets hurt by falls) */
+function fallDamageOn() {
+  try {
+    return world.gameRules.fallDamage !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** The player is holding a mace (a mace smash cancels the fall damage) @param {Player} player */
+function holdsMace(player) {
+  try {
+    return player.getComponent("minecraft:equippable")?.getEquipment(/** @type {any} */ ("Mainhand"))?.typeId === "minecraft:mace";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Entities players can stand on, [half width, height]. A happy ghast is
+ * 4 blocks tall, so the usual "something right under the feet" check misses it.
+ * @type {Record<string, [number, number]>}
+ */
+const STAND_ON = {
+  "minecraft:happy_ghast": [2.1, 4.0],
+  "minecraft:boat": [0.75, 0.6],
+  "minecraft:chest_boat": [0.75, 0.6],
+  "minecraft:minecart": [0.5, 0.75],
+  "minecraft:shulker": [0.55, 1.05],
+  "minecraft:player": [0.35, 1.8],
+};
+/** Standing on top of a happy ghast, a boat, a shulker…? @param {Player} player */
+function onEntityTop(player) {
+  const { x, y, z } = player.location;
+  try {
+    return player.dimension.getEntities({ location: { x, y: y - 2.5, z }, maxDistance: 4.5, excludeTypes: ["minecraft:item"] }).some((e) => {
+      if (e.id === player.id) return false;
+      const [hw, h] = STAND_ON[e.typeId] ?? [0.6, 1.8];
+      const l = e.location;
+      return Math.abs(y - (l.y + h)) <= 0.6 && Math.abs(x - l.x) <= hw + 0.35 && Math.abs(z - l.z) <= hw + 0.35;
+    });
+  } catch {
+    return false;
+  }
+}
 
 /** Fall damage they should take from this fall (Feather Falling, Protection, Resistance, Jump Boost). @param {Player} player @param {number} fell */
 function fallDamage(player, fell) {
@@ -294,11 +354,50 @@ function supported(player) {
       if (!b || (!b.isAir && !b.isLiquid)) return true;
     }
   }
+  return onEntity(player);
+}
+
+/** Standing on a mob, a boat, someone's head or a happy ghast's back? @param {Player} player */
+function onEntity(player) {
+  const { x, y, z } = player.location;
   try {
     // Mobs, boats and other players (landing on someone's head in PvP)
-    return player.dimension.getEntities({ location: { x, y: y - 0.5, z }, maxDistance: 1.5, excludeTypes: ["minecraft:item"] }).some((e) => e.id !== player.id);
+    if (player.dimension.getEntities({ location: { x, y: y - 0.5, z }, maxDistance: 1.5, excludeTypes: ["minecraft:item"] }).some((e) => e.id !== player.id)) return true;
   } catch {
     return true;
+  }
+  // Big ones: standing on the back of a happy ghast
+  return onEntityTop(player);
+}
+
+/**
+ * Rubber-band: did this move take them straight back (against the way they
+ * were going) to a spot they were at in the last 2 seconds? That's the
+ * server pulling them back, not a jump forward like blink.
+ * @param {MoveState} s @param {V3} loc @param {number} dx @param {number} dy @param {number} dz @param {number} now
+ */
+function snappedBack(s, loc, dx, dy, dz, now) {
+  const t = s.trail;
+  if (t.length < 2) return false;
+  const p1 = t[t.length - 1], p0 = t[t.length - 2];
+  const vx = p1.x - p0.x, vy = p1.y - p0.y, vz = p1.z - p0.z;
+  if (Math.hypot(vx, vy, vz) < 0.05 || dx * vx + dy * vy + dz * vz >= 0) return false;
+  for (let i = t.length - 2; i >= 0 && now - t[i].t <= 40; i--) {
+    if (Math.hypot(loc.x - t[i].x, loc.y - t[i].y, loc.z - t[i].z) <= 1) return true;
+  }
+  return false;
+}
+
+/** Count a pull-back; enough of them close together is flagged (alert only by default) @param {Player} player @param {MoveState} s @param {number} now */
+function countSnap(player, s, now) {
+  if (!moduleOn("rubberBand") || exempt(player, "rubberBand")) return;
+  const window = M.rubberBandSeconds * 20;
+  s.snaps = (s.snaps ?? []).filter((t) => now - t < window);
+  s.snaps.push(now);
+  if (s.snaps.length >= M.rubberBandCount) {
+    const n = s.snaps.length;
+    s.snaps = [];
+    flag(player, "rubberBand", `pulled back ${n} times in ${M.rubberBandSeconds}s (movement hack?)`);
   }
 }
 
@@ -307,9 +406,15 @@ function reset(s, loc, dim, now) {
   s.last = { x: loc.x, y: loc.y, z: loc.z };
   s.lastDim = dim;
   s.hist = [{ x: loc.x, z: loc.z, t: now }];
+  s.trail = [{ x: loc.x, y: loc.y, z: loc.z, t: now }];
   s.airTicks = 0;
   s.hover = 0;
+  s.frozenAir = 0;
+  s.frozenGlide = 0;
   s.groundY = loc.y;
+  // A teleport (or respawn, or a portal) isn't a fall: falling from up high,
+  // then teleported down, mustn't look like a huge fall with no damage
+  s.fallPeak = undefined;
   // A teleport isn't their speed: it mustn't become a huge lag allowance
   s.lastSpeed = 0;
   s.still = 0;
@@ -334,8 +439,12 @@ export function ignoreMove(player) {
 function setback(player, s) {
   s.ignoreUntil = system.currentTick + 3;
   s.hist = [];
+  s.trail = [];
   s.airTicks = 0;
   s.hover = 0;
+  s.frozenAir = 0;
+  s.frozenGlide = 0;
+  s.fallPeak = undefined;
   s.phaseBuf = 0;
   s.phaseEntered = false;
   s.phaseBlocks?.clear();
@@ -380,6 +489,17 @@ function check(player) {
   const prevDy = s.lastDy;
   s.lastDy = dy;
 
+  // Rubber-band: pulled straight back to where they just were (the server
+  // undoing their movement). That's never blink. It counts for the
+  // rubber-band check unless something real threw them back (a hit, a pearl,
+  // slime, water, a piston…).
+  const snapped = Math.hypot(dx, dy, dz) >= M.rubberBandDistance && snappedBack(s, loc, dx, dy, dz, now);
+  const pulledBack = snapped && !(now - s.lastPearl < 100 || now - (s.lastChorus ?? -1e9) < 100 || now - s.lastLaunch < 80 ||
+    now - s.lastHurt < 40 || s.knocked !== undefined || now < s.bounceUntil || player.isInWater || player.isSwimming ||
+    now < (s.phaseGraceUntil ?? 0) || teleportedByRubedo(player.id));
+  s.trail.push({ x: loc.x, y: loc.y, z: loc.z, t: now });
+  while (s.trail.length > 41) s.trail.shift();
+
   // Lag: a laggy player's movement can stop for a few ticks, then arrive all at
   // once. If they were moving before it stopped, they may catch up the distance
   // they could have covered meanwhile (not if they were standing still).
@@ -391,7 +511,8 @@ function check(player) {
     const stuck = Math.min(s.still ?? 0, 30);
     if (stuck >= 2 && (s.lastSpeed ?? 0) > 0.05) lagAllowance = stuck * Math.max(s.lastSpeed ?? 0, 0.3) * 1.5;
     s.still = 0;
-    s.lastSpeed = lagAllowance ? s.lastSpeed : h;
+    // being pulled back isn't their speed either
+    if (!pulledBack) s.lastSpeed = lagAllowance ? s.lastSpeed : h;
   }
 
   const gm = gameModeOf(player);
@@ -405,6 +526,7 @@ function check(player) {
   }
   const flyOn = moduleOn("fly") && !exempt(player, "fly");
   const speedOn = moduleOn("speed");
+  if (pulledBack) countSnap(player, s, now);
 
   const gliding = player.isGliding;
   const inWater = player.isInWater || player.isSwimming;
@@ -422,7 +544,7 @@ function check(player) {
   // Blink / teleport
   if (flyOn) {
     const limit = (gliding || recentHurt ? M.maxTickDistance * 2 : M.maxTickDistance) + lagAllowance;
-    if (h > limit || dy > 5) {
+    if (!pulledBack && (h > limit || dy > 5)) {
       if (now - (s.lastChorus ?? -1e9) < 100 || recentLaunch || teleportedByRubedo(player.id)) return reset(s, loc, dim.id, now);
       // Their ender pearl landed here (however long it took: water, PvP...)
       if (pearlLanded(player, loc)) return reset(s, loc, dim.id, now);
@@ -447,33 +569,47 @@ function check(player) {
     if (player.isFlying) return fail(player, "fly", "flying in survival", s, 2);
 
     // ElytraFly: a real elytra can't climb for long, hover, or go super fast
-    // without a boost (firework, trident, wind charge)
-    if (gliding && !recentLaunch && !inWater) {
-      // a real elytra pulling up trades speed for height: it always slows down
-      const speed3 = Math.hypot(h, dy);
-      const keepsSpeed = speed3 >= (s.glideSpeed ?? 0) - 0.01;
-      s.glideSpeed = speed3;
-      s.glideClimb = dy > 0.05 && keepsSpeed ? (s.glideClimb ?? 0) + 1 : 0;
-      s.glideHover = h < 0.1 && Math.abs(dy) < 0.05 ? (s.glideHover ?? 0) + 1 : 0;
-      s.glideFast = h > M.elytraMaxSpeed ? (s.glideFast ?? 0) + 1 : Math.max(0, (s.glideFast ?? 0) - 1);
-      if (s.glideClimb >= M.elytraClimbTicks) {
-        const secs = (s.glideClimb / 20).toFixed(1);
-        s.glideClimb = 0;
-        return fail(player, "fly", `elytra fly: climbing for ${secs}s without a firework`, s, 2);
-      }
-      if (s.glideHover >= 20) {
-        s.glideHover = 0;
-        return fail(player, "fly", "elytra fly: hovering while gliding", s, 2);
-      }
-      if (s.glideFast >= 5) {
-        s.glideFast = 0;
-        return fail(player, "fly", `elytra fly: ${h.toFixed(2)} blocks a tick without a firework (max ${M.elytraMaxSpeed})`, s, 2);
+    // without a boost (firework, trident, wind charge). A hit, an explosion
+    // (TNT launchers) or a shulker's levitation can push a real glider too.
+    if (gliding && !recentLaunch && !inWater && !recentHurt && effectLevel(player, "levitation") === 0) {
+      if (!moved) {
+        // Nothing reached the server (lag, or their game froze for a moment):
+        // that's not hovering unless it goes on for a long time
+        s.frozenGlide = (s.frozenGlide ?? 0) + 1;
+        if (s.frozenGlide > M.hoverTicks * 5) {
+          const n = s.frozenGlide;
+          s.frozenGlide = 0;
+          return fail(player, "fly", `elytra fly: hovering without moving for ${n} ticks`, s, 2);
+        }
+      } else {
+        s.frozenGlide = 0;
+        // a real elytra pulling up trades speed for height: it always slows down
+        const speed3 = Math.hypot(h, dy);
+        const keepsSpeed = speed3 >= (s.glideSpeed ?? 0) - 0.01;
+        s.glideSpeed = speed3;
+        s.glideClimb = dy > 0.05 && keepsSpeed ? (s.glideClimb ?? 0) + 1 : 0;
+        s.glideHover = h < 0.1 && Math.abs(dy) < 0.05 ? (s.glideHover ?? 0) + 1 : 0;
+        s.glideFast = h > M.elytraMaxSpeed ? (s.glideFast ?? 0) + 1 : Math.max(0, (s.glideFast ?? 0) - 1);
+        if (s.glideClimb >= M.elytraClimbTicks) {
+          const secs = (s.glideClimb / 20).toFixed(1);
+          s.glideClimb = 0;
+          return fail(player, "fly", `elytra fly: climbing for ${secs}s without a firework`, s, 2);
+        }
+        if (s.glideHover >= 20) {
+          s.glideHover = 0;
+          return fail(player, "fly", "elytra fly: hovering while gliding", s, 2);
+        }
+        if (s.glideFast >= 5) {
+          s.glideFast = 0;
+          return fail(player, "fly", `elytra fly: ${h.toFixed(2)} blocks a tick without a firework (max ${M.elytraMaxSpeed})`, s, 2);
+        }
       }
     } else {
       s.glideSpeed = 0;
       s.glideClimb = 0;
       s.glideHover = 0;
       s.glideFast = 0;
+      s.frozenGlide = 0;
     }
   }
 
@@ -484,8 +620,9 @@ function check(player) {
   const insideB = insideBlock(player);
   const inside = insideB?.typeId;
   // Walked right through a block in a tick or two (too fast for the ticks
-  // below). Not when they started out stuck inside one, or after lag.
-  if ((!s.wasInside || s.phaseEntered) && !lagAllowance && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100 && now >= (s.phaseGraceUntil ?? 0)) {
+  // below). Not when they started out stuck inside one, after lag, or when
+  // pulled back to where they just were (the way back isn't the path).
+  if ((!s.wasInside || s.phaseEntered) && !lagAllowance && !snapped && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100 && now >= (s.phaseGraceUntil ?? 0)) {
     const through = passedThrough(dim, loc, dx, dy, dz);
     if (through) {
       s.phaseBuf = 0;
@@ -514,8 +651,9 @@ function check(player) {
   }
   s.wasInside = !!insideB;
 
-  // Speed (a lag catch-up starts the measuring again, so the burst doesn't count)
-  if (lagAllowance) {
+  // Speed (a lag catch-up or a pull-back starts the measuring again, so the
+  // jump doesn't count)
+  if (lagAllowance || snapped) {
     s.hist = [];
     s.speedBuf = Math.max(0, s.speedBuf - 1);
   }
@@ -536,14 +674,20 @@ function check(player) {
   }
 
   // NoFall: a big fall that didn't hurt. Tracks the highest point since they
-  // last really touched a block; on landing, Minecraft must hurt them.
-  if (inWater || gliding || climbing || recentLaunch || now - s.lastPearl < 100 || now < s.bounceUntil ||
-    effectLevel(player, "levitation") > 0 || effectLevel(player, "slow_falling") > 0) s.fallPeak = undefined;
-  else if (!touchingGround(player)) s.fallPeak = Math.max(s.fallPeak ?? loc.y, loc.y);
-  else if (s.fallPeak !== undefined) {
+  // last really touched a block; on landing, Minecraft must hurt them. A fall
+  // starts over like in Minecraft: water, cobwebs, berry bushes, powder snow,
+  // ladders… And a hit or an explosion on the way down (knockback) skips it.
+  if (inWater || gliding || climbing || recentLaunch || s.knocked !== undefined || now - s.lastPearl < 100 || now < s.bounceUntil ||
+    SLOW_BLOCKS.some((b) => feetId.includes(b)) || effectLevel(player, "levitation") > 0 || effectLevel(player, "slow_falling") > 0) s.fallPeak = undefined;
+  else if (!touchingGround(player)) {
+    // Standing on a happy ghast (it can carry them down from way up), a boat
+    // or a shulker is ground too
+    if (player.isOnGround && onEntity(player)) s.fallPeak = undefined;
+    else s.fallPeak = Math.max(s.fallPeak ?? loc.y, loc.y);
+  } else if (s.fallPeak !== undefined) {
     const fell = s.fallPeak - loc.y;
     s.fallPeak = undefined;
-    if (flyOn && fell >= M.noFallBlocks && !SOFT_LANDING.test(belowId + " " + feetId)) expectFallDamage(player, fell, now);
+    if (flyOn && fell >= M.noFallBlocks && fallDamageOn() && !softLanding(dim, loc)) expectFallDamage(player, fell, now);
   }
 
   // Jesus: on top of water or lava without sinking (not swimming in it,
@@ -572,6 +716,7 @@ function check(player) {
       s.spoofBuf = Math.max(0, s.spoofBuf - 0.5);
       s.airTicks = 0;
       s.hover = 0;
+      s.frozenAir = 0;
       s.groundY = loc.y;
       if (!inside) s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
     }
@@ -597,17 +742,43 @@ function check(player) {
   if (airExempt || s.groundY === undefined) {
     s.groundY = loc.y;
     s.hover = 0;
+    s.frozenAir = 0;
     return;
   }
   if (!flyOn) return;
 
   const maxH = M.maxJumpHeight + 0.75 * effectLevel(player, "jump_boost");
   const gained = loc.y - s.groundY;
-  if (gained > maxH) return fail(player, "fly", `rose ${gained.toFixed(2)} blocks (max ${maxH.toFixed(2)})`, s);
+  if (gained > maxH) {
+    // Standing on a happy ghast (or a boat) that's going up isn't flying
+    if (onEntityTop(player)) {
+      s.groundY = loc.y;
+      return;
+    }
+    return fail(player, "fly", `rose ${gained.toFixed(2)} blocks (max ${maxH.toFixed(2)})`, s);
+  }
 
+  if (!moved) {
+    // Not moving at all: nothing reached the server (lag), or their game froze
+    // for a moment (a phone loading chunks). Only a long freeze counts.
+    s.frozenAir = (s.frozenAir ?? 0) + 1;
+    if (s.airTicks > 5 && s.frozenAir > M.hoverTicks * 5 && !onEntityTop(player)) {
+      const n = s.frozenAir;
+      s.frozenAir = 0;
+      fail(player, "fly", `hovering without moving for ${n} ticks`, s);
+    }
+    return;
+  }
+  s.frozenAir = 0;
   if (s.airTicks > 5 && Math.abs(dy) < 0.02) s.hover++;
   else s.hover = Math.max(0, s.hover - 1);
-  if (s.hover > M.hoverTicks) fail(player, "fly", `hovering for ${s.hover} ticks`, s);
+  if (s.hover > M.hoverTicks) {
+    if (onEntityTop(player)) {
+      s.hover = 0;
+      return;
+    }
+    fail(player, "fly", `hovering for ${s.hover} ticks`, s);
+  }
 }
 
 system.runInterval(() => {
@@ -738,6 +909,12 @@ world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
   const s = getState(source);
   if (itemStack.typeId === "minecraft:ender_pearl") s.lastPearl = system.currentTick;
   if (itemStack.typeId === "minecraft:wind_charge" || itemStack.typeId === "minecraft:firework_rocket") s.lastLaunch = system.currentTick;
+});
+// A mace smash cancels the attacker's fall damage: their fall starts over
+world.afterEvents.entityHitEntity.subscribe(({ damagingEntity }) => {
+  if (damagingEntity?.typeId !== "minecraft:player") return;
+  const s = states.get(damagingEntity.id);
+  if (s && s.fallPeak !== undefined && holdsMace(/** @type {Player} */ (damagingEntity))) s.fallPeak = undefined;
 });
 world.afterEvents.itemCompleteUse.subscribe(({ source, itemStack }) => {
   if (itemStack.typeId === "minecraft:chorus_fruit") getState(source).lastChorus = system.currentTick;

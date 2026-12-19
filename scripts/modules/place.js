@@ -98,6 +98,10 @@ world.afterEvents.playerPlaceBlock.subscribe(({ block, player }) => {
   if (!moduleOn("place") || !isValid(player)) return;
   const mode = gameModeOf(player);
   if (exempt(player, "place") || mode === "creative" || mode === "spectator") return skipNotice(player, ["place"]);
+  // Scaffolding goes to the top or the end of the scaffolding they click, not
+  // where they look, and towering up with it is fast: none of this fits it.
+  // (It falls 6 blocks out, so it's no good for a bridging hack either.)
+  if (block.typeId === "minecraft:scaffolding") return;
   let s = state.get(player.id);
   if (!s) state.set(player.id, (s = { look: 0, under: [] }));
   const b = block.location;
@@ -115,12 +119,14 @@ world.afterEvents.playerPlaceBlock.subscribe(({ block, player }) => {
     if (angle > SCAFFOLD.maxLookAngle) {
       if (++s.look >= SCAFFOLD.lookBuffer) why = `placed a block ${Math.round(angle)}° away from where they look`;
     } else if (underFeet && SCAFFOLD.maxLookAngle < 180) {
-      // Looked at it: was it a snap? Check just before and (2 ticks) after.
-      const before = viewAt(player.id, now - 2);
+      // Looked at it: was it a snap? Check the tick just before and just after.
+      // A hack turns the head for only that one tick; a person turning around
+      // fast (telly bridging) takes a few ticks, so they're partly turned then.
+      const before = viewAt(player.id, now - 1);
       const id = block.typeId;
       system.runTimeout(() => {
         if (!isValid(player)) return;
-        const after = viewAt(player.id, now + 2);
+        const after = viewAt(player.id, now + 1);
         if (!before || !after || after.t <= now) return;
         const a1 = angleFrom(before.e, before.d, b), a2 = angleFrom(after.e, after.d, b);
         if (a1 > SCAFFOLD.maxLookAngle && a2 > SCAFFOLD.maxLookAngle) {

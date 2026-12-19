@@ -105,6 +105,9 @@ const SETTINGS = [
   { key: "phase.ticks", page: "sensitivity", label: "Phase: ticks moving inside solid blocks before it counts", kind: "int", obj: MOVEMENT, prop: "phaseTicks", min: 1, max: 20 },
   { key: "nofall.blocks", page: "sensitivity", label: "NoFall: falls at least this many blocks high must hurt", kind: "int", obj: MOVEMENT, prop: "noFallBlocks", min: 5, max: 40 },
   { key: "jesus.ticks", page: "sensitivity", label: "Jesus: ticks on top of water or lava before it counts", kind: "int", obj: MOVEMENT, prop: "jesusTicks", min: 3, max: 40 },
+  { key: "rubberBand.distance", page: "sensitivity", label: "Rubber-band: blocks pulled back in 1 tick that count", kind: "num", obj: MOVEMENT, prop: "rubberBandDistance", min: 1, max: 10 },
+  { key: "rubberBand.count", page: "sensitivity", label: "Rubber-band: pull-backs before it's flagged", kind: "int", obj: MOVEMENT, prop: "rubberBandCount", min: 3, max: 50 },
+  { key: "rubberBand.seconds", page: "sensitivity", label: "Rubber-band: …within this many seconds", kind: "int", obj: MOVEMENT, prop: "rubberBandSeconds", min: 5, max: 120 },
   { key: "nuker.maxPerSecond", page: "sensitivity", label: "Nuker: blocks broken per second", kind: "int", obj: NUKER, prop: "maxPerSecond", min: 4, max: 40 },
   { key: "nuker.maxLookAngle", page: "sensitivity", label: "Nuker: max degrees between where they look and the block they break", kind: "int", obj: NUKER, prop: "maxLookAngle", min: 45, max: 180, hint: "180 = off. Phone/tablet (touch) players are never checked for this" },
   { key: "nuker.lookBuffer", page: "sensitivity", label: "Nuker: blocks broken like that in a row before it counts", kind: "int", obj: NUKER, prop: "lookBuffer", min: 1, max: 20 },
@@ -185,7 +188,7 @@ const SETTINGS = [
   { key: "general.alertsToEveryone", page: "general", label: "Beta testing (to catch bugs): everyone sees anti-cheat alerts, and game operators with the Member role are checked too", kind: "bool", obj: LIVE, prop: "alertsToEveryone" },
   { key: "general.antiBot", page: "general", label: "Anti-Bot: new players type a CAPTCHA code, and anyone who connects but never spawns in is kicked", kind: "bool", obj: LIVE, prop: "antiBot", note: () => "§7Stops ad bots that join without spawning in and spam chat. New players get a 4-digit code to type once; staff skip it. Chatting before spawning in (beta build) is a ban forever." },
   { key: "general.catchLongTeleports", page: "general", label: "Fly: catch long teleports (Click TP over 64 blocks) [BETA]", kind: "bool", obj: LIVE, prop: "catchLongTeleports", note: () => "§7Off: jumps over 64 blocks in 1 tick aren't flagged (blink under 64 always is). On: they're flagged as Click TP. Command blocks: add §ftag @p add rubedo:tp§7 before the tp so Members aren't flagged. Ender pearls and staff /tp are always fine." },
-  { key: "general.nukerThroughWalls", page: "general", label: "Nuker: catch breaking blocks through walls [BETA]", kind: "bool", obj: NUKER, prop: "throughWalls" },
+  { key: "general.nukerThroughWalls", page: "general", label: "Nuker: catch breaking blocks through walls", kind: "bool", obj: NUKER, prop: "throughWalls" },
   { key: "general.technoFan", page: "general", label: "Techno fan", kind: "bool", obj: LIVE, prop: "technoFan" },
   { key: "general.guiMoveItems", page: "general", label: "Who can move items in the chest GUI", kind: "choice", obj: LIVE, prop: "guiMoveItems", choices: ["off", "staff", "admin"] },
 ];

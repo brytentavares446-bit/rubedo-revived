@@ -6,7 +6,7 @@
 | Every module can be turned on/off in-game with /rubedo:module.
 */
 
-export const VERSION = "2.15.0";
+export const VERSION = "2.16.0";
 
 /**
  * Two levels, both plain tags so you can manage them with /tag too:
@@ -145,6 +145,9 @@ export const MODULES = {
   jesus: { enabled: true, action: "kick", vl: 20 },
   // Vehicle: boat / horse / pig flying, too fast, or walking on water (EntityFly, EntitySpeed, EntityJesus)
   vehicle: { enabled: true, action: "kick", vl: 20 },
+  // Rubber-band [BETA]: Minecraft keeps pulling them back (its own movement
+  // correction on servers). Only an alert by default: lag can do it too.
+  rubberBand: { enabled: true, action: "none", vl: 20 },
   gamemode: { enabled: true, action: "ban", vl: 1, banMinutes: 60 },
   nameSpoof: { enabled: true, action: "kick", vl: 1 }, // on join. Duplicate names are only ever kicked (a ban would hit the real player)
   nuker: { enabled: true, action: "ban", vl: 20, banMinutes: 0 }, // nuker wrecks builds fast: banned forever (staff can -unban)
@@ -220,6 +223,9 @@ export const MOVEMENT = {
   phaseTicks: 3, // ticks moving inside solid blocks before it counts as phase
   jesusTicks: 10, // ticks standing on top of water or lava before it counts as Jesus
   noFallBlocks: 8, // falls at least this high must hurt, or it's NoFall
+  rubberBandDistance: 1.5, // Rubber-band: pulled back at least this far in 1 tick
+  rubberBandCount: 10, // Rubber-band: this many pull-backs…
+  rubberBandSeconds: 30, // …within this many seconds is flagged
 };
 
 /** Combat tuning */
@@ -237,11 +243,14 @@ export const SCAFFOLD = { maxLookAngle: 70, lookBuffer: 3, maxBridgePerSecond: 1
 
 /**
  * Vehicle (riding) checks. Max speed in blocks per tick by what they ride
- * (boats are fast on ice); airTicks: ticks a vehicle may rise or float in
- * the air (horse jumps are fine).
+ * (boats are fast on ice; the others get MOVEMENT.iceMultiplier on ice);
+ * defaultSpeed: anything not listed (add-on mounts, happy ghasts); airTicks:
+ * ticks a vehicle may rise or float in the air (horse jumps are fine). Only
+ * the rider steering is checked, and only the listed ones for flying and
+ * walking on water (a happy ghast is meant to fly).
  */
 export const VEHICLE = {
-  speed: { boat: 4, horse: 1.1, donkey: 1.1, mule: 1.1, camel: 1.1, skeleton_horse: 1.1, zombie_horse: 1.1, pig: 0.6, strider: 0.6, minecart: 1.2 },
+  speed: { boat: 4, horse: 1.1, donkey: 1.1, mule: 1.1, camel: 1.5, skeleton_horse: 1.1, zombie_horse: 1.1, pig: 1, strider: 1, minecart: 1.2, llama: 1.1, trader_llama: 1.1 },
   defaultSpeed: 1.5,
   airTicks: 20,
 };
@@ -338,16 +347,13 @@ export const CHEST_STEAL = { maxLookAngle: 75, maxOpensPerSecond: 3, maxStacksPe
  * @type {Record<string, true | {part: string, detail: string | string[]}>}
  */
 export const BETA_CHECKS = {
-  phase: true,
-  jesus: true,
-  combat: { part: "GhostHand and Velocity", detail: ["ghosthand:", "velocity:"] },
-  vehicle: true,
+  // Proven in game and out of beta in v2.16.0: Phase, Jesus, GhostHand,
+  // Velocity, Vehicle, Fast Break, Nuker through walls and ElytraFly.
   chestSteal: true,
+  rubberBand: true,
   place: { part: "Scaffold", detail: "scaffold:" },
-  fastBreak: true,
-  nuker: { part: "Through walls", detail: "through walls:" },
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
-  fly: { part: "Long teleports, NoFall and ElytraFly", detail: ["teleported ", "nofall:", "elytra fly:"] },
+  fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
 export function isBetaFlag(module, detail) {

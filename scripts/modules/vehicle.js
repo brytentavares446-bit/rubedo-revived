@@ -1,9 +1,9 @@
 import { world, system } from "@minecraft/server";
-import { VEHICLE } from "../config.js";
+import { VEHICLE, MOVEMENT } from "../config.js";
 import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
 
 /**
- * Vehicle [BETA] (EntityFly, EntitySpeed, EntityJesus)
+ * Vehicle (EntityFly, EntitySpeed, EntityJesus)
  * --------------------------------------------------------------------------
  * The movement checks skip anyone riding, so hacks that move the boat or
  * horse they ride are checked here instead:
@@ -12,11 +12,13 @@ import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
  * - speed: faster than that kind of mob or boat can go (VEHICLE.speed)
  * - Jesus: a horse or pig walking on water (boats float, striders walk on lava)
  * The vehicle is put back where it last was on the ground or water.
+ * Only the rider steering it is checked (not passengers), and flying / water
+ * only for rides that can't do that (a happy ghast or an add-on dragon can fly).
  * --------------------------------------------------------------------------
  */
 
 /** @typedef {import("@minecraft/server").Vector3} V3 */
-/** @type {Map<string, {vehicle: string, last: V3, safe: V3, air: number, water: number, hist: number[], speedBuf: number, ignoreUntil: number}>} */
+/** @type {Map<string, {vehicle: string, last: V3, safe: V3, air: number, water: number, hist: number[], speedBuf: number, ignoreUntil: number, lastIce: number}>} */
 const state = new Map();
 
 /** @param {import("@minecraft/server").Dimension} dim @param {number} x @param {number} y @param {number} z */
@@ -50,6 +52,27 @@ function supported(v) {
       const b = blockAt(v.dimension, x + ox, y - d, z + oz);
       if (!b || !b.isAir) return true;
     }
+  }
+  return false;
+}
+
+/** Rides that can't fly or walk on water: only these get the EntityFly and EntityJesus checks */
+const GROUND_RIDES = new Set(["boat", "minecart", "horse", "donkey", "mule", "camel", "skeleton_horse", "zombie_horse", "pig", "strider", "llama", "trader_llama"]);
+
+/** Is this player the one steering (the first rider)? Passengers just come along. @param {import("@minecraft/server").Player} player @param {import("@minecraft/server").Entity} v */
+function steering(player, v) {
+  try {
+    const riders = /** @type {any} */ (v.getComponent("minecraft:rideable"))?.getRiders?.();
+    if (riders?.length) return riders[0].id === player.id;
+  } catch {}
+  return true;
+}
+
+/** On ice (packed, blue, frosted…)? @param {import("@minecraft/server").Entity} v */
+function onIce(v) {
+  const { x, y, z } = v.location;
+  for (const d of [0.1, 0.6]) {
+    if (blockAt(v.dimension, x, y - d, z)?.typeId.includes("ice")) return true;
   }
   return false;
 }
@@ -90,8 +113,10 @@ system.runInterval(() => {
       continue;
     }
     const gm = gameModeOf(player);
-    if (gm === "creative" || gm === "spectator" || exempt(player, "vehicle"))
+    if (gm === "creative" || gm === "spectator" || exempt(player, "vehicle") || !steering(player, v)) {
+      state.delete(player.id);
       continue;
+    }
     const loc = v.location;
     let s = state.get(player.id);
     if (!s || s.vehicle !== v.id) {
@@ -106,6 +131,7 @@ system.runInterval(() => {
           hist: [],
           speedBuf: 0,
           ignoreUntil: now + 10,
+          lastIce: -1e9,
         }),
       );
       continue;
@@ -118,8 +144,13 @@ system.runInterval(() => {
     if (now < s.ignoreUntil || h > 20) continue; // just got on, or teleported
     const k = kind(v.typeId);
 
+    const ground = GROUND_RIDES.has(k);
+
     // EntityFly: rising or floating in the air
-    if (!supported(v)) {
+    if (!ground) {
+      s.air = 0;
+      s.safe = { ...loc };
+    } else if (!supported(v)) {
       if (dy >= -0.01) s.air++;
       if (s.air >= VEHICLE.airTicks) {
         fail(player, v, `entity fly: ${k} in the air for ${s.air} ticks`, s);
@@ -131,7 +162,7 @@ system.runInterval(() => {
     }
 
     // EntityJesus: a horse or pig on top of water (boats float, striders walk on lava)
-    if (k !== "boat" && k !== "strider") {
+    if (ground && k !== "boat" && k !== "strider") {
       const below = blockAt(v.dimension, loc.x, loc.y - 0.1, loc.z);
       const at = blockAt(v.dimension, loc.x, loc.y + 0.1, loc.z);
       let inWater = false;
@@ -155,16 +186,19 @@ system.runInterval(() => {
     s.hist.push(h);
     if (s.hist.length > 5) s.hist.shift();
     const avg = s.hist.reduce((a, b) => a + b, 0) / s.hist.length;
+    if (onIce(v)) s.lastIce = now;
+    // Horses, pigs and the rest are much faster on ice (boats already are: their limit is high)
     const max =
-      /** @type {Record<string, number>} */ (VEHICLE.speed)[k] ??
-      VEHICLE.defaultSpeed;
+      (/** @type {Record<string, number>} */ (VEHICLE.speed)[k] ??
+        VEHICLE.defaultSpeed) *
+      (k !== "boat" && now - s.lastIce < 40 ? MOVEMENT.iceMultiplier : 1);
     if (s.hist.length === 5 && avg > max) {
       if (++s.speedBuf >= 6) {
         s.speedBuf = 0;
         fail(
           player,
           v,
-          `entity speed: ${k} at ${avg.toFixed(2)} blocks a tick (max ${max})`,
+          `entity speed: ${k} at ${avg.toFixed(2)} blocks a tick (max ${+max.toFixed(2)})`,
           s,
         );
         continue;
