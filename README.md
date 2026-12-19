@@ -26,6 +26,8 @@ Join the Discord: **https://discord.gg/XXj2pdAUfh**
 * Suggest new features and vote on what comes next (see [Suggestions](#-suggestions))
 * Report bugs (see [Reporting a bug](#-reporting-a-bug))
 * Get help setting up Rubedo on your World, Realm or Server
+* 🧪 **Become a beta tester:** try new versions early, get the **Beta Tester** role and
+  your name in the credits. Ask in the Discord!
 
 ### 💡 Suggestions
 
