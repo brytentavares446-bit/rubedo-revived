@@ -98,10 +98,19 @@ From weakest to strongest. You can only punish or change players **below** you.
   it too, so it doesn't kick by default (Rubedo Settings → Auto Mod can change that). Ender
   pearls, teleports, knockback, slime, water, respawning and riding don't count. The
   distance, count and seconds are in Nerd Settings → Check sensitivity.
+  **B-hop and V-hop [BETA]** (new part of Speed, on): in the air Minecraft always slows
+  you down a little each tick and only lets you steer a bit, and a jump always slows down
+  going up and speeds up gradually coming down. **B-hop** keeps full speed in the air (or
+  hops in circles with no slowdown): 3 jumps like that in 5 seconds is flagged
+  (*"bhop: no air slowdown in 3 jumps in 5s"*). **V-hop** goes up and then straight back
+  down: 3 in 5 seconds is flagged. Both set you back like Speed. Real bunny hopping, hits,
+  explosions, slime, Speed potions, water, ladders, elytras, riding, hitting your head on a
+  ceiling and lag are fine. Turn it off in Nerd Settings → General; the numbers are in
+  Check sensitivity.
   **Out of beta:** tested in game and fixed up, these lost their **[BETA]** label:
   **Phase**, **Jesus**, **Vehicle**, **Fast Break**, **GhostHand** and **Velocity**
   (Combat), **through walls** (Nuker) and **ElytraFly** (Fly). Still **[BETA]** until
-  they're tested more: **Chest Stealer**, **Rubber-band**, **scaffold** (Placing), **long
+  they're tested more: **Chest Stealer**, **Rubber-band**, **B-hop and V-hop** (Speed), **scaffold** (Placing), **long
   teleports** and **NoFall** (Fly), **enchanted food** (Illegal Items) and **Anti-Grief**.
   **Bug fixes in v2.16.0:**
   * **NoFall** false flags (it also gives back the damage, so some could kill you):
@@ -505,7 +514,7 @@ entity, which broke vanilla features as well as Rubedo on every update.
 | `cbe` | Banned items, 32k enchants, oversized stacks, crash names, command block minecarts | remove item, kick at VL 5 |
 | `crasher` | Teleporting to absurd coordinates | permanent ban |
 | `fly` | Survival flight, hovering, high jumps, ground spoof, blink, Click TP (blink 4–64 blocks in a tick, long teleports **[BETA]** over 64; `tag @p add rubedo:tp` before a command block `tp`), NoFall **[BETA]** (big falls that don't hurt: flagged and the damage applied), ElytraFly (climbing, hovering or racing with an elytra and no firework) | setback, kick at VL 30 |
-| `speed` | Speed/bhop | setback, kick at VL 40 |
+| `speed` | Speed/bhop, B-hop and V-hop **[BETA]** (no air slowdown, hopping in circles, up and straight back down) | setback, kick at VL 40 |
 | `phase` | Noclip / phase: moving through full solid blocks (walking into them from open air, from one into another, or straight through one in a tick; being pushed out of a block you got stuck in doesn't count) | set back, kick at VL 20 |
 | Anti-Grief **[BETA]** (Rubedo Settings → Anti-Grief, off by default) | Explode / break blocks / hurt mobs switches for each exploding thing (and per region), Never destroyed / Can still be destroyed block lists, Never hurt mob list, fire from explosions put out, explosives for Admins only | explosion stopped or blocks kept, items removed |
 | `vehicle` | EntityFly, EntitySpeed and EntityJesus: a boat, horse, pig, strider, camel, llama or minecart flying, too fast or walking on water (only the rider steering is checked; happy ghasts may fly) | put back, kick at VL 20 |
@@ -692,7 +701,7 @@ restarts and pack updates). Admins are told about every change.
 |---|---|
 | **Join grace** | Minimum and maximum seconds new players are ignored while loading in |
 | **Check limits** | For each check: violations before punishment (0 = never), mute length, ban length (`3d`, `12h`, `30m`, `forever`) |
-| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, blink distance, long teleport distance, ender pearl landing distance, staff teleport distance, Anti-Bot times and tries, phase ticks, Jesus ticks, rubber-band distance, count and seconds, NoFall height, ElytraFly climb time and top speed, Vehicle air time and speed, Velocity hits, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
+| **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, blink distance, long teleport distance, ender pearl landing distance, staff teleport distance, Anti-Bot times and tries, phase ticks, Jesus ticks, rubber-band distance, count and seconds, B-hop jumps and air speed allowed, V-hop hops, NoFall height, ElytraFly climb time and top speed, Vehicle air time and speed, Velocity hits, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
 | **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
@@ -983,7 +992,7 @@ of its checks are on (it glows when all of them are):
 
 | Category | Checks |
 |---|---|
-| **Movement checks** | Fly (with NoFall **[BETA]**, ElytraFly, ground spoof, blink and long teleports **[BETA]**), Speed, Phase, Jesus, Vehicle, Rubber-band **[BETA]** |
+| **Movement checks** | Fly (with NoFall **[BETA]**, ElytraFly, ground spoof, blink and long teleports **[BETA]**), Speed (with B-hop and V-hop **[BETA]**), Phase, Jesus, Vehicle, Rubber-band **[BETA]** |
 | **Combat checks** | Reach, Combat (killaura, autoclicker, GhostHand, Velocity) |
 | **Block checks** | Nuker, Fast Break, Placing (with scaffold **[BETA]**), Chest Stealer **[BETA]** |
 | **Item and player checks** | Illegal Items (CBE), Crasher, Gamemode, Name Spoof |

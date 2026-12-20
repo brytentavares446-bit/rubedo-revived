@@ -226,6 +226,10 @@ export const MOVEMENT = {
   rubberBandDistance: 1.5, // Rubber-band: pulled back at least this far in 1 tick
   rubberBandCount: 10, // Rubber-band: this many pull-backs…
   rubberBandSeconds: 30, // …within this many seconds is flagged
+  hopChecks: true, // B-hop and V-hop [BETA] (part of Speed)
+  bhopJumps: 3, // B-hop: jumps with no air slowdown within 5 seconds before it's flagged
+  airTolerance: 0.015, // B-hop: extra speed (blocks a tick) allowed in the air each tick, for lag
+  vhopCount: 3, // V-hop: hops (up, then straight back down) within 5 seconds before it's flagged
 };
 
 /** Combat tuning */
@@ -354,6 +358,7 @@ export const BETA_CHECKS = {
   place: { part: "Scaffold", detail: "scaffold:" },
   cbe: { part: "Enchanted food and other items", detail: "enchanted item that can't be enchanted:" },
   fly: { part: "Long teleports and NoFall", detail: ["teleported ", "nofall:"] },
+  speed: { part: "B-hop and V-hop", detail: ["bhop:", "vhop:"] },
 };
 /** Is this alert from a beta check (or a beta part of one)? @param {string} module @param {string} detail */
 export function isBetaFlag(module, detail) {

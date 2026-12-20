@@ -285,7 +285,7 @@ export const MODULE_INFO = {
   cbe: { icon: "minecraft:command_block", name: "Illegal Items (CBE)", desc: ["Removes hacked items: banned blocks,", "over-stacked, over-enchanted, crash names"] },
   crasher: { icon: "minecraft:tnt", name: "Crasher", desc: ["Catches teleports to huge coordinates", "used to crash servers"] },
   fly: { icon: "minecraft:feather", name: "Fly", desc: ["Flying in survival/adventure", "(sets you back to the ground)"], tip: ["§bCatch long teleports (Click TP):", "§bNerd Settings → General, off.", "§bCommand blocks: add", "§ftag @p add rubedo:tp", "§bbefore the /tp so Members", "§baren't flagged."] },
-  speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed)"] },
+  speed: { icon: "minecraft:sugar", name: "Speed", desc: ["Moving faster than possible", "(effects, ice and riding allowed),", "B-hop and V-hop"] },
   phase: { icon: "minecraft:ender_eye", name: "Phase", desc: ["Moving through solid blocks", "(noclip; sets you back)"] },
   vehicle: { icon: "minecraft:saddle", name: "Vehicle", desc: ["Boats, horses, pigs: flying,", "too fast or on water (puts them back)"] },
   rubberBand: { icon: "minecraft:lead", name: "Rubber-band", desc: ["Minecraft keeps pulling them back", "(its own movement correction on", "servers). Alert only by default"] },

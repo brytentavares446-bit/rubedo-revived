@@ -2501,7 +2501,7 @@ if (!BETA_MODE) {
   const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
   expect(!isBetaFlag("phase","moving inside stone for 3 ticks") && isBetaFlag("chestSteal","chest stealer: x") && isBetaFlag("rubberBand","pulled back 10 times in 30s (movement hack?)") && !isBetaFlag("fly","elytra fly: hovering while gliding") && !isBetaFlag("vehicle","entity fly: x") && !isBetaFlag("combat","velocity: x") && !isBetaFlag("nuker","through walls: x") && !isBetaFlag("fastBreak","stone in 0.10s") && !isBetaFlag("jesus","walking on water") && isBetaFlag("place","scaffold: x") && !isBetaFlag("place","banned block") && !isBetaFlag("fly","rose 1.5 blocks") && !isBetaFlag("fly","blink: moved 20.00 blocks in 1 tick") && isBetaFlag("fly","teleported 100 blocks in 1 tick") && isBetaFlag("fly","nofall: fell 9.0 blocks"), "beta: whole checks (chest stealer, rubber-band) and beta parts (scaffold, long teleports, NoFall); proven checks (phase, jesus, vehicle, velocity, ghosthand, fast break, nuker through walls, elytra fly) and blink are stable");
   expect(logs.some(l=>l.includes("Speedy failed speed (")) && !logs.some(l=>l.includes("failed speed [BETA]")), "stable checks don't say [BETA]");
-  expect(betaNote("rubberBand")[0].includes("[BETA]") && betaNote("place")[0].includes("Scaffold") && betaNote("speed").length===0 && betaNote("phase").length===0, "beta notes explain it may have bugs; stable checks have none");
+  expect(betaNote("rubberBand")[0].includes("[BETA]") && betaNote("place")[0].includes("Scaffold") && betaNote("reach").length===0 && betaNote("phase").length===0 && betaNote("speed")[0].includes("B-hop and V-hop"), "beta notes explain it may have bugs; stable checks have none");
   const { db_settings } = await import("../scripts/core/db.js");
   const { moduleCategories } = await import("../scripts/gui/chestgui.js");
   const cats=moduleCategories(); const CS=[20,21,22,23,24];
@@ -2706,5 +2706,46 @@ if (!BETA_MODE) {
   expect(logs.some(l=>l.includes("WholeChest failed chestSteal [BETA] (chest stealer: took 27 item stacks in 1 second)")), "Chest Stealer: a whole chest taken in one tick is still caught (every slot it lost counts)");
   dimO.getBlock=origGB;
   for(const p of [cf,sl,wc]) leave(p);
+}
+// ── B-hop and V-hop [BETA] (part of Speed)
+{
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  const { saveNerd } = await import("../scripts/core/nerd.js");
+  // a real sprint-jump: jump boost, then 91% speed each tick (+ a little steering), gravity on the way up and down
+  const realJump=(p,dir=1)=>{ let v=0.45, dy=0.42, y=64; p.isOnGround=false;
+    for(let t=0;t<12;t++){ y+=dy; const land=y<=64; if(land) y=64; p.location={...p.location,x:p.location.x+v*dir,y}; if(land) p.isOnGround=true; system.step(); if(land) break; v=v*0.91+0.02; dy=(dy-0.08)*0.98; }
+    p.isOnGround=true; run(1,()=>{p.location={...p.location,x:p.location.x+0.28*dir}}); };
+  const lh=makePlayer("LegitHopper"); join(lh); lh.location={x:50000.5,y:64,z:50000.5}; run(45);
+  for(let i=0;i<8;i++) realJump(lh);
+  expect(!failed("LegitHopper"), "B-hop: real sprint-jumping (bunny hopping) isn't flagged");
+  // B-hop hack: keeps 0.5 blocks a tick in the air, no slowdown
+  const hackJump=(p,f)=>{ let dy=0.42, y=64; p.isOnGround=false;
+    for(let t=0;t<12;t++){ y+=dy; const land=y<=64; if(land) y=64; p.location={...p.location,...f(t),y}; if(land) p.isOnGround=true; system.step(); if(land) break; dy=(dy-0.08)*0.98; }
+    p.isOnGround=true; run(1); };
+  const bh=makePlayer("BHopper"); join(bh); bh.location={x:50100.5,y:64,z:50100.5}; run(45);
+  for(let i=0;i<4;i++) hackJump(bh,()=>({x:bh.location.x+0.5}));
+  expect(logs.some(l=>l.includes("BHopper failed speed [BETA] (bhop: no air slowdown in 3 jumps")) && bh.tp>0, "B-hop [BETA]: keeping full speed in the air jump after jump is flagged and set back");
+  // circle B-hop: turning 20° every tick in the air at full speed
+  const ch=makePlayer("CircleHopper"); join(ch); ch.location={x:50200.5,y:64,z:50200.5}; run(45); let ang=0;
+  for(let i=0;i<4;i++) hackJump(ch,()=>{ ang+=0.35; return {x:ch.location.x+0.35*Math.cos(ang),z:ch.location.z+0.35*Math.sin(ang)}; });
+  expect(logs.some(l=>l.includes("CircleHopper failed speed [BETA] (bhop:")), "B-hop [BETA]: hopping in circles with no slowdown is flagged");
+  // V-hop: up, then straight back down
+  const vhop=(p)=>{ p.isOnGround=false; run(1,()=>{p.location={...p.location,y:64.42,x:p.location.x+0.2}}); run(1,()=>{p.location={...p.location,y:64,x:p.location.x+0.2}; p.isOnGround=true}); run(3,()=>{p.location={...p.location,x:p.location.x+0.2}}); };
+  const vh=makePlayer("VHopper"); join(vh); vh.location={x:50300.5,y:64,z:50300.5}; run(45);
+  for(let i=0;i<3;i++) vhop(vh);
+  expect(logs.some(l=>l.includes("VHopper failed speed [BETA] (vhop: went up and straight back down 3 times in 5s)")), "V-hop [BETA]: going up and straight back down 3 times in 5 seconds is flagged");
+  // a ceiling right over your head stops a jump short: fine
+  for(let x=50400;x<=50420;x++) for(let z=50399;z<=50401;z++) setBlock(x,66,z,"minecraft:stone");
+  const hh=makePlayer("HeadHitter"); join(hh); hh.location={x:50400.5,y:64,z:50400.5}; run(45);
+  for(let i=0;i<4;i++) vhop(hh);
+  expect(!failed("HeadHitter"), "V-hop: a jump stopped by a ceiling right over your head isn't flagged");
+  // switched off in Nerd Settings → General
+  saveNerd({"general.hopChecks":false});
+  const off=makePlayer("HopOff"); join(off); off.location={x:50500.5,y:64,z:50500.5}; run(45);
+  for(let i=0;i<4;i++) hackJump(off,()=>({x:off.location.x+0.4}));
+  for(let i=0;i<3;i++) vhop(off);
+  saveNerd({"general.hopChecks":true});
+  expect(!failed("HopOff"), "B-hop and V-hop can be turned off (Nerd Settings → General)");
+  for(const p of [lh,bh,ch,vh,hh,off]) leave(p);
 }
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

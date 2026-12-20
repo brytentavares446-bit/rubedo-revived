@@ -32,7 +32,8 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  * @typedef {{last?: V3, lastDim?: string, safe?: V3 & {dim: string}, hist: {x:number,z:number,t:number}[],
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, knocked?: number, knockLen?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number,
- *   trail: {x:number,y:number,z:number,t:number}[], snaps?: number[], frozenAir?: number, frozenGlide?: number}} MoveState
+ *   trail: {x:number,y:number,z:number,t:number}[], snaps?: number[], frozenAir?: number, frozenGlide?: number,
+ *   airPrev?: V3, hopBad?: number, badJumps?: number[], vhops?: number[]}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 /**
@@ -388,6 +389,62 @@ function snappedBack(s, loc, dx, dy, dz, now) {
   return false;
 }
 
+/** Something solid right over their head (a ceiling stops a jump short) @param {import("@minecraft/server").Dimension} dim @param {V3} at */
+function headBlocked(dim, at) {
+  const r = 0.3;
+  for (const h of [1.9, 2.3]) {
+    for (const [ox, oz] of [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]]) {
+      const b = blockAt(dim, at.x + ox, at.y + h, at.z + oz);
+      if (b && !b.isAir && !b.isLiquid) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * B-hop and V-hop [BETA] (part of Speed). In the air Minecraft always slows
+ * you down (91% of your speed each tick) and you can only steer a little, and
+ * a jump always slows down going up and speeds up gradually coming down.
+ * B-hop keeps its speed in the air or turns sharply with no slowdown; V-hop
+ * goes up and then straight back down. Returns what to flag, if anything.
+ * @param {Player} player @param {MoveState} s @param {number} now @param {import("@minecraft/server").Dimension} dim
+ * @param {V3} loc @param {number} dx @param {number} dy @param {number} dz @param {boolean} ok checked this tick (moved, no lag, nothing pushing them)
+ */
+function hops(player, s, now, dim, loc, dx, dy, dz, ok) {
+  const prev = s.airPrev;
+  const air = !player.isOnGround;
+  s.airPrev = ok && air ? { x: dx, y: dy, z: dz } : undefined;
+  if (!ok || !air) s.hopBad = 0;
+  if (!ok || !prev) return undefined;
+  // V-hop: going up, then falling fast right away (no ceiling in the way)
+  if (prev.y > 0.1 && dy < -0.1 && dy < (prev.y - 0.08) * 0.98 - 0.3 && !headBlocked(dim, { x: loc.x, y: loc.y - dy, z: loc.z })) {
+    s.vhops = (s.vhops ?? []).filter((t) => now - t < 100);
+    s.vhops.push(now);
+    if (s.vhops.length >= M.vhopCount) {
+      const n = s.vhops.length;
+      s.vhops = [];
+      return `vhop: went up and straight back down ${n} times in 5s`;
+    }
+  }
+  if (!air) return undefined;
+  // B-hop: more speed than the air allows, or a sharp turn with no slowdown
+  const px = prev.x * 0.91, pz = prev.z * 0.91;
+  const v = Math.hypot(dx, dz), p = Math.hypot(px, pz);
+  if (v < 0.2) return undefined;
+  const tol = 0.026 + M.airTolerance + 0.01 * effectLevel(player, "speed");
+  const bad = v - p > tol || (v >= p * 0.9 && Math.hypot(dx - px, dz - pz) > tol + 0.02);
+  if (!bad) return undefined;
+  s.hopBad = (s.hopBad ?? 0) + 1;
+  // 2 bad ticks make a bad jump (a hack that never lands: every 10 more)
+  if (s.hopBad !== 2 && (s.hopBad < 12 || s.hopBad % 10 !== 2)) return undefined;
+  s.badJumps = (s.badJumps ?? []).filter((t) => now - t < 100);
+  s.badJumps.push(now);
+  if (s.badJumps.length < M.bhopJumps) return undefined;
+  const n = s.badJumps.length;
+  s.badJumps = [];
+  return `bhop: no air slowdown in ${n} jumps in 5s (${v.toFixed(2)} blocks a tick)`;
+}
+
 /** Count a pull-back; enough of them close together is flagged (alert only by default) @param {Player} player @param {MoveState} s @param {number} now */
 function countSnap(player, s, now) {
   if (!moduleOn("rubberBand") || exempt(player, "rubberBand")) return;
@@ -423,6 +480,8 @@ function reset(s, loc, dim, now) {
   s.wasInside = true;
   s.phaseEntered = false;
   s.phaseBlocks?.clear();
+  s.airPrev = undefined;
+  s.hopBad = 0;
 }
 
 /**
@@ -445,6 +504,8 @@ function setback(player, s) {
   s.frozenAir = 0;
   s.frozenGlide = 0;
   s.fallPeak = undefined;
+  s.airPrev = undefined;
+  s.hopBad = 0;
   s.phaseBuf = 0;
   s.phaseEntered = false;
   s.phaseBlocks?.clear();
@@ -704,6 +765,12 @@ function check(player) {
       return fail(player, "jesus", `walking on ${what} for ${ticks} ticks`, s, 2);
     }
   } else s.jesus = 0;
+
+  // B-hop and V-hop [BETA] (part of Speed)
+  const hopOk = speedOn && M.hopChecks && moved && !lagAllowance && !snapped && !gliding && !inWater && !climbing && !recentHurt && !recentLaunch &&
+    now >= s.bounceUntil && effectLevel(player, "levitation") === 0 && effectLevel(player, "slow_falling") === 0 && !SLOW_BLOCKS.some((b) => feetId.includes(b));
+  const hop = hops(player, s, now, dim, loc, dx, dy, dz, hopOk);
+  if (hop) return fail(player, "speed", hop, s);
 
   // Ground spoof / NoFall
   if (player.isOnGround) {
