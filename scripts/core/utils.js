@@ -378,7 +378,7 @@ export function flag(player, module, detail, weight = 1) {
   if (alert) lastAlert.set(key, now);
 
   const cfg = moduleConfig(module);
-  const punish = cfg && cfg.action && cfg.action !== "none" && cfg.vl && vl >= cfg.vl;
+  const punish = LIVE.autoPunish && cfg && cfg.action && cfg.action !== "none" && cfg.vl && vl >= cfg.vl;
 
   system.run(() => {
     if (alert) alertCheck(`§e${player.name}§7 failed §c${module}${beta ? " §e[BETA]" : ""}§7 (${detail}) §8VL ${vl.toFixed(2)}${where ? `\n  §8${where}` : ""}`);

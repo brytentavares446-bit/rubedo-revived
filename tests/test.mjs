@@ -941,7 +941,7 @@ if (!BETA_MODE) {
   const am=f[1]; const fi=am?flyAt(am.controls):-1;
   expect(am?.modal && am.title==="Auto Mod" && fi>=0 && moduleOn("fly")===!was, "Auto Mod: toggles turn checks on and off");
   { const tg=am.controls.filter(x=>x.type==="toggle"); const heads=tg.filter(x=>x.label.includes("— ")).map(x=>x.label.match(/— (.*?) —/)[1]);
-    expect(heads.join(",")==="Movement checks,Combat checks,Block checks,Item and player checks,Chat checks" && tg[0].label.includes("Movement checks") && tg[0].label.includes("Fly") && tg.some(x=>x.label.includes("Block checks") && x.label.includes("Nuker")) && tg.some(x=>x.label.includes("Chest Stealer")), "Auto Mod (the UI) has the same category headings as the chest GUI"); }
+    expect(heads.join(",")==="Movement checks,Combat checks,Block checks,Item and player checks,Chat checks" && tg[0].label.includes("Punishments") && tg[1].label.includes("Movement checks") && tg[1].label.includes("Fly") && tg.some(x=>x.label.includes("Block checks") && x.label.includes("Nuker")) && tg.some(x=>x.label.includes("Chest Stealer")), "Auto Mod (the UI) has the same category headings as the chest GUI"); }
   const pd=am.controls[fi+1];
   expect(pd?.type==="dropdown" && pd.label.includes("Punishment") && pd.items[pd.value]==="Kick" && pd.items.includes("Ban forever") && !pd.items.includes("Mute"), "under each check: a Punishment dropdown on its current setting (fly: Kick)");
   const sp=am.controls.findIndex(x=>x.type==="toggle" && x.label.includes("Anti-Spam"));
@@ -961,6 +961,18 @@ if (!BETA_MODE) {
   flag(cheat,"fly","test",40); run(3);
   expect(kicked("FlyGuy") && commands.find(c=>c.startsWith('kick "FlyGuy"')).includes("banned"), "a flyer is now banned instead of kicked");
   cmd("unban",null,"FlyGuy"); run(1); leave(cheat);
+  // Punishments switch (top of Auto Mod): off = alerts only
+  { const { LIVE: LV } = await import("../scripts/config.js");
+    const pAt=(c)=>c.findIndex(x=>x.type==="toggle" && x.label.includes("Punishments"));
+    await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===pAt(c)?false:x.value)}));
+    const c2=makePlayer("NoPunish"); join(c2); run(2); commands.length=0; const n0=logs.length;
+    flag(c2,"fly","test",40); run(3);
+    expect(!LV.autoPunish && !kicked("NoPunish") && logs.slice(n0).some(l=>l.includes("NoPunish failed fly")) && op.msgs.some(m=>m.includes("Punishments")), "Auto Mod → Punishments OFF: cheaters are only flagged, nobody is kicked or banned (admins are told)");
+    const bad2=makePlayer("Bad<Name2"); join(bad2); run(3);
+    expect(!commands.some(c=>c.startsWith('kick "Bad<Name2"')), "…a bad name isn't kicked either, just an alert");
+    await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===pAt(c)?true:x.value)}));
+    expect(LV.autoPunish, "…and switched back ON");
+    leave(c2); leave(bad2); }
   // back to Kick (the config.js default) removes the override
   f=await viaMenu(staff,0,(c)=>({formValues:c.map((x,i)=>i===flyAt(c)+1?x.items.indexOf("Kick"):x.value)}));
   expect(moduleConfig("fly").action==="kick" && db_settings.get("action.fly")===undefined, "picking the default again removes the in-game change");

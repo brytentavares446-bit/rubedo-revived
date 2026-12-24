@@ -165,8 +165,10 @@ function currentChoice(name) {
 function openAutoMod(player) {
   const names = Object.keys(MODULES);
   const form = new ModalFormData().title("Auto Mod");
-  /** @type {{name: string, kind: "on" | "punish"}[]} */
+  /** @type {{name: string, kind: "on" | "punish" | "master"}[]} */
   const fields = [];
+  form.toggle("§l§cPunishments§r §7(kick, ban, mute)\n§8Off: the anti-cheat only alerts. Flags, setbacks and blocked hacks still happen.", { defaultValue: LIVE.autoPunish });
+  fields.push({ name: "", kind: "master" });
   // Grouped like the chest GUI: a heading above the first check of each category
   /** @type {Map<string, string>} */
   const heading = new Map();
@@ -203,6 +205,13 @@ function openAutoMod(player) {
     }
     const changed = [];
     fields.forEach(({ name: n, kind }, i) => {
+      if (kind === "master") {
+        if (typeof values[i] === "boolean" && values[i] !== LIVE.autoPunish) {
+          saveNerd({ "general.autoPunish": values[i] });
+          changed.push(`Punishments ${values[i] ? "§aON" : "§cOFF (alerts only)"}`);
+        }
+        return;
+      }
       const label = /** @type {any} */ (MODULE_INFO)[n]?.name ?? n;
       const want = values[i];
       if (kind === "on") {

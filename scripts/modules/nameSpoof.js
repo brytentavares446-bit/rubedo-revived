@@ -2,6 +2,7 @@ import { world } from "@minecraft/server";
 import { kick, moduleOn, moduleConfig, alertCheck } from "../core/utils.js";
 import { ban } from "../moderation/ban.js";
 import { toMs } from "../core/time.js";
+import { LIVE } from "../config.js";
 
 /**
  * Minecraft Bedrock Anti NameSpoof
@@ -27,7 +28,9 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   /** @param {string} why @param {boolean} [kickOnly] */
   const fail = (why, kickOnly = false) => {
     const cfg = moduleConfig("nameSpoof");
-    const action = kickOnly && cfg.action === "ban" ? "kick" : cfg.action ?? "kick";
+    // Auto Mod punishments off: only an alert (a duplicate name is still kicked:
+    // it protects the real player)
+    const action = !LIVE.autoPunish && !kickOnly ? "none" : kickOnly && cfg.action === "ban" ? "kick" : cfg.action ?? "kick";
     console.warn(`[Rubedo] Name spoof: '${gamertag}' (${why}), action ${action}`);
     if (action === "ban") {
       ban(player, toMs(cfg.banMinutes, "minutes"), `Hacking: nameSpoof (${why})`);
@@ -35,7 +38,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     } else if (action === "kick") {
       kick(player, ["§cYou have been kicked!", `§aReason: §f'${gamertag}' is Invalid`, "§fThis Server requires you to have a valid gamertag!"]);
       alertCheck(`§c${gamertag} was kicked for nameSpoof §7(${why})`);
-    } else alertCheck(`§e${gamertag}§7 failed §cnameSpoof§7 (${why}) §8(no punishment set)`);
+    } else alertCheck(`§e${gamertag}§7 failed §cnameSpoof§7 (${why}) §8(${LIVE.autoPunish ? "no punishment set" : "Auto Mod punishments are off"})`);
   };
   if (gamertag === TOOLBOX_NAME) return fail("Toolbox spoof name");
   if (!VALID_GAMERTAG.test(gamertag)) return fail("invalid gamertag");

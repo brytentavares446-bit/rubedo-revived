@@ -495,6 +495,9 @@ export const LIVE = {
   // punishments) go to everyone, Members too, and game operators are checked
   // by the anti-cheat. Off by default; turning it off undoes both.
   alertsToEveryone: false,
+  // Auto Mod punishments: off = the anti-cheat only alerts (flags, setbacks
+  // and cancelled hacks still happen) and never kicks, bans or mutes anyone
+  autoPunish: true,
   // Anti-Bot: CAPTCHA for new players, and kick anyone who connects but never
   // spawns in (ad bots). Off by default. Numbers in ANTI_BOT.
   antiBot: false,
