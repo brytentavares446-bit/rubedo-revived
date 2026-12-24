@@ -1,7 +1,7 @@
 import { world, system, InputPermissionCategory } from "@minecraft/server";
 import { onAttack } from "../core/attack.js";
 import { COMBAT } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, isValid, pvpRelaxed } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid, pvpRelaxed, effectLevel } from "../core/utils.js";
 import { hitbox } from "./reach.js";
 import { isFullSolid } from "./movement.js";
 import { isFrozen } from "../moderation/freeze.js";
@@ -135,7 +135,8 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => state.delete(playerId)
  * 40%). Anti-knockback hacks don't move AT ALL. After a melee hit we watch
  * the player for a few ticks; not moving even a tiny bit, COMBAT.velocityBuffer
  * hits in a row, is flagged. Skipped when a block behind them stops the
- * knockback, in cobwebs, riding, frozen, or with movement turned off.
+ * knockback, in cobwebs, riding, frozen, with movement turned off, or when
+ * the hit can't hurt them (0 damage, Resistance V or more).
  * Lag: a laggy player doesn't move either (nothing reaches the server), but
  * then everything they missed arrives at once. So each still hit waits one
  * more second: a sudden catch-up jump in that time means it was lag.
@@ -176,8 +177,11 @@ function knockbackBlocked(p, attacker) {
   return false;
 }
 
-world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
+world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource, damage }) => {
   if (hurtEntity.typeId !== "minecraft:player" || damageSource.cause !== "entityAttack") return;
+  // A hit that can't hurt them (Resistance V or more, like a spawn or shop
+  // that makes players safe) doesn't knock them back either
+  if (!(damage > 0) || effectLevel(/** @type {import("@minecraft/server").Player} */ (hurtEntity), "resistance") >= 5) return;
   const attacker = damageSource.damagingEntity;
   const p = /** @type {import("@minecraft/server").Player} */ (hurtEntity);
   if (!attacker || !isValid(attacker) || !isValid(p) || !moduleOn("combat") || exempt(p, "combat") || pvpRelaxed(p)) return;

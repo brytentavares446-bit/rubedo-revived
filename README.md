@@ -136,6 +136,8 @@ From weakest to strongest. You can only punish or change players **below** you.
     had limits that were too low.
   * **Velocity:** lag (not moving, then everything arriving at once) counted as no
     knockback. A hit they didn't move after now waits a second for that catch-up.
+    Hits that can't hurt them (Resistance V or more, like a safe spawn or shop, or 0
+    damage) don't knock back either, so they don't count any more.
   * **GhostHand:** a mob pushed half into a wall couldn't be hit.
   * **Scaffold:** towering up with **scaffolding** (it goes on top wherever you look) was
     flagged, and so could fast real turns while bridging: only the tick right before and

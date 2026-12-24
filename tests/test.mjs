@@ -2304,6 +2304,12 @@ if (!BETA_MODE) {
   const wl=makePlayer("AgainstWall"); join(wl); wl.location={x:43200.5,y:64,z:43200.5}; run(45);
   for(let i=0;i<4;i++){hit(wl); run(10)}
   expect(!logs.some(l=>/(Netherite|AgainstWall) failed/.test(l)), "a little knockback (netherite) and being pushed into a wall aren't Velocity");
+  const sf=makePlayer("SafeAtSpawn"); join(sf); sf.location={x:43300.5,y:64,z:43300.5}; sf.effects.resistance={amplifier:255,duration:999999}; run(45);
+  for(let i=0;i<4;i++){hit(sf); run(30)}
+  const zd=makePlayer("ZeroDamage"); join(zd); zd.location={x:43400.5,y:64,z:43400.5}; run(45);
+  for(let i=0;i<4;i++){atk.location={x:zd.location.x,y:64,z:zd.location.z-1.5}; world.afterEvents.entityHurt.fire({hurtEntity:zd,damageSource:{damagingEntity:atk,cause:"entityAttack"},damage:0}); run(30)}
+  expect(!logs.some(l=>/(SafeAtSpawn|ZeroDamage) failed/.test(l)), "Velocity: hits that can't hurt you (Resistance V+, like a safe spawn or shop, or 0 damage) aren't anti-knockback");
+  leave(sf); leave(zd);
   for(const p of [nk,nt,wl]) leave(p);
 }
 // ── Nuker through walls (Fucker) and kick messages for the world host
