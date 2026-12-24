@@ -2059,6 +2059,12 @@ if (!BETA_MODE) {
   run(8,()=>{mp.location={...mp.location,z:mp.location.z+0.6}});
   expect(logs.some(l=>l.includes("MinePhaser failed phase")), "…stone nobody mined is still caught");
   leave(mr); leave(mp);
+  // a command block teleports a player into a stone wall (a jail), again and again; they stand still in it
+  for(let x=29119;x<=29121;x++) for(const y of [64,65]) setBlock(x,y,29120,"minecraft:stone");
+  const jw=makePlayer("StuckInWall"); join(jw); jw.location={x:29120.5,y:64,z:29119.6}; run(45);
+  for(let i=0;i<5;i++){ jw.location={x:29120.5,y:64,z:29119.6}; run(3); jw.location={x:29120.5,y:64,z:29120.5}; run(20); }
+  expect(!logs.some(l=>l.includes("StuckInWall failed")), "phase: teleported into a stone wall by a command block (and standing still in it) isn't walking through stone");
+  leave(jw);
   // walking around it (cutting the corner) is fine
   const ar=makePlayer("CornerCutter"); join(ar); ar.location={x:29029.2,y:64,z:29032.5}; run(45);
   run(4,()=>{ar.location={...ar.location,z:ar.location.z+0.5}});

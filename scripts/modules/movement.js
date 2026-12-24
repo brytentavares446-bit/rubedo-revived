@@ -33,7 +33,7 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, knocked?: number, knockLen?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number,
  *   trail: {x:number,y:number,z:number,t:number}[], snaps?: number[], frozenAir?: number, frozenGlide?: number,
- *   airPrev?: V3, hopBad?: number, badJumps?: number[], vhops?: number[], lowCeiling?: number, soulUntil?: number, soulLvl?: number,
+ *   airPrev?: V3, hopBad?: number, badJumps?: number[], vhops?: number[], lowCeiling?: number, phaseEntry?: {t: number, x: number, y: number, z: number, b: V3, id: string}, soulUntil?: number, soulLvl?: number,
  *   momentumUntil?: number, rot?: {x: number, y: number}, idle?: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
@@ -825,8 +825,20 @@ function check(player) {
   // Walked right through a block in a tick or two (too fast for the ticks
   // below). Not when they started out stuck inside one, after lag, or when
   // pulled back to where they just were (the way back isn't the path).
+  // Ending up inside the block (a command block teleporting them into a
+  // wall) isn't walking through it yet: only coming out the other side is.
   if ((!s.wasInside || s.phaseEntered) && !lagAllowance && !snapped && moduleOn("phase") && !exempt(player, "phase") && now - s.lastPearl >= 100 && now >= (s.phaseGraceUntil ?? 0)) {
-    const through = passedThrough(dim, loc, dx, dy, dz);
+    let through = passedThrough(dim, loc, dx, dy, dz);
+    if (insideB) {
+      if (!s.wasInside) s.phaseEntry = { t: now, x: loc.x - dx, y: loc.y - dy, z: loc.z - dz, b: insideB.location, id: insideB.typeId };
+      through = undefined;
+    } else if (!insideB && s.wasInside && s.phaseEntry && now - s.phaseEntry.t <= 10) {
+      const e = s.phaseEntry;
+      /** @param {number} a @param {number} c @param {number} lo */
+      const across = (a, c, lo) => (a < lo && c > lo + 1) || (a > lo + 1 && c < lo);
+      if (across(e.x, loc.x, e.b.x) || across(e.y, loc.y, e.b.y) || across(e.z, loc.z, e.b.z)) through = e.id;
+    }
+    if (!insideB) s.phaseEntry = undefined;
     if (through) {
       s.phaseBuf = 0;
       s.phaseEntered = false;

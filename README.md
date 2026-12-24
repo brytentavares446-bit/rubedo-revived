@@ -169,6 +169,10 @@ From weakest to strongest. You can only punish or change players **below** you.
     where a player was mining and standing, which was flagged as *Phase* (walked through
     stone) over and over. Stone that comes back where a block was mined in the last 5
     minutes doesn't count now; walking through stone nobody mined still does.
+  * **Teleported into a wall** (a command block jail inside stone): the teleport in counted
+    as *Phase* (walked through stone), Rubedo pulled them out, the command block put them
+    back, and it flagged again and again. Ending up inside a block isn't walking through it
+    now: only coming out the other side is (walking around inside it is still noclip).
   * **False-flag check of every module.** Things real players do that were flagged:
     * **Speed:** sprint-jumping in a **2-high tunnel** (you jump again sooner, so it's
       faster than open ground), **Soul Speed** boots on soul sand or soul soil, the speed you
