@@ -165,6 +165,10 @@ From weakest to strongest. You can only punish or change players **below** you.
     them still in the air, which was flagged as *"hovering without moving"*. Add
     `tag @p add rubedo:tp` before the `tp` (same as for long teleports): while it's held
     there, it isn't hovering. The tag comes off once they're back on the ground.
+  * **Refilling mines** (a command block putting the stone back): the stone came back right
+    where a player was mining and standing, which was flagged as *Phase* (walked through
+    stone) over and over. Stone that comes back where a block was mined in the last 5
+    minutes doesn't count now; walking through stone nobody mined still does.
   * **False-flag check of every module.** Things real players do that were flagged:
     * **Speed:** sprint-jumping in a **2-high tunnel** (you jump again sooner, so it's
       faster than open ground), **Soul Speed** boots on soul sand or soul soil, the speed you

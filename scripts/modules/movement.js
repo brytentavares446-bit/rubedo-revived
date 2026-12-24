@@ -114,11 +114,35 @@ export function isFullSolid(typeId) {
  * center of the body low down, so standing against walls or crawling under
  * trapdoors never counts. @param {Player} player
  */
+// Blocks mined in the last 5 minutes. A mine that refills itself (a command
+// block putting the stone back) can put a block right where a player is
+// standing or walking: that block isn't one they walked through.
+const MINED_TICKS = 6000;
+/** @type {Map<string, number>} */
+const mined = new Map();
+/** @param {string} dimId @param {number} x @param {number} y @param {number} z */
+const minedKey = (dimId, x, y, z) => `${dimId}|${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+world.afterEvents.playerBreakBlock.subscribe(({ block, dimension }) => {
+  try {
+    const l = block.location;
+    mined.set(minedKey(dimension.id, l.x, l.y, l.z), system.currentTick);
+    if (mined.size > 50000) {
+      for (const [k, t] of mined) if (system.currentTick - t > MINED_TICKS) mined.delete(k);
+      while (mined.size > 50000) mined.delete(/** @type {string} */ (mined.keys().next().value));
+    }
+  } catch {}
+});
+/** A block mined a moment ago (that came back: a refilling mine). @param {import("@minecraft/server").Dimension} dim @param {number} x @param {number} y @param {number} z */
+function refilled(dim, x, y, z) {
+  const t = mined.get(minedKey(dim.id, x, y, z));
+  return t !== undefined && system.currentTick - t <= MINED_TICKS;
+}
+
 function insideBlock(player) {
   const { x, y, z } = player.location;
   for (const dy of [0.2, 0.5]) {
     const b = blockAt(player.dimension, x, y + dy, z);
-    if (b && isFullSolid(b.typeId)) return b;
+    if (b && isFullSolid(b.typeId) && !refilled(player.dimension, x, y + dy, z)) return b;
   }
   return undefined;
 }
@@ -141,7 +165,7 @@ function passedThrough(dim, loc, dx, dy, dz) {
     if (fx < 0.3 || fx > 0.7 || fz < 0.3 || fz > 0.7) continue;
     for (const h of [0.2, 0.5]) {
       const b = blockAt(dim, x, y + h, z);
-      if (b && isFullSolid(b.typeId)) return b.typeId;
+      if (b && isFullSolid(b.typeId) && !refilled(dim, x, y + h, z)) return b.typeId;
     }
   }
   return undefined;

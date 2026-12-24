@@ -2049,6 +2049,16 @@ if (!BETA_MODE) {
   const wt=makePlayer("LogPhaser"); join(wt); wt.location={x:29030.5,y:64,z:29031.5}; run(45);
   run(6,()=>{wt.location={...wt.location,z:wt.location.z+0.6}});
   expect(logs.some(l=>l.includes("LogPhaser failed phase (walked through oak log)")), "phase: walking straight through a log in 1-2 ticks is caught");
+  // a mine that refills itself: a command block puts the stone back where they mined and walk
+  for(const z of [29103,29104]) for(const y of [64,65]){ world.afterEvents.playerBreakBlock.fire({player:wt,block:{typeId:"minecraft:air",location:{x:29100,y,z}},dimension:wt.dimension}); setBlock(29100,y,z,"minecraft:stone"); }
+  const mr=makePlayer("MineDigger"); join(mr); mr.location={x:29100.5,y:64,z:29101.5}; run(45);
+  run(8,()=>{mr.location={...mr.location,z:mr.location.z+0.3}}); run(5);
+  expect(!logs.some(l=>l.includes("MineDigger failed")), "phase: stone a refilling mine puts back where blocks were mined (a command block) isn't walking through stone");
+  for(const y of [64,65]) setBlock(29110,y,29104,"minecraft:stone");
+  const mp=makePlayer("MinePhaser"); join(mp); mp.location={x:29110.5,y:64,z:29101.5}; run(45);
+  run(8,()=>{mp.location={...mp.location,z:mp.location.z+0.6}});
+  expect(logs.some(l=>l.includes("MinePhaser failed phase")), "…stone nobody mined is still caught");
+  leave(mr); leave(mp);
   // walking around it (cutting the corner) is fine
   const ar=makePlayer("CornerCutter"); join(ar); ar.location={x:29029.2,y:64,z:29032.5}; run(45);
   run(4,()=>{ar.location={...ar.location,z:ar.location.z+0.5}});
