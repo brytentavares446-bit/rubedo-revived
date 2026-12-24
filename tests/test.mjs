@@ -697,6 +697,12 @@ if (!BETA_MODE) {
     const { ADMIN_TAG } = cfgU;
     st=await settings();
     expect(label(st[0].buttons[31]).includes("Utility tools") && label(st[0].buttons[31]).includes("(0/3 on)") && label(st[0].buttons[31]).includes("X-ray detection") && label(st[0].buttons[31]).includes("Anti-Bot"), "the Anti-Cheat Settings page has a Utility tools button (0/3 on)");
+    expect(label(st[0].buttons[40]).includes("Punishments") && label(st[0].buttons[40]).includes("[ON]"), "the Anti-Cheat Settings page has a Punishments switch (ON)");
+    { const cfgP=await import("../scripts/config.js"); await settings(40);
+      expect(cfgP.LIVE.autoPunish, "…staff can see it but only Admins can switch it");
+      gm.addTag(cfgP.ADMIN_TAG); const pp=await settings(40);
+      expect(!cfgP.LIVE.autoPunish && label(pp[1].buttons[40]).includes("[OFF]"), "…an Admin clicks it: Punishments OFF (alerts only)");
+      await settings(40); expect(cfgP.LIVE.autoPunish, "…and back ON"); gm.removeTag(cfgP.ADMIN_TAG); st=await settings(); }
     st=await settings(31);
     expect(label(st[1].buttons[20]).includes("X-ray detection") && label(st[1].buttons[20]).includes("[OFF]") && label(st[1].buttons[20]).includes("Diamond Ore") && label(st[1].buttons[22]).includes("Anti-Bot") && label(st[1].buttons[45]).includes("Back to categories"), "the Utility tools page has X-ray detection (with its ores) and Anti-Bot switches");
     expect(label(st[1].buttons[24]).includes("Anti-Grief") && label(st[1].buttons[24]).includes("[OFF]") && label(st[1].buttons[24]).includes("[BETA]"), "…and Anti-Grief [BETA] (off by default)");

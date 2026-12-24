@@ -107,8 +107,8 @@ From weakest to strongest. You can only punish or change players **below** you.
   explosions, slime, Speed potions, water, ladders, elytras, riding, hitting your head on a
   ceiling and lag are fine. Turn it off in Nerd Settings → General; the numbers are in
   Check sensitivity.
-  **Punishments switch** (top of Rubedo Settings → **Auto Mod**, and Nerd Settings →
-  General, on by default): turn it off and the anti-cheat **only alerts**: nobody is
+  **Punishments switch** (top of Rubedo Settings → **Auto Mod**, the chest GUI's
+  **Anti-Cheat Settings** page under Utility tools, and Nerd Settings → General, on by default): turn it off and the anti-cheat **only alerts**: nobody is
   kicked, banned or muted automatically. Flags, setbacks and blocked hacks still happen,
   and staff can still punish by hand. Handy while testing or setting up.
   **Out of beta:** tested in game and fixed up, these lost their **[BETA]** label:

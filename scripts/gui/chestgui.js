@@ -325,6 +325,8 @@ export function moduleCategories() {
 const CATEGORY_SLOTS = [20, 21, 22, 23, 24, 30, 32, 33];
 /** The Utility tools button on the categories page */
 const UTILITY_SLOT = 31;
+/** The Punishments switch on the categories page (right under Utility tools) */
+const PUNISH_SLOT = 40;
 /** module icon rows (1 and 3) with their toggles right below (rows 2 and 4) */
 const SETTING_SLOTS = [10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 33, 34];
 
@@ -383,6 +385,27 @@ function settingsPage(viewer) {
     lore: [...tools.map((t) => (t.on ? `§a● ${t.name}` : `§c○ ${t.name} §7(off)`)), "", "§eClick to open"],
     enchanted: toolsOn === tools.length,
     action: () => show(viewer, utilityPage(viewer)),
+  };
+  // Punishments: off = the anti-cheat only alerts (same switch as Auto Mod)
+  const pun = LIVE.autoPunish;
+  slots[PUNISH_SLOT] = {
+    name: `§c§lPunishments ${pun ? "§r§a[ON]" : "§r§c[OFF]"}`,
+    icon: icon("minecraft:iron_axe", "minecraft:iron_sword"),
+    lore: [
+      pun ? "§a§l● ON §r§7(glowing): cheaters are kicked," : "§c§l○ OFF §r§7: alerts only. Nobody is kicked,",
+      pun ? "§7banned or muted (Auto Mod)" : "§7banned or muted automatically",
+      "§7Flags, setbacks and blocked hacks", "§7always happen.", "",
+      isAdmin(viewer) ? (pun ? "§eClick to turn §cOFF" : "§eClick to turn §aON") : "§8Only Admins can change this",
+    ],
+    enchanted: pun,
+    action: () => {
+      if (!isAdmin(viewer)) return;
+      const now = !LIVE.autoPunish;
+      saveNerd({ "general.autoPunish": now });
+      logAction(viewer.name, `Punishments ${now ? "on" : "off (alerts only)"}`);
+      alertStaff(`§e${viewer.name}§7 turned anti-cheat Punishments ${now ? "§aON" : "§cOFF (alerts only)"}`);
+      show(viewer, settingsPage(viewer));
+    },
   };
   slots[45] = { name: "§e« Main menu", icon: icon("minecraft:arrow"), action: () => openMenu(viewer) };
   addSettingsFooter(viewer, slots);
