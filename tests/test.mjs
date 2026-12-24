@@ -2308,6 +2308,11 @@ if (!BETA_MODE) {
   for(let i=0;i<4;i++){hit(sf); run(30)}
   const zd=makePlayer("ZeroDamage"); join(zd); zd.location={x:43400.5,y:64,z:43400.5}; run(45);
   for(let i=0;i<4;i++){atk.location={x:zd.location.x,y:64,z:zd.location.z-1.5}; world.afterEvents.entityHurt.fire({hurtEntity:zd,damageSource:{damagingEntity:atk,cause:"entityAttack"},damage:0}); run(30)}
+  { const { saveNerd } = await import("../scripts/core/nerd.js"); saveNerd({"general.velocity":false});
+    const vo=makePlayer("VelocityOff"); join(vo); vo.location={x:43500.5,y:64,z:43500.5}; run(45);
+    for(let i=0;i<4;i++){hit(vo); run(30)}
+    saveNerd({"general.velocity":true});
+    expect(!logs.some(l=>l.includes("VelocityOff failed")), "Velocity can be switched off on its own (Nerd Settings → General)"); leave(vo); }
   expect(!logs.some(l=>/(SafeAtSpawn|ZeroDamage) failed/.test(l)), "Velocity: hits that can't hurt you (Resistance V+, like a safe spawn or shop, or 0 damage) aren't anti-knockback");
   leave(sf); leave(zd);
   for(const p of [nk,nt,wl]) leave(p);

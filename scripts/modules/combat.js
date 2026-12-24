@@ -178,7 +178,7 @@ function knockbackBlocked(p, attacker) {
 }
 
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource, damage }) => {
-  if (hurtEntity.typeId !== "minecraft:player" || damageSource.cause !== "entityAttack") return;
+  if (!COMBAT.velocity || hurtEntity.typeId !== "minecraft:player" || damageSource.cause !== "entityAttack") return;
   // A hit that can't hurt them (Resistance V or more, like a spawn or shop
   // that makes players safe) doesn't knock them back either
   if (!(damage > 0) || effectLevel(/** @type {import("@minecraft/server").Player} */ (hurtEntity), "resistance") >= 5) return;
@@ -220,7 +220,7 @@ system.runInterval(() => {
     while (s.judging.length && now >= s.judging[0].at) {
       const j = /** @type {{at: number, lagged: boolean}} */ (s.judging.shift());
       if (j.lagged) continue; // lag, not anti-knockback
-      if (++s.zeroHits >= COMBAT.velocityBuffer) {
+      if (++s.zeroHits >= COMBAT.velocityBuffer && COMBAT.velocity) {
         flag(/** @type {import("@minecraft/server").Player} */ (p), "combat", `velocity: didn't move after ${s.zeroHits} hits (anti-knockback)`);
       }
     }

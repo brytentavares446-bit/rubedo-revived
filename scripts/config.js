@@ -266,6 +266,7 @@ export const COMBAT = {
   maxTargets: 3,
   targetWindowTicks: 5,
   maxCps: 20,
+  velocity: true, // Velocity (anti-knockback) on or off (Nerd Settings → General)
   velocityBuffer: 3, // Velocity: hits in a row they don't move at all after
 };
 

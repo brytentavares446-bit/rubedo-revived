@@ -137,7 +137,8 @@ From weakest to strongest. You can only punish or change players **below** you.
   * **Velocity:** lag (not moving, then everything arriving at once) counted as no
     knockback. A hit they didn't move after now waits a second for that catch-up.
     Hits that can't hurt them (Resistance V or more, like a safe spawn or shop, or 0
-    damage) don't knock back either, so they don't count any more.
+    damage) don't knock back either, so they don't count any more. And Velocity has its own
+    **on/off switch** now (Nerd Settings → General); the rest of Combat stays on.
   * **GhostHand:** a mob pushed half into a wall couldn't be hit.
   * **Scaffold:** towering up with **scaffolding** (it goes on top wherever you look) was
     flagged, and so could fast real turns while bridging: only the tick right before and
@@ -713,7 +714,7 @@ restarts and pack updates). Admins are told about every change.
 | **Check sensitivity** | Speed limit, highest jump, hovering, hit and block reach, max clicks per second, killaura targets and angle, nuker break time, blocks per second and look angle, crasher coordinate limit, blink distance, long teleport distance, ender pearl landing distance, staff teleport distance, Anti-Bot times and tries, phase ticks, Jesus ticks, rubber-band distance, count and seconds, B-hop jumps and air speed allowed, V-hop hops, NoFall height, ElytraFly climb time and top speed, Vehicle air time and speed, Velocity hits, chest stealer look angle, containers and stacks per second, fast break % and buffer, scaffold look angle, look buffer, bridging and towering blocks per second, how fast violations are forgiven |
 | **Anti-spam** | Messages allowed per window, the window, repeats before blocking, the repeat window, the **spam mute lengths** (type your own list, like `1m 5m 1h forever`; leave out `forever` for no permanent mute), after how many hours the count starts over (24), and from which length the count **never** starts over by itself (8 minutes; 0 = it always can) |
 | **Messages and titles** | Sky jail title, subtitle, action bar and how long the title stays; anti-cheat kick screen; ban screen title; lockdown screen. Fill-ins: `{reason}`, `{by}`, `{check}`, `{player}`. Colours: type `&c`, `&e`, `&l`… |
-| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
+| **General** | Show roles in chat, chat command prefix (not `/`), whether game operators count as Staff, **take operator away from Members** (on), **the anti-cheat checks operators with the Member role** (off), **Velocity** on/off (on), **beta testing** (off; to catch bugs: everyone sees the anti-cheat alerts and operators with the Member role are checked too), who can move items in the chest GUI |
 
 Each page has **Reset this page to defaults**, and there's **Reset ALL Nerd Settings**
 (asks first). Careful: very loose numbers let cheaters through, and very strict ones
