@@ -3,6 +3,7 @@ import { COMBAT } from "../config.js";
 import { flag, exempt, moduleOn, gameModeOf, isValid, pvpRelaxed } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 import { onAttack } from "../core/attack.js";
+import { recentPositions } from "./movement.js";
 
 /**
  * Minecraft Bedrock Anti Reach
@@ -80,15 +81,19 @@ const HITBOX = {
   "minecraft:elder_guardian": [1.0, 2.0],
   "minecraft:horse": [0.7, 1.6],
   "minecraft:camel": [0.85, 2.4],
+  "minecraft:camel_husk": [0.85, 2.4],
   "minecraft:sniffer": [1.0, 1.75],
+  "minecraft:creaking": [0.45, 2.7],
+  "minecraft:slime": [1.05, 2.1],
+  "minecraft:magma_cube": [1.05, 2.1],
 };
-const SKIP = new Set(["minecraft:ender_dragon", "minecraft:ender_crystal", "minecraft:end_crystal"]);
+// Huge, or not mobs at all (paintings, item frames): never checked
+const SKIP = new Set(["minecraft:ender_dragon", "minecraft:ender_crystal", "minecraft:end_crystal", "minecraft:painting", "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:leash_knot"]);
 export const hitbox = (typeId) => HITBOX[typeId] ?? [0.75, 2.0];
 
-/** Distance from a player's eyes to an entity's hitbox */
-export function entityDistance(player, target) {
+/** Distance from a player's eyes to an entity's hitbox (at `t`, or where it is now) */
+export function entityDistance(player, target, t = target.location) {
   const eye = player.getHeadLocation();
-  const t = target.location;
   const [hw, h] = hitbox(target.typeId);
   const cx = Math.max(t.x - hw, Math.min(eye.x, t.x + hw));
   const cy = Math.max(t.y, Math.min(eye.y, t.y + h));
@@ -96,11 +101,23 @@ export function entityDistance(player, target) {
   return Math.hypot(eye.x - cx, eye.y - cy, eye.z - cz);
 }
 
+/** Spears reach further than other weapons (4.5 blocks instead of 3) @param {import("@minecraft/server").Player} player */
+function holdsSpear(player) {
+  try {
+    return !!player.getComponent("minecraft:equippable")?.getEquipment(/** @type {any} */ ("Mainhand"))?.typeId.endsWith("_spear");
+  } catch {
+    return false;
+  }
+}
+
 onAttack((player, target, ctx) => {
   if (!isValid(player) || !isValid(target) || skip(player) || SKIP.has(target.typeId)) return;
-  const dist = entityDistance(player, target);
+  // Lag: the attacker saw a player target where it was a moment ago (3 ticks)
+  let dist = entityDistance(player, target);
+  if (target.typeId === "minecraft:player") for (const at of recentPositions(target.id, 3)) dist = Math.min(dist, entityDistance(player, target, at));
   // PvP combat control on Relaxed: 5.5 blocks against players
-  const max = pvpRelaxed(player) && target.typeId === "minecraft:player" ? Math.max(COMBAT.maxEntityReach, 5.5) : COMBAT.maxEntityReach;
+  let max = pvpRelaxed(player) && target.typeId === "minecraft:player" ? Math.max(COMBAT.maxEntityReach, 5.5) : COMBAT.maxEntityReach;
+  if (holdsSpear(player)) max += 1.5;
   if (dist > max) {
     ctx.cancel();
     flag(player, "reach", `hit ${target.typeId.replace("minecraft:", "")} ${dist.toFixed(2)} blocks away${ctx.canCancel ? " (blocked)" : ""}`);

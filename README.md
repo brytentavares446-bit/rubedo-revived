@@ -165,6 +165,39 @@ From weakest to strongest. You can only punish or change players **below** you.
     them still in the air, which was flagged as *"hovering without moving"*. Add
     `tag @p add rubedo:tp` before the `tp` (same as for long teleports): while it's held
     there, it isn't hovering. The tag comes off once they're back on the ground.
+  * **False-flag check of every module.** Things real players do that were flagged:
+    * **Speed:** sprint-jumping in a **2-high tunnel** (you jump again sooner, so it's
+      faster than open ground), **Soul Speed** boots on soul sand or soul soil, the speed you
+      carry out of the water (**Dolphin's Grace**) or off an **elytra**, and standing on top
+      of a **moving boat, minecart or mob** without riding it.
+    * **Fly:** **Jump Boost V and higher** (the jumps are higher than the old limit), popping
+      out of the top of a **bubble column**, a **mace with Wind Burst** throwing you up after
+      a smash, getting knocked up by a **snowball or egg**, and **end gateways**.
+    * **NoFall:** eating a **chorus fruit** on the way down, sliding down a **honey block**,
+      and fall damage that **another add-on cancels** (spawn protection).
+    * **B-hop [BETA]:** bumping into a player or mob in the air pushes you, which looked like
+      a hop with no slowdown.
+    * **Velocity:** a phone that switched to another app (the game stops sending, so the
+      player doesn't move or turn for 2 seconds) and a player held by a command block
+      (`rubedo:tp`) can't take knockback: they're skipped now.
+    * **Killaura (multi-target):** hitting 3 mobs bunched up in front of you (a mob farm, a
+      crowd) counted as 3 targets at once. The targets now have to be spread around you.
+    * **GhostHand:** hitting the edge of a mob that sticks out past a wall, or a player who
+      stepped behind a wall a moment ago (lag), counted as hitting through the wall.
+    * **Reach:** **spears** reach 1.5 blocks further, a player is measured from where they
+      were a moment ago too (lag), the camel husk, creaking, slimes and magma cubes got their
+      real (bigger) size, and **paintings, item frames and leash knots** aren't checked.
+    * **Fast Break / Nuker:** blocks mined during a **server freeze** arrive all at once
+      (skipped now), and **pickaxes from add-ons** (their speed isn't known) aren't judged.
+    * **Scaffold [BETA]:** towering with **Jump Boost** (more blocks a jump) or **Levitation**.
+    * **Vehicle:** a ride's movement arriving all at once after a **server freeze**, and a
+      **nautilus** dashing underwater.
+    * **Illegal items:** colour codes in a server's own item names (a crate key) counted
+      toward the 32-letter name limit (now only the letters you see count), and an item with
+      **only a curse** (Curse of Vanishing) counted as a hacked enchant.
+    * **Name Spoof:** real gamertags were kicked: **2-letter** names, names **starting with a
+      number**, and names in **Hindi, Thai** and other scripts that write accents as a
+      separate mark.
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
   340"*), one alert per vein, a mild *"might want to check on them"* at 30–49 of one ore

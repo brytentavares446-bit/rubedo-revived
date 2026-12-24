@@ -36,7 +36,11 @@ function canBeEnchanted(typeId) {
 export function illegalReason(item) {
   if (isItemBanned(item.typeId)) return `banned item ${item.typeId}`;
   if (item.amount > item.maxAmount || item.amount < 1) return `stack of ${item.amount} ${item.typeId}`;
-  if ((item.nameTag?.length ?? 0) > MAX_NAMETAG_LENGTH) return `nametag length ${item.nameTag?.length}`;
+  // Colour codes (§a, §l…) don't count: a server's own named items use lots of
+  // them. A huge name (crash nametags) is still caught.
+  const name = item.nameTag ?? "";
+  const shown = name.replace(/§./g, "").length;
+  if (shown > MAX_NAMETAG_LENGTH || name.length > MAX_NAMETAG_LENGTH * 4) return `nametag length ${shown > MAX_NAMETAG_LENGTH ? shown : name.length}`;
   try {
     const lore = item.getLore();
     if (lore.length > 20 || lore.some((l) => l.length > 100)) return "oversized lore";
@@ -49,7 +53,9 @@ export function illegalReason(item) {
     }
     // Enchanted food, wheat, sticks...: a clean copy of the item can't be
     // enchanted at all, so the enchantment was hacked on
-    if (list.length && item.typeId !== "minecraft:enchanted_book" && !canBeEnchanted(item.typeId)) {
+    // (Curses alone are fine: Curse of Vanishing and Binding go on pumpkins, heads, compasses…)
+    const curse = (/** @type {any} */ e) => /curse/.test(String(e.type?.id ?? e.type));
+    if (list.length && !list.every(curse) && item.typeId !== "minecraft:enchanted_book" && !canBeEnchanted(item.typeId)) {
       return `enchanted item that can't be enchanted: ${list[0].type.id} on ${item.typeId.replace("minecraft:", "")}`;
     }
   } catch {}

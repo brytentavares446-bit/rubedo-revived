@@ -33,7 +33,8 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
  *   ignoreUntil: number, speedBuf: number, phaseBuf: number, jesus: number, phaseGraceUntil?: number, dead?: boolean, still?: number, lastSpeed?: number, wasInside?: boolean, phaseEntered?: boolean, phaseBlocks?: Set<string>, spoofBuf: number, airTicks: number, groundY?: number,
  *   hover: number, lastIce: number, bounceUntil: number, lastHurt: number, glideClimb?: number, glideHover?: number, glideFast?: number, glideSpeed?: number, knocked?: number, knockLen?: number, lastChorus?: number, lastDy?: number, lastFallHurt?: number, fallPeak?: number, lastPearl: number, lastLaunch: number,
  *   trail: {x:number,y:number,z:number,t:number}[], snaps?: number[], frozenAir?: number, frozenGlide?: number,
- *   airPrev?: V3, hopBad?: number, badJumps?: number[], vhops?: number[]}} MoveState
+ *   airPrev?: V3, hopBad?: number, badJumps?: number[], vhops?: number[], lowCeiling?: number, soulUntil?: number, soulLvl?: number,
+ *   momentumUntil?: number, rot?: {x: number, y: number}, idle?: number}} MoveState
  */
 /** @type {Map<string, MoveState>} */
 /**
@@ -44,6 +45,23 @@ const SLOW_BLOCKS = ["web", "powder_snow", "sweet_berry_bush", "scaffolding", "v
 export const TP_TAG = "rubedo:tp";
 
 const states = new Map();
+
+/**
+ * Ticks since the player last moved or turned their head. A game that stops
+ * sending anything (a phone switched to another app, a frozen game) stays
+ * exactly still. @param {Player} player
+ */
+export function idleTicks(player) {
+  return states.get(player.id)?.idle ?? 0;
+}
+
+/** Where the player was over the last `ticks` ticks (newest last), for lag compensation @param {string} id @param {number} ticks */
+export function recentPositions(id, ticks) {
+  const s = states.get(id);
+  if (!s?.trail) return [];
+  const now = system.currentTick;
+  return s.trail.filter((t) => now - t.t <= ticks);
+}
 
 /** @param {Player} player */
 function getState(player) {
@@ -188,6 +206,17 @@ function fallDamageOn() {
 function holdsMace(player) {
   try {
     return player.getComponent("minecraft:equippable")?.getEquipment(/** @type {any} */ ("Mainhand"))?.typeId === "minecraft:mace";
+  } catch {
+    return false;
+  }
+}
+
+/** Their mace has Wind Burst @param {Player} player */
+function maceWindBurst(player) {
+  try {
+    const item = player.getComponent("minecraft:equippable")?.getEquipment(/** @type {any} */ ("Mainhand"));
+    const e = /** @type {any} */ (item?.getComponent("minecraft:enchantable"))?.getEnchantments() ?? [];
+    return e.some((/** @type {any} */ x) => String(x.type?.id ?? x.type).replace("minecraft:", "") === "wind_burst");
   } catch {
     return false;
   }
@@ -401,6 +430,66 @@ function headBlocked(dim, at) {
   return false;
 }
 
+/** Jump Boost: how high a jump goes at this level (blocks), from Minecraft's jump physics @type {Map<number, number>} */
+const jumpHeights = new Map();
+/** @param {number} level */
+function jumpHeight(level) {
+  let h = jumpHeights.get(level);
+  if (h === undefined) {
+    let v = 0.42 + 0.1 * level, y = 0;
+    h = 0;
+    for (let i = 0; i < 2000 && v > 0; i++) {
+      y += v;
+      h = Math.max(h, y);
+      v = (v - 0.08) * 0.98;
+    }
+    jumpHeights.set(level, h);
+  }
+  return h;
+}
+
+/** Soul Speed level on their boots (0 = none) @param {Player} player */
+function soulSpeed(player) {
+  try {
+    const e = /** @type {any} */ (player.getComponent("minecraft:equippable")?.getEquipment(/** @type {any} */ ("Feet"))?.getComponent("minecraft:enchantable"))?.getEnchantments() ?? [];
+    return e.find((/** @type {any} */ x) => String(x.type?.id ?? x.type).replace("minecraft:", "") === "soul_speed")?.level ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Sliding down the side of a honey block (that stops fall damage) @param {import("@minecraft/server").Dimension} dim @param {V3} at */
+function besideHoney(dim, at) {
+  for (const [ox, oz] of [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) {
+    for (const h of [0.2, 1]) {
+      if (blockAt(dim, at.x + ox, at.y + h, at.z + oz)?.typeId.includes("honey_block")) return true;
+    }
+  }
+  return false;
+}
+
+/** Was there an end gateway right where they were? (it teleports them far, in the same dimension) @param {import("@minecraft/server").Dimension} dim @param {V3} at */
+function gatewayNear(dim, at) {
+  for (let ox = -1; ox <= 1; ox++) {
+    for (let oy = -1; oy <= 2; oy++) {
+      for (let oz = -1; oz <= 1; oz++) {
+        if (blockAt(dim, at.x + ox, at.y + oy, at.z + oz)?.typeId === "minecraft:end_gateway") return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Another player or a mob right against them: bumping into each other pushes you in the air @param {Player} player */
+function crowded(player) {
+  try {
+    const l = player.location;
+    return player.dimension.getEntities({ location: { x: l.x, y: l.y + 0.9, z: l.z }, maxDistance: 1.6, excludeTypes: ["minecraft:item", "minecraft:xp_orb"] }).some((e) => e.id !== player.id);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * B-hop and V-hop [BETA] (part of Speed). In the air Minecraft always slows
  * you down (91% of your speed each tick) and you can only steer a little, and
@@ -433,7 +522,7 @@ function hops(player, s, now, dim, loc, dx, dy, dz, ok) {
   if (v < 0.2) return undefined;
   const tol = 0.026 + M.airTolerance + 0.01 * effectLevel(player, "speed");
   const bad = v - p > tol || (v >= p * 0.9 && Math.hypot(dx - px, dz - pz) > tol + 0.02);
-  if (!bad) return undefined;
+  if (!bad || crowded(player)) return undefined;
   s.hopBad = (s.hopBad ?? 0) + 1;
   // 2 bad ticks make a bad jump (a hack that never lands: every 10 more)
   if (s.hopBad !== 2 && (s.hopBad < 12 || s.hopBad % 10 !== 2)) return undefined;
@@ -534,6 +623,16 @@ function check(player) {
   const loc = player.location;
   const dim = player.dimension;
 
+  // Idle: not moving and not turning their head (a game that stopped sending)
+  let rot;
+  try {
+    rot = player.getRotation?.();
+  } catch {}
+  const turned = !!rot && (!s.rot || Math.abs(rot.x - s.rot.x) > 0.01 || Math.abs(rot.y - s.rot.y) > 0.01);
+  if (rot) s.rot = { x: rot.x, y: rot.y };
+  const at = s.last;
+  s.idle = !turned && at && Math.abs(loc.x - at.x) < 0.001 && Math.abs(loc.y - at.y) < 0.001 && Math.abs(loc.z - at.z) < 0.001 ? (s.idle ?? 0) + 1 : 0;
+
   // Dead: nothing to check until they respawn (respawning moves them to spawn)
   if (s.dead) {
     s.last = undefined;
@@ -608,11 +707,16 @@ function check(player) {
   // until they land again, however long they fly (10s at most)
   if (s.knocked !== undefined && (now - s.knocked > (s.knockLen ?? 200) || (player.isOnGround && now - s.knocked > 5))) s.knocked = undefined;
   const recentHurt = now - s.lastHurt < 40 || s.knocked !== undefined;
-  const recentLaunch = now - s.lastLaunch < 80;
   const belowId = blockAt(dim, loc.x, loc.y - 0.2, loc.z)?.typeId ?? "";
   const feetId = blockAt(dim, loc.x, loc.y + 0.1, loc.z)?.typeId ?? "";
   if (belowId.includes("ice")) s.lastIce = now;
   if (belowId.includes("slime") || belowId.endsWith("bed")) s.bounceUntil = now + 60;
+  // A bubble column (soul sand) throws you up out of the water at the top,
+  // several blocks high: like a launch (3 seconds)
+  if (feetId.includes("bubble_column") || belowId.includes("bubble_column")) s.lastLaunch = Math.max(s.lastLaunch, now - 20);
+  // Gliding or swimming fast (Dolphin's Grace, Depth Strider) carries you on for a moment
+  if (gliding || inWater) s.momentumUntil = now + 20;
+  const recentLaunch = now - s.lastLaunch < 80;
 
   // Blink / teleport
   if (flyOn) {
@@ -628,6 +732,8 @@ function check(player) {
       }
       // Staff or an operator teleported them to themselves (/tp <player> @s)
       if (nextToStaff(player, loc)) return reset(s, loc, dim.id, now);
+      // They walked into an end gateway (it sends you far away in the End)
+      if (gatewayNear(dim, { x: loc.x - dx, y: loc.y - dy, z: loc.z - dz })) return reset(s, loc, dim.id, now);
       const lim = MODULES.crasher.maxCoordinate;
       if (Math.abs(loc.x) > lim || Math.abs(loc.z) > lim) return reset(s, loc, dim.id, now); // the crasher check handles it
       // Long jumps: a Click TP hack or an untagged command block tp. Only
@@ -732,13 +838,28 @@ function check(player) {
   }
   s.hist.push({ x: loc.x, z: loc.z, t: now });
   while (s.hist.length > WINDOW + 1) s.hist.shift();
-  if (speedOn && !(gliding || inWater || recentHurt || recentLaunch) && s.hist.length > WINDOW) {
+  if (speedOn && !(gliding || inWater || recentHurt || recentLaunch) && now >= (s.momentumUntil ?? 0) && s.hist.length > WINDOW) {
     const first = s.hist[0];
     const avg = Math.hypot(loc.x - first.x, loc.z - first.z) / Math.max(1, now - first.t);
     let limit = M.speedLimit * (1 + 0.2 * effectLevel(player, "speed"));
     if (now - s.lastIce < 40) limit *= M.iceMultiplier;
     if (now < s.bounceUntil) limit *= 1.5;
-    if (avg > limit) {
+    // Sprint-jumping under a low ceiling (a 2-high tunnel) is faster: each
+    // jump is cut short, so you get the jump's push far more often
+    if (avg > limit && now - (s.lowCeiling ?? -1e9) >= 20 && headBlocked(dim, loc)) s.lowCeiling = now;
+    if (now - (s.lowCeiling ?? -1e9) < 20) limit *= 1.25;
+    // Soul Speed boots on soul sand or soul soil
+    if (/soul_(sand|soil)/.test(belowId)) {
+      const lvl = soulSpeed(player);
+      if (lvl > 0) {
+        s.soulUntil = now + 20;
+        s.soulLvl = lvl;
+      }
+    }
+    if (now < (s.soulUntil ?? 0)) limit *= 1.3 + 0.15 * (s.soulLvl ?? 1);
+    // Standing on a boat, minecart or happy ghast that's moving: it carries them
+    if (avg > limit && player.isOnGround && onEntityTop(player)) s.hist = [{ x: loc.x, z: loc.z, t: now }];
+    else if (avg > limit) {
       if (++s.speedBuf > M.speedBuffer) {
         s.speedBuf = M.speedBuffer / 2;
         return fail(player, "speed", `${avg.toFixed(2)} b/t > ${limit.toFixed(2)}`, s);
@@ -751,7 +872,8 @@ function check(player) {
   // starts over like in Minecraft: water, cobwebs, berry bushes, powder snow,
   // ladders… And a hit or an explosion on the way down (knockback) skips it.
   if (inWater || gliding || climbing || recentLaunch || s.knocked !== undefined || now - s.lastPearl < 100 || now < s.bounceUntil ||
-    SLOW_BLOCKS.some((b) => feetId.includes(b)) || effectLevel(player, "levitation") > 0 || effectLevel(player, "slow_falling") > 0) s.fallPeak = undefined;
+    now - (s.lastChorus ?? -1e9) < 20 || SLOW_BLOCKS.some((b) => feetId.includes(b)) || effectLevel(player, "levitation") > 0 ||
+    effectLevel(player, "slow_falling") > 0 || (s.fallPeak !== undefined && dy < 0 && dy > -0.2 && besideHoney(dim, loc))) s.fallPeak = undefined;
   else if (!touchingGround(player)) {
     // Standing on a happy ghast (it can carry them down from way up), a boat
     // or a shulker is ground too
@@ -826,7 +948,8 @@ function check(player) {
   }
   if (!flyOn) return;
 
-  const maxH = M.maxJumpHeight + 0.75 * effectLevel(player, "jump_boost");
+  const jb = effectLevel(player, "jump_boost");
+  const maxH = Math.max(M.maxJumpHeight + 0.75 * jb, jumpHeight(jb) + M.maxJumpHeight - jumpHeight(0));
   const gained = loc.y - s.groundY;
   if (gained > maxH) {
     // Standing on a happy ghast (or a boat) that's going up isn't flying
@@ -868,6 +991,16 @@ const FREEZE_MS = 150;
 const FREEZE_GRACE = 3;
 let lastTickMs = 0;
 let freezeUntil = -1;
+
+/**
+ * Is the server catching up after a freeze right now? Everything players did
+ * meanwhile (moving, mining, riding) arrives at once, so timing checks must
+ * not judge it. Also true while a long tick is still going (events of the
+ * catch-up tick run before the movement loop notices the freeze).
+ */
+export function serverLagging() {
+  return system.currentTick <= freezeUntil || (lastTickMs > 0 && Date.now() - lastTickMs > FREEZE_MS);
+}
 
 system.runInterval(() => {
   const ms = Date.now();
@@ -946,6 +1079,8 @@ hits.projectileHitEntity?.subscribe((/** @type {any} */ ev) => {
   const id = ev.projectile?.typeId ?? "";
   if (/wind_charge/.test(id)) knockNear(ev.dimension.id, ev.location, 5, 100);
   const hit = ev.getEntityHit?.()?.entity;
+  // Anything thrown or shot at a player pushes them (snowballs and eggs too, with no damage)
+  if (hit?.typeId === "minecraft:player" && !/fishing_hook/.test(id)) knock(getState(hit), 40);
   if (/fishing_hook/.test(id) && hit?.typeId === "minecraft:player") {
     knock(getState(hit), 60);
     hooked.set(hit.id, system.currentTick);
@@ -1018,7 +1153,18 @@ world.afterEvents.playerSwingStart?.subscribe(({ player, heldItemStack }) => {
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity }) => {
   if (damagingEntity?.typeId !== "minecraft:player") return;
   const s = states.get(damagingEntity.id);
-  if (s && s.fallPeak !== undefined && holdsMace(/** @type {Player} */ (damagingEntity))) s.fallPeak = undefined;
+  if (!s || !holdsMace(/** @type {Player} */ (damagingEntity))) return;
+  s.fallPeak = undefined;
+  // Wind Burst throws the attacker high up after a smash: like a wind charge
+  if (maceWindBurst(/** @type {Player} */ (damagingEntity))) s.lastLaunch = system.currentTick;
+});
+// Fall damage another add-on cancels (spawn protection…) was still real fall damage: not NoFall
+/** @type {any} */ (world.beforeEvents).entityHurt?.subscribe((/** @type {any} */ ev) => {
+  try {
+    if (ev.hurtEntity?.typeId !== "minecraft:player" || String(ev.damageSource?.cause) !== "fall") return;
+    const s = states.get(ev.hurtEntity.id);
+    if (s) s.lastFallHurt = system.currentTick;
+  } catch {}
 });
 world.afterEvents.itemCompleteUse.subscribe(({ source, itemStack }) => {
   if (itemStack.typeId === "minecraft:chorus_fruit") getState(source).lastChorus = system.currentTick;

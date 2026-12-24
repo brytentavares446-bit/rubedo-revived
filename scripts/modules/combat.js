@@ -3,7 +3,8 @@ import { onAttack } from "../core/attack.js";
 import { COMBAT } from "../config.js";
 import { flag, exempt, moduleOn, gameModeOf, isValid, pvpRelaxed, effectLevel } from "../core/utils.js";
 import { hitbox } from "./reach.js";
-import { isFullSolid } from "./movement.js";
+import { isFullSolid, TP_TAG, idleTicks, recentPositions } from "./movement.js";
+import { usesTouch } from "./place.js";
 import { isFrozen } from "../moderation/freeze.js";
 
 /**
@@ -51,18 +52,37 @@ function throughBlock(player, target) {
   const dim = player.dimension;
   const eyeBlock = dim.getBlock({ x: Math.floor(eye.x), y: Math.floor(eye.y), z: Math.floor(eye.z) });
   if (eyeBlock && isFullSolid(eyeBlock.typeId)) return undefined; // their head is in a block: phase handles that
-  const t = target.location;
   const [hw, h] = hitbox(target.typeId);
-  const near = { x: Math.max(t.x - hw, Math.min(eye.x, t.x + hw)), y: Math.max(t.y, Math.min(eye.y, t.y + h)), z: Math.max(t.z - hw, Math.min(eye.z, t.z + hw)) };
+  /** @param {import("@minecraft/server").Vector3} t */
+  const points = (t) => [
+    { x: Math.max(t.x - hw, Math.min(eye.x, t.x + hw)), y: Math.max(t.y, Math.min(eye.y, t.y + h)), z: Math.max(t.z - hw, Math.min(eye.z, t.z + hw)) },
+    { x: t.x, y: t.y + h / 2, z: t.z },
+    { x: t.x, y: t.y + h - 0.1, z: t.z },
+    { x: t.x, y: t.y + 0.1, z: t.z },
+  ];
+  /** The edges of the hitbox: only a corner of it may stick out from behind a wall @param {import("@minecraft/server").Vector3} t */
+  const corners = (t) => {
+    const c = [];
+    for (const y of [t.y + 0.1, t.y + h / 2, t.y + h - 0.1]) for (const [ox, oz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) c.push({ x: t.x + ox * (hw - 0.05), y, z: t.z + oz * (hw - 0.05) });
+    return c;
+  };
   let hit;
-  for (const p of [near, { x: t.x, y: t.y + h / 2, z: t.z }, { x: t.x, y: t.y + h - 0.1, z: t.z }, { x: t.x, y: t.y + 0.1, z: t.z }]) {
+  for (const p of points(target.location)) {
     hit = blockedLine(dim, eye, p);
     if (!hit) return undefined;
+  }
+  for (const p of corners(target.location)) if (!blockedLine(dim, eye, p)) return undefined;
+  // Lag: the attacker saw them where they were a moment ago (a player
+  // stepping behind a wall can still be hit for a few ticks)
+  if (target.typeId === "minecraft:player") {
+    for (const at of recentPositions(target.id, 6)) {
+      for (const p of [...points(at), ...corners(at)]) if (!blockedLine(dim, eye, p)) return undefined;
+    }
   }
   return hit;
 }
 
-/** @type {Map<string, {hits: number[], targets: {id: string, t: number}[], buf: number, ghost?: number}>} */
+/** @type {Map<string, {hits: number[], targets: {id: string, t: number, yaw: number}[], buf: number, ghost?: number}>} */
 const state = new Map();
 
 onAttack((player, hitEntity, ctx) => {
@@ -108,10 +128,23 @@ onAttack((player, hitEntity, ctx) => {
   } else s.ghost = Math.max(0, (s.ghost ?? 0) - 0.5);
 
   // Multi-target
+  // Killaura hits everyone around you; a real player in a crowd (a mob farm,
+  // a team fight) hits targets bunched up in front. So the targets must be
+  // spread at least 60° apart around them (120° on touch controls: you can
+  // tap anything on the screen).
   s.targets = s.targets.filter((x) => now - x.t <= COMBAT.targetWindowTicks);
-  s.targets.push({ id: hitEntity.id, t: now });
+  s.targets.push({ id: hitEntity.id, t: now, yaw: Math.atan2(v.z, v.x) });
   const distinct = new Set(s.targets.map((x) => x.id)).size;
-  if (distinct >= maxTargets) {
+  let spread = 0;
+  for (const a of s.targets) {
+    for (const b of s.targets) {
+      if (a.id === b.id) continue;
+      let d = Math.abs(a.yaw - b.yaw);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      spread = Math.max(spread, (d * 180) / Math.PI);
+    }
+  }
+  if (distinct >= maxTargets && spread >= (usesTouch(player) ? 120 : 60)) {
     ctx.cancel();
     s.targets = [];
     flag(player, "combat", `killaura: ${distinct} targets in ${COMBAT.targetWindowTicks} ticks${blocked}`, 2);
@@ -135,8 +168,10 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => state.delete(playerId)
  * 40%). Anti-knockback hacks don't move AT ALL. After a melee hit we watch
  * the player for a few ticks; not moving even a tiny bit, COMBAT.velocityBuffer
  * hits in a row, is flagged. Skipped when a block behind them stops the
- * knockback, in cobwebs, riding, frozen, with movement turned off, or when
- * the hit can't hurt them (0 damage, Resistance V or more).
+ * knockback, in cobwebs, riding, frozen, with movement turned off, when
+ * the hit can't hurt them (0 damage, Resistance V or more), when a command
+ * block holds them in place (the rubedo:tp tag), or when their game stopped
+ * sending anything (2 seconds without moving or turning before the hit).
  * Lag: a laggy player doesn't move either (nothing reaches the server), but
  * then everything they missed arrives at once. So each still hit waits one
  * more second: a sudden catch-up jump in that time means it was lag.
@@ -194,6 +229,10 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource, damage }) =>
     if (p.inputPermissions?.isPermissionCategoryEnabled?.(InputPermissionCategory.Movement) === false) return;
   } catch {}
   if (isFrozen(p) || knockbackBlocked(p, attacker)) return;
+  // Held in place by a command block (tag @p add rubedo:tp), or their game
+  // stopped sending anything (a phone switched to another app, a frozen game:
+  // not moving or turning at all for 2 seconds before the hit)
+  if (p.hasTag(TP_TAG) || idleTicks(p) >= 40) return;
   if (!s) kb.set(p.id, (s = { from: { ...p.location }, until: 0, moved: 0, zeroHits: 0, pending: false, judging: [] }));
   s.from = { ...p.location };
   if (!s.judging.length) s.prev = { ...p.location };

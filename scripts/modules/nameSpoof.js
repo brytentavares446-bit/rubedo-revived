@@ -18,8 +18,10 @@ import { LIVE } from "../config.js";
 
 // Original regex by Smell of curry (https://regexr.com/6msor), with the "-" in
 // the character class escaped: unescaped, ")-_" was a range that let ';', '<',
-// '=', '@', '[', '\\' and more through.
-const VALID_GAMERTAG = /^([\p{L}])([\p{L}\d\s#'()\-_]{1,20})([\p{L}\d)])$/u;
+// '=', '@', '[', '\\' and more through. Also allowed: names starting with a
+// number, 2 letter names, and accents written as a separate mark (Hindi,
+// Thai and other scripts), so real gamertags aren't kicked.
+const VALID_GAMERTAG = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}\s#'()\-_]{0,20}[\p{L}\p{M}\p{N})]$/u;
 const TOOLBOX_NAME = "§c§k§m§A§r§cToolbox Gamer§k§mA§r";
 
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {

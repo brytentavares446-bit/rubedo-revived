@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { VEHICLE, MOVEMENT } from "../config.js";
 import { flag, exempt, moduleOn, gameModeOf, isValid } from "../core/utils.js";
+import { serverLagging } from "./movement.js";
 
 /**
  * Vehicle (EntityFly, EntitySpeed, EntityJesus)
@@ -142,6 +143,12 @@ system.runInterval(() => {
     const h = Math.hypot(dx, dz);
     s.last = { ...loc };
     if (now < s.ignoreUntil || h > 20) continue; // just got on, or teleported
+    // The server is catching up after a freeze: the ride's movement arrives all at once
+    if (serverLagging()) {
+      s.hist = [];
+      s.air = 0;
+      continue;
+    }
     const k = kind(v.typeId);
 
     const ground = GROUND_RIDES.has(k);

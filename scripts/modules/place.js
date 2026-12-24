@@ -1,6 +1,6 @@
 import { world, system } from "@minecraft/server";
 import { BANNED_BLOCKS, SCAFFOLD } from "../config.js";
-import { flag, exempt, moduleOn, gameModeOf, isValid, skipNotice } from "../core/utils.js";
+import { flag, exempt, moduleOn, gameModeOf, isValid, skipNotice, effectLevel } from "../core/utils.js";
 import { BETA } from "../core/beta.js";
 
 /**
@@ -149,7 +149,9 @@ world.afterEvents.playerPlaceBlock.subscribe(({ block, player }) => {
     const first = s.under[0];
     const rose = b.y - first.y;
     const straightUp = s.under.every((u) => u.x === b.x && u.z === b.z);
-    if (!why && straightUp && rose >= 2 && n > SCAFFOLD.maxTowerPerSecond) why = `towered ${n} blocks in 1 second (max ${SCAFFOLD.maxTowerPerSecond})`;
+    // Jump Boost jumps higher (more blocks a jump); Levitation lifts you up
+    const towerMax = SCAFFOLD.maxTowerPerSecond + 1.5 * effectLevel(player, "jump_boost");
+    if (!why && straightUp && rose >= 2 && n > towerMax && effectLevel(player, "levitation") === 0) why = `towered ${n} blocks in 1 second (max ${towerMax})`;
     else if (!why && !straightUp && n > SCAFFOLD.maxBridgePerSecond) why = `bridged ${n} blocks in 1 second (max ${SCAFFOLD.maxBridgePerSecond})`;
   }
 

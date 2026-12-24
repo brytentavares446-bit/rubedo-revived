@@ -254,7 +254,7 @@ export const SCAFFOLD = { maxLookAngle: 70, lookBuffer: 3, maxBridgePerSecond: 1
  * walking on water (a happy ghast is meant to fly).
  */
 export const VEHICLE = {
-  speed: { boat: 4, horse: 1.1, donkey: 1.1, mule: 1.1, camel: 1.5, skeleton_horse: 1.1, zombie_horse: 1.1, pig: 1, strider: 1, minecart: 1.2, llama: 1.1, trader_llama: 1.1 },
+  speed: { boat: 4, horse: 1.1, donkey: 1.1, mule: 1.1, camel: 1.5, skeleton_horse: 1.1, zombie_horse: 1.1, pig: 1, strider: 1, minecart: 1.2, llama: 1.1, trader_llama: 1.1, nautilus: 3, zombie_nautilus: 3 },
   defaultSpeed: 1.5,
   airTicks: 20,
 };

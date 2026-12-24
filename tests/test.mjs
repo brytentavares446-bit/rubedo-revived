@@ -15,6 +15,8 @@ const join=(p)=>{joinFresh(p); endJoinGrace(p)};
 // Command callbacks run read-only: enforce that in the mock to catch illegal writes
 const cmd=(name,src,...args)=>{setReadOnly(true); try{ return reg.cmds["rubedo:"+name].cb(src?{sourceType:"Entity",sourceEntity:src,initiator:src}:{sourceType:"Server"},...args) } finally{ setReadOnly(false) } };
 const kicked=(n)=>commands.some(c=>c.startsWith(`kick "${n}"`));
+// a player whose game is running: turning their head a little every tick (Velocity skips a game that sends nothing)
+const turning=(p)=>{ let r=0; p.getRotation=()=>({x:0,y:(r+=1)%360}); return p; };
 
 W(`loaded: ${logs.find(l=>l.includes("loaded"))}`);
 expect(Object.keys(reg.cmds).length===44 && Object.keys(reg.enums).length===12 && reg.enums["rubedo:module"].includes("nuker"), `registered ${Object.keys(reg.cmds).length} slash commands + ${Object.keys(reg.enums).length} enums`);
@@ -152,9 +154,11 @@ cmd("spectate",staff); run(1); const was=staff.gm; cmd("spectate",staff); run(1)
 expect(was==="Spectator" && staff.gm==="Survival", "/rubedo:spectate toggles and restores gamemode");
 
 // ── nameSpoof
-for(const n of ["Bad;Name","x","§c§k§m§A§r§cToolbox Gamer§k§mA§r","Cool Name1234","Steve"]){ const p=makePlayer(n); join(p); }
+for(const n of ["Bad;Name","x","§c§k§m§A§r§cToolbox Gamer§k§mA§r","Cool Name1234","Steve","Jo","2Fast4U","राहुल","สมชาย"]){ const p=makePlayer(n); join(p); }
 run(1);
 expect(kicked("Bad;Name") && kicked("x") && !kicked("Cool Name1234") && !kicked("Steve"), "nameSpoof: invalid names kicked, valid kept");
+expect(!kicked("Jo") && !kicked("2Fast4U") && !kicked("राहुल") && !kicked("สมชาย"), "nameSpoof: real gamertags aren't kicked: 2 letters, starting with a number, Hindi and Thai (accent marks)");
+for(const n of ["Jo","2Fast4U","राहुल","สมชาย"]) leave(world.getPlayers({name:n})[0]);
 expect(commands.some(c=>c.includes("Toolbox")), "Toolbox spoof name kicked");
 
 // ── nuker
@@ -2232,7 +2236,7 @@ if (!BETA_MODE) {
   saveNerd({"general.pvpMode":"relaxed"});
   const n1=logs.length; const h1=hit(a,t); run(5);
   expect(!h1.cancel && !logs.slice(n1).some(l=>l.includes("LongArm failed")), "PvP combat control Relaxed: 5.2 blocks is fine (up to 5.5)");
-  const vk=makePlayer("RelaxedNoKb"); join(vk); vk.location={x:45100.5,y:64,z:45100.5}; run(45);
+  const vk=turning(makePlayer("RelaxedNoKb")); join(vk); vk.location={x:45100.5,y:64,z:45100.5}; run(45);
   const zz={id:"zz",typeId:"minecraft:zombie",isValid:true,location:{x:45100.5,y:64,z:45099}};
   for(let i=0;i<4;i++){world.afterEvents.entityHurt.fire({hurtEntity:vk,damageSource:{damagingEntity:zz,cause:"entityAttack"},damage:2}); run(10)}
   expect(!logs.some(l=>l.includes("RelaxedNoKb failed")), "Relaxed: Velocity is off");
@@ -2311,28 +2315,36 @@ if (!BETA_MODE) {
   // Velocity
   const atk={id:"atk-vel",typeId:"minecraft:zombie",isValid:true,location:{x:0,y:64,z:0}};
   const hit=(p)=>{atk.location={x:p.location.x,y:64,z:p.location.z-1.5}; world.afterEvents.entityHurt.fire({hurtEntity:p,damageSource:{damagingEntity:atk,cause:"entityAttack"},damage:4})};
-  const nk=makePlayer("NoKnockback"); join(nk); nk.location={x:43000.5,y:64,z:43000.5}; run(45);
+  const nk=turning(makePlayer("NoKnockback")); join(nk); nk.location={x:43000.5,y:64,z:43000.5}; run(45);
   for(let i=0;i<3;i++){hit(nk); run(10)}
   expect(!logs.some(l=>l.includes("NoKnockback failed")), "Velocity waits a second before flagging (a lag catch-up may still come)");
   run(20);
   expect(logs.some(l=>l.includes("NoKnockback failed combat (velocity: didn't move after 3 hits")), "Velocity: not moving at all after 3 hits is caught");
-  const nt=makePlayer("Netherite"); join(nt); nt.location={x:43100.5,y:64,z:43100.5}; run(45);
+  const nt=turning(makePlayer("Netherite")); join(nt); nt.location={x:43100.5,y:64,z:43100.5}; run(45);
   for(let i=0;i<4;i++){hit(nt); run(2,()=>{nt.location={...nt.location,z:nt.location.z+0.03}}); run(8)}
   for(let x=43199;x<=43201;x++) for(let y=64;y<=66;y++) setBlock(x,y,43201,"minecraft:stone");
-  const wl=makePlayer("AgainstWall"); join(wl); wl.location={x:43200.5,y:64,z:43200.5}; run(45);
+  const wl=turning(makePlayer("AgainstWall")); join(wl); wl.location={x:43200.5,y:64,z:43200.5}; run(45);
   for(let i=0;i<4;i++){hit(wl); run(10)}
   expect(!logs.some(l=>/(Netherite|AgainstWall) failed/.test(l)), "a little knockback (netherite) and being pushed into a wall aren't Velocity");
-  const sf=makePlayer("SafeAtSpawn"); join(sf); sf.location={x:43300.5,y:64,z:43300.5}; sf.effects.resistance={amplifier:255,duration:999999}; run(45);
+  const sf=turning(makePlayer("SafeAtSpawn")); join(sf); sf.location={x:43300.5,y:64,z:43300.5}; sf.effects.resistance={amplifier:255,duration:999999}; run(45);
   for(let i=0;i<4;i++){hit(sf); run(30)}
-  const zd=makePlayer("ZeroDamage"); join(zd); zd.location={x:43400.5,y:64,z:43400.5}; run(45);
+  const zd=turning(makePlayer("ZeroDamage")); join(zd); zd.location={x:43400.5,y:64,z:43400.5}; run(45);
   for(let i=0;i<4;i++){atk.location={x:zd.location.x,y:64,z:zd.location.z-1.5}; world.afterEvents.entityHurt.fire({hurtEntity:zd,damageSource:{damagingEntity:atk,cause:"entityAttack"},damage:0}); run(30)}
   { const { saveNerd } = await import("../scripts/core/nerd.js"); saveNerd({"general.velocity":false});
-    const vo=makePlayer("VelocityOff"); join(vo); vo.location={x:43500.5,y:64,z:43500.5}; run(45);
+    const vo=turning(makePlayer("VelocityOff")); join(vo); vo.location={x:43500.5,y:64,z:43500.5}; run(45);
     for(let i=0;i<4;i++){hit(vo); run(30)}
     saveNerd({"general.velocity":true});
     expect(!logs.some(l=>l.includes("VelocityOff failed")), "Velocity can be switched off on its own (Nerd Settings → General)"); leave(vo); }
   expect(!logs.some(l=>/(SafeAtSpawn|ZeroDamage) failed/.test(l)), "Velocity: hits that can't hurt you (Resistance V+, like a safe spawn or shop, or 0 damage) aren't anti-knockback");
   leave(sf); leave(zd);
+  // a game that stopped sending (a phone switched to another app): not moving or turning at all
+  const af=makePlayer("AppSwitched"); join(af); af.location={x:43600.5,y:64,z:43600.5}; run(45);
+  for(let i=0;i<4;i++){hit(af); run(30)}
+  // held in place by a command block (tag @p add rubedo:tp, then a tp every tick)
+  const jv=turning(makePlayer("JailedHit")); join(jv); jv.location={x:43700.5,y:64,z:43700.5}; run(45); jv.addTag("rubedo:tp");
+  for(let i=0;i<4;i++){hit(jv); run(30)}
+  expect(!logs.some(l=>/(AppSwitched|JailedHit) failed/.test(l)), "Velocity: a game that stopped sending (switched to another app) or a player held by a command block (rubedo:tp) isn't anti-knockback");
+  leave(af); leave(jv);
   for(const p of [nk,nt,wl]) leave(p);
 }
 // ── Nuker through walls (Fucker) and kick messages for the world host
@@ -2706,7 +2718,7 @@ if (!BETA_MODE) {
 
   // Velocity: lag (no movement, then it all arrives at once) isn't anti-knockback
   const atk2={id:"atk-lag",typeId:"minecraft:zombie",isValid:true,location:{x:0,y:64,z:0}};
-  const lk=makePlayer("LaggyFighter"); join(lk); lk.location={x:49000.5,y:64,z:49000.5}; run(45);
+  const lk=turning(makePlayer("LaggyFighter")); join(lk); lk.location={x:49000.5,y:64,z:49000.5}; run(45);
   for(let i=0;i<4;i++){ atk2.location={x:lk.location.x,y:64,z:lk.location.z-1.5}; world.afterEvents.entityHurt.fire({hurtEntity:lk,damageSource:{damagingEntity:atk2,cause:"entityAttack"},damage:4}); run(10); lk.location={...lk.location,z:lk.location.z+1.2}; run(16); }
   expect(!failed("LaggyFighter"), "Velocity: lag (no movement, then a catch-up jump) isn't anti-knockback");
   leave(lk);
@@ -2832,4 +2844,178 @@ if (!BETA_MODE) {
   run(20,()=>{lg.location={...lg.location,x:lg.location.x+1.0}});
   expect(failed("Lunger"), "…and it only lasts 1.5 s after the jab");
   leave(lg); leave(plain); }
+// ── False-flag audit: things real players do that looked like cheats
+{
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  const { ItemStack: IS, world: W3 } = await import("@minecraft/server");
+  const cfgA=await import("../scripts/config.js");
+  // Sprint-jumping in a 2-high tunnel: every jump hits the ceiling, so you jump 3x as often (about 0.49 blocks a tick)
+  for(let x=60000;x<=60080;x++) for(let z=59999;z<=60001;z++) setBlock(x,66,z,"minecraft:stone");
+  const tunnel=(p)=>{ let u=0; for(let c=0;c<16;c++){ const m0=u+0.33; p.isOnGround=false; run(1,()=>{p.location={...p.location,x:p.location.x+m0,y:64.2}});
+    const m1=m0*0.546+0.026; run(1,()=>{p.location={...p.location,x:p.location.x+m1,y:64.12}});
+    const m2=m1*0.91+0.026; run(1,()=>{p.location={...p.location,x:p.location.x+m2,y:64}; p.isOnGround=true}); u=m2*0.91; } };
+  const tj=makePlayer("TunnelJumper"); join(tj); tj.location={x:60000.5,y:64,z:60000.5}; run(45); tunnel(tj);
+  expect(!failed("TunnelJumper"), "Speed: sprint-jumping in a 2-high tunnel (faster than normal) isn't flagged");
+  const oj=makePlayer("OpenJumper"); join(oj); oj.location={x:60200.5,y:64,z:60200.5}; run(45); tunnel(oj);
+  expect(logs.some(l=>l.includes("OpenJumper failed speed")), "…the same speed with no ceiling is still flagged");
+  // Soul Speed III on soul sand
+  for(let x=60300;x<=60360;x++) setBlock(x,63,60300,"minecraft:soul_sand");
+  const boots=new IS("minecraft:netherite_boots"); boots.ench=[{type:{id:"soul_speed",maxLevel:3},level:3}];
+  const ss=makePlayer("SoulRunner"); ss.equip={Feet:boots}; join(ss); ss.location={x:60300.5,y:64,z:60300.5}; run(45);
+  run(40,()=>{ss.location={...ss.location,x:ss.location.x+0.55}});
+  expect(!failed("SoulRunner"), "Speed: Soul Speed boots on soul sand aren't speed");
+  const sn=makePlayer("SoulNoBoots"); join(sn); sn.location={x:60300.5,y:64,z:60300.5}; run(45);
+  run(40,()=>{sn.location={...sn.location,x:sn.location.x+0.55}});
+  expect(logs.some(l=>l.includes("SoulNoBoots failed speed")), "…without the boots it's still speed");
+  leave(ss); leave(sn);
+  // Dolphin's Grace: swimming fast, then leaping out of the water (the speed carries on in the air)
+  const dg=makePlayer("DolphinLeap"); join(dg); dg.location={x:60400.5,y:64,z:60400.5}; run(45);
+  dg.isInWater=true; dg.isSwimming=true; run(10,()=>{dg.location={...dg.location,x:dg.location.x+0.9}});
+  dg.isInWater=false; dg.isSwimming=false; dg.isOnGround=false; let dv=0.9, dyv=0.3;
+  run(14,()=>{ dv*=0.91; dyv=(dyv-0.08)*0.98; dg.location={...dg.location,x:dg.location.x+dv,y:Math.max(64,dg.location.y+dyv)}; });
+  dg.isOnGround=true; run(5);
+  expect(!failed("DolphinLeap"), "Speed: leaping out of the water after swimming fast isn't speed");
+  // Standing on a boat being pushed fast (not riding it)
+  const boat=W3.getDimension("overworld").spawnEntity("minecraft:boat",{x:60500.5,y:64,z:60500.5});
+  const bs=makePlayer("BoatSurfer"); join(bs); bs.location={x:60500.5,y:64.6,z:60500.5}; run(45);
+  run(30,()=>{ boat.location={...boat.location,x:boat.location.x+1}; bs.location={...bs.location,x:bs.location.x+1}; });
+  expect(!failed("BoatSurfer"), "Speed: standing on top of a moving boat isn't speed");
+  boat.remove();
+  // Jump Boost VI: jumps over 6 blocks high
+  const jump=(p,v0)=>{ let v=v0, y=64; p.isOnGround=false; for(let i=0;i<200;i++){ y+=v; v=(v-0.08)*0.98; if(y<=64){ y=64; p.location={...p.location,y}; p.isOnGround=true; system.step(); break; } p.location={...p.location,y,x:p.location.x+0.1}; system.step(); } run(3); };
+  const jb=makePlayer("HighJumper"); jb.effects.jump_boost={amplifier:5,duration:99999}; join(jb); jb.location={x:60600.5,y:64,z:60600.5}; run(45); jump(jb,1.02);
+  expect(!failed("HighJumper"), "Fly: Jump Boost VI (a 6-block jump) isn't flying");
+  const jf=makePlayer("BoostFaker"); jf.effects.jump_boost={amplifier:5,duration:99999}; join(jf); jf.location={x:60700.5,y:64,z:60700.5}; run(45); jump(jf,1.3);
+  expect(logs.some(l=>l.includes("BoostFaker failed fly (rose")), "…jumping far higher than Jump Boost VI allows is still flying");
+  // A bubble column throws you out of the top
+  for(let y=64;y<=70;y++) setBlock(60800,y,60800,"minecraft:bubble_column");
+  const bc=makePlayer("BubbleRider"); join(bc); bc.location={x:60800.5,y:64,z:60800.5}; run(45);
+  bc.isInWater=true; bc.isOnGround=false; run(10,()=>{bc.location={...bc.location,y:bc.location.y+0.6}});
+  bc.isInWater=false; let bv=0.8; run(30,()=>{ bc.location={...bc.location,y:Math.max(71,bc.location.y+bv)}; bv=(bv-0.08)*0.98; });
+  bc.isOnGround=true; run(5);
+  expect(!failed("BubbleRider"), "Fly: popping out of the top of a bubble column (thrown up a few blocks) isn't flying");
+  // Mace with Wind Burst: a smash throws the attacker high up
+  const mace=new IS("minecraft:mace"); mace.ench=[{type:{id:"wind_burst",maxLevel:3},level:3}];
+  const mw=makePlayer("WindBurst"); mw.equip={Mainhand:mace}; join(mw); mw.location={x:60900.5,y:64,z:60900.5}; run(45);
+  const zm={id:"zm-wb",typeId:"minecraft:zombie",isValid:true,location:{x:60900.5,y:64,z:60901.5},dimension:mw.dimension};
+  W3.afterEvents.entityHitEntity.fire({damagingEntity:mw,hitEntity:zm}); jump(mw,1.0);
+  expect(!failed("WindBurst"), "Fly: a mace with Wind Burst throwing you up after a smash isn't flying");
+  // A snowball pushes you (no damage)
+  const sb=makePlayer("Snowballed"); join(sb); sb.location={x:61000.5,y:64,z:61000.5}; run(45);
+  W3.afterEvents.projectileHitEntity.fire({projectile:{typeId:"minecraft:snowball"},dimension:sb.dimension,location:sb.location,getEntityHit:()=>({entity:sb})});
+  jump(sb,0.65);
+  expect(!failed("Snowballed"), "Fly: being knocked up by a snowball or egg isn't flying");
+  // NoFall: chorus fruit on the way down (it resets the fall)
+  const fall=(p,from,to,f)=>{ p.isOnGround=false; let y=from, v=0; while(y>to){ v=Math.min(3.9,(v+0.08)*0.98); y=Math.max(to,y-v); f?.(y); p.location={...p.location,y}; system.step(); } p.isOnGround=true; run(15); };
+  const ch=makePlayer("ChorusFaller"); join(ch); ch.location={x:61100.5,y:90,z:61100.5}; ch.isOnGround=false; run(45);
+  let ate=false; fall(ch,90,64,(y)=>{ if(!ate && y<72){ ate=true; W3.afterEvents.itemCompleteUse.fire({source:ch,itemStack:new IS("minecraft:chorus_fruit")}); ch.location={...ch.location,x:ch.location.x+3}; } });
+  expect(!failed("ChorusFaller"), "NoFall: eating a chorus fruit on the way down (it resets the fall) isn't NoFall");
+  // NoFall: sliding down a honey block wall
+  for(let y=64;y<=90;y++) setBlock(61201,y,61200,"minecraft:honey_block");
+  const hs=makePlayer("HoneySlider"); join(hs); hs.location={x:61200.7,y:90,z:61200.5}; hs.isOnGround=false; run(45);
+  hs.isOnGround=false; while(hs.location.y>64){ hs.location={...hs.location,y:Math.max(64,hs.location.y-0.1)}; system.step(); } hs.isOnGround=true; run(15);
+  expect(!failed("HoneySlider"), "NoFall: sliding down a honey block (no fall damage) isn't NoFall");
+  // NoFall: another add-on cancels the fall damage (spawn protection)
+  const sp=makePlayer("SpawnProtected"); join(sp); sp.location={x:61300.5,y:80,z:61300.5}; sp.isOnGround=false; run(45);
+  fall(sp,80,64,(y)=>{ if(y<64.5) W3.beforeEvents.entityHurt.fire({hurtEntity:sp,damageSource:{cause:"fall"},damage:12,cancel:false}); });
+  expect(!failed("SpawnProtected"), "NoFall: fall damage another add-on cancels (spawn protection) isn't NoFall");
+  const nf=makePlayer("RealNoFall"); join(nf); nf.location={x:61400.5,y:80,z:61400.5}; nf.isOnGround=false; run(45); fall(nf,80,64);
+  expect(logs.some(l=>l.includes("RealNoFall failed fly [BETA] (nofall:")), "…a fall with no damage at all is still NoFall");
+  // End gateway: it sends you far away, in the same dimension
+  cfgA.LIVE.catchLongTeleports=true;
+  setBlock(61500,65,61500,"minecraft:end_gateway");
+  const eg=makePlayer("GatewayUser"); join(eg); eg.location={x:61500.5,y:64,z:61500.5}; run(45); eg.location={x:62500.5,y:64,z:61500.5}; run(3);
+  cfgA.LIVE.catchLongTeleports=false;
+  expect(!failed("GatewayUser"), "Fly: an end gateway teleport isn't a long teleport (with Catch long teleports on)");
+  // B-hop: bumping into another player or a mob in the air
+  const crowdHop=(p,mob)=>{ let dy=0.42, y=64; p.isOnGround=false; for(let t=0;t<12;t++){ y+=dy; const land=y<=64; if(land) y=64; p.location={...p.location,x:p.location.x+0.5,y}; mob.location={...p.location}; if(land) p.isOnGround=true; system.step(); if(land) break; dy=(dy-0.08)*0.98; } p.isOnGround=true; run(1); };
+  const ch2=makePlayer("CrowdHopper"); join(ch2); ch2.location={x:61600.5,y:64,z:61600.5}; run(45);
+  const mob=W3.getDimension("overworld").spawnEntity("minecraft:zombie",{...ch2.location});
+  for(let i=0;i<4;i++) crowdHop(ch2,mob);
+  mob.remove();
+  expect(!logs.some(l=>l.includes("CrowdHopper failed speed [BETA] (bhop")), "B-hop: being pushed by a player or mob you bump into in the air isn't B-hop");
+  for(const p of [tj,oj,dg,bs,jb,jf,bc,mw,sb,ch,hs,sp,nf,eg,ch2]) leave(p);
+}
+{
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  const { ItemStack: IS, world: W3 } = await import("@minecraft/server");
+  const atkFire=(p,tg)=>BETA_MODE?W3.beforeEvents.playerItemAttackEntity.fire({player:p,target:tg,cancel:false}):W3.beforeEvents.entityHurt.fire({hurtEntity:tg,damageSource:{damagingEntity:p,cause:"entityAttack"},damage:4,cancel:false});
+  const mobAt=(id,x,y,z)=>({id,typeId:"minecraft:zombie",isValid:true,location:{x,y,z},dimension:W3.getDimension("overworld")});
+  // Killaura multi-target: 3 mobs bunched up in front (a mob farm) vs 3 all around you
+  const mf=makePlayer("MobFarmer"); join(mf); mf.location={x:62000.5,y:64,z:62000.5}; mf.view={x:0,y:0,z:1}; run(45);
+  const front=[mobAt("f1",62000.2,64,62002.5),mobAt("f2",62000.8,64,62002.6),mobAt("f3",62000.5,64,62003.0)];
+  for(const m of front){ atkFire(mf,m); run(1); }
+  expect(!failed("MobFarmer"), "Killaura: hitting 3 mobs bunched up in front of you (a mob farm, a crowd) isn't killaura");
+  const ka=makePlayer("AuraUser"); join(ka); ka.location={x:62100.5,y:64,z:62100.5}; ka.view={x:0,y:0,z:1}; run(45);
+  for(const [i,[dx,dz]] of [[0,2],[1.7,-1],[-1.7,-1]].entries()){ const m=mobAt("ar"+i,62100.5+dx,64,62100.5+dz); ka.view={x:dx/2,y:0,z:dz/2}; atkFire(ka,m); run(1); }
+  expect(logs.some(l=>l.includes("AuraUser failed combat (killaura: 3 targets")), "…hitting 3 targets all around you in a few ticks is still killaura");
+  // GhostHand: only a corner of the target sticks out past a wall
+  for(let y=64;y<=67;y++) setBlock(62200,y,62203,"minecraft:stone");
+  const cn=makePlayer("CornerHitter"); join(cn); cn.location={x:62200.5,y:64,z:62200.5}; cn.view={x:0,y:0,z:1}; run(45);
+  const cz=mobAt("corner",62201.25,64,62203.5);
+  atkFire(cn,cz); run(5); atkFire(cn,cz); run(5);
+  expect(!failed("CornerHitter"), "GhostHand: hitting the edge of a mob that sticks out past a wall isn't GhostHand");
+  // GhostHand + reach with lag: the target just stepped behind a wall / away
+  for(let x=62298;x<=62302;x++) for(let y=64;y<=67;y++) setBlock(x,y,62302,"minecraft:stone");
+  const lt=makePlayer("LagTarget"); join(lt); lt.location={x:62303.5,y:64,z:62301.0}; run(45);
+  const la=makePlayer("LagHitter"); join(la); la.location={x:62300.5,y:64,z:62299.5}; la.view={x:0,y:0,z:1}; run(45);
+  run(2,()=>{lt.location={...lt.location,x:lt.location.x-0.9}}); lt.location={x:62300.5,y:64,z:62303.5}; run(1);
+  atkFire(la,lt); run(3); atkFire(la,lt); run(3);
+  expect(!failed("LagHitter"), "GhostHand: a player who stepped behind a wall a moment ago can still be hit (lag)");
+  // Reach: a spear reaches further (4.5 blocks instead of 3)
+  const spear=new IS("minecraft:iron_spear");
+  const sr=makePlayer("SpearUser"); sr.equip={Mainhand:spear}; join(sr); sr.location={x:62400.5,y:64,z:62400.5}; sr.view={x:0,y:0,z:1}; run(45);
+  atkFire(sr,mobAt("sp",62400.5,64,62406.3)); run(3);
+  expect(!failed("SpearUser"), "Reach: hitting with a spear from 5.5 blocks isn't reach");
+  const nr=makePlayer("NoSpear"); join(nr); nr.location={x:62500.5,y:64,z:62500.5}; nr.view={x:0,y:0,z:1}; run(45);
+  atkFire(nr,mobAt("ns",62500.5,64,62506.3)); run(3);
+  expect(logs.some(l=>l.includes("NoSpear failed reach")), "…without a spear it's still reach");
+  // Reach: a painting (or item frame) isn't checked
+  const pt=makePlayer("ArtLover"); join(pt); pt.location={x:62600.5,y:64,z:62600.5}; run(45);
+  atkFire(pt,{id:"paint",typeId:"minecraft:painting",isValid:true,location:{x:62600.5,y:65,z:62606},dimension:pt.dimension}); run(3);
+  expect(!failed("ArtLover"), "Reach: breaking a big painting by its edge isn't reach");
+  for(const p of [mf,ka,cn,lt,la,sr,nr,pt]) leave(p);
+}
+{
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  const { ItemStack: IS, world: W3 } = await import("@minecraft/server");
+  const { illegalReason } = await import("../scripts/modules/cbe.js");
+  // Mining while the server freezes: everything mined meanwhile arrives at once
+  const realNow=Date.now; const blkS=(x)=>({typeId:"minecraft:stone",location:{x,y:63,z:63000},getTags:()=>["minecraft:is_pickaxe_item_destructible","stone"]});
+  const fm=makePlayer("FreezeMiner"); join(fm); fm.location={x:63000.5,y:64,z:63000.5}; fm.view={x:0,y:-1,z:0}; run(2);
+  const wood=new IS("minecraft:wooden_pickaxe"); let canc=0;
+  run(1); Date.now=()=>realNow()+3000;
+  for(let i=0;i<4;i++){ W3.afterEvents.entityHitBlock.fire({damagingEntity:fm,hitBlock:blkS(63000+i)}); if(W3.beforeEvents.playerBreakBlock.fire({player:fm,block:blkS(63000+i),itemStack:wood,dimension:fm.dimension,cancel:false}).cancel) canc++; }
+  run(1); Date.now=realNow; run(5);
+  expect(canc===0 && !failed("FreezeMiner"), "Fast break / nuker: blocks mined during a server freeze (arriving all at once) aren't flagged");
+  // A tool from an add-on (unknown speed)
+  const am=makePlayer("AddonMiner"); join(am); am.location={x:63100.5,y:64,z:63100.5}; am.view={x:0,y:-1,z:0}; run(2);
+  const ruby=new IS("coolmod:ruby_pickaxe");
+  for(let i=0;i<3;i++){ const b={typeId:"minecraft:stone",location:{x:63100+i,y:63,z:63100},getTags:()=>["minecraft:is_pickaxe_item_destructible"]}; W3.afterEvents.entityHitBlock.fire({damagingEntity:am,hitBlock:b}); run(1); W3.beforeEvents.playerBreakBlock.fire({player:am,block:b,itemStack:ruby,dimension:am.dimension,cancel:false}); run(4); }
+  expect(!logs.some(l=>l.includes("AddonMiner failed fastBreak")), "Fast break: a pickaxe from an add-on (it can be faster than netherite) isn't judged");
+  // Riding while the server freezes
+  const rider=(name,typeId,loc)=>{ const p=makePlayer(name); join(p); p.location={...loc}; run(45);
+    const v={id:"v-"+name,typeId,location:{...loc},dimension:p.dimension,isValid:true,tp:0,teleport(l){this.location={...l};this.tp++}};
+    const orig=p.getComponent.bind(p); p.getComponent=(c)=>c==="minecraft:riding"?{entityRidingOn:v}:orig(c); run(15); return [p,v]; };
+  const [fr,fh]=rider("FreezeRider","minecraft:horse",{x:63200.5,y:64,z:63200.5});
+  run(5,()=>{fh.location={...fh.location,x:fh.location.x+0.6}}); Date.now=()=>realNow()+3000; fh.location={...fh.location,x:fh.location.x+15}; run(1); Date.now=realNow;
+  run(10,()=>{fh.location={...fh.location,x:fh.location.x+0.6}});
+  expect(!failed("FreezeRider"), "Vehicle: a horse's movement arriving all at once after a server freeze isn't entity speed");
+  const [nr2,nn]=rider("NautilusRider","minecraft:nautilus",{x:63300.5,y:60,z:63300.5});
+  run(30,()=>{nn.location={...nn.location,x:nn.location.x+2.5}});
+  expect(!failed("NautilusRider"), "Vehicle: a nautilus dashing underwater (2.5 blocks a tick) isn't entity speed");
+  leave(fr); leave(nr2);
+  // Items: colour codes in a server's own item names, and curses
+  const key=new IS("minecraft:tripwire_hook"); key.nameTag="§l§6§k|§r §l§dLegendary Crate Key §l§6§k|§r";
+  const long=new IS("minecraft:stick"); long.nameTag="This name is way too long to be typed in an anvil!";
+  const curse=new IS("minecraft:stick"); curse.ench=[{type:{id:"vanishing_curse",maxLevel:1},level:1}];
+  expect(!illegalReason(key) && (illegalReason(long)??"").includes("nametag length"), "CBE: colour codes don't count toward the name length (a server's crate key is fine); a really long name is still removed");
+  expect(!illegalReason(curse), "CBE: an item with only a curse (Curse of Vanishing on a pumpkin or head) isn't a hacked enchant");
+  // Towering with Jump Boost (higher jumps: more blocks a jump)
+  const place=(p,x,y,z)=>{ const b={typeId:"minecraft:cobblestone",location:{x,y,z},setType(t){this.typeId=t}}; W3.afterEvents.playerPlaceBlock.fire({player:p,block:b,dimension:p.dimension}); return b; };
+  const jt=makePlayer("BoostTower"); jt.effects.jump_boost={amplifier:2,duration:99999}; join(jt); jt.location={x:63400.5,y:64,z:63400.5}; jt.view={x:0,y:-1,z:0}; run(2);
+  for(let i=0;i<6;i++){ setBlock(63400,63+i,63400,"minecraft:cobblestone"); place(jt,63400,63+i,63400); jt.location={...jt.location,y:jt.location.y+1}; run(3); }
+  expect(!logs.some(l=>l.includes("BoostTower failed place")), "Scaffold: towering fast with Jump Boost III isn't scaffold");
+  leave(jt);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

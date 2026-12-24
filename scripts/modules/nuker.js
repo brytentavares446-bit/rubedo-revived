@@ -1,7 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { FAST_BREAK_BLOCK_TAGS, IMPOSSIBLE_BREAKS, LIVE, FAST_BREAK, NUKER } from "../config.js";
 import { usesTouch, lookAngle } from "./place.js";
-import { isFullSolid } from "./movement.js";
+import { isFullSolid, serverLagging } from "./movement.js";
 import { flag, exempt, moduleOn, gameModeOf, effectLevel, isValid, skipNotice } from "../core/utils.js";
 
 /**
@@ -74,6 +74,8 @@ const TOOL_TAG = {
 export function breakTicks(player, block, item) {
   const hardness = hardnessOf(block.typeId.replace("minecraft:", ""));
   if (hardness === undefined) return undefined;
+  // Tools from add-ons can mine at any speed: not judged
+  if (item && !item.typeId.startsWith("minecraft:")) return undefined;
   if (hardness <= 0) return 0;
   const tags = (() => { try { return block.getTags(); } catch { return []; } })();
   const id = item?.typeId.replace("minecraft:", "") ?? "";
@@ -286,6 +288,13 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
     wallBuf.set(player.id, Math.max(0, (wallBuf.get(player.id) ?? 0) - 0.5));
   }
   if (block.getTags().some((t) => FAST_BREAK_BLOCK_TAGS.includes(t))) return;
+  // The server is catching up after a freeze: everything they mined meanwhile
+  // arrives at once, so the timing can't be judged
+  if (serverLagging()) {
+    lastBreakTick.delete(player.id);
+    started.delete(player.id);
+    return;
+  }
   // Blocks that break instantly (grass, flowers, torches...): swinging in a
   // fight can break two within 70 ms
   if (INSTANT_BREAK.test(block.typeId.replace("minecraft:", ""))) return;
