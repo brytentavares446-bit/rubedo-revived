@@ -2769,4 +2769,17 @@ if (!BETA_MODE) {
   db_settings.set("roles.owner", saved);
   leave(fresh); leave(stray);
 }
+// ── Command block jail: teleported to the same spot every tick (with the rubedo:tp tag)
+{
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  const jl=makePlayer("Jailed"); join(jl); jl.location={x:51000.5,y:64,z:51000.5}; run(45);
+  jl.addTag("rubedo:tp"); jl.location={x:0.5,y:400,z:0.5}; jl.isOnGround=false; run(1);
+  run(200,()=>{ jl.addTag("rubedo:tp"); jl.location={x:0.5,y:400,z:0.5}; });
+  expect(!failed("Jailed"), "a command block holding a player in the air (tp every tick, after tag @p add rubedo:tp) isn't hovering");
+  jl.location={x:51000.5,y:64,z:51000.5}; jl.addTag("rubedo:tp"); jl.isOnGround=true; run(3); run(5,()=>{jl.location={...jl.location,z:jl.location.z+0.2}});
+  expect(!jl.hasTag("rubedo:tp") && !failed("Jailed"), "…let out: the tag goes once they're back on the ground");
+  jl.isOnGround=false; run(3,()=>{jl.location={...jl.location,y:jl.location.y+0.4}}); run(70);
+  expect(logs.some(l=>l.includes("Jailed failed fly (hovering without moving")), "…and hovering without the tag is caught again");
+  leave(jl);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

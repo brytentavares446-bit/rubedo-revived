@@ -576,6 +576,18 @@ function check(player) {
     if (!pulledBack) s.lastSpeed = lagAllowance ? s.lastSpeed : h;
   }
 
+  // A command block holding them in place (a jail that teleports them to the
+  // same spot every tick) adds the rubedo:tp tag first: being held still in
+  // the air isn't hovering. The tag goes once they're on the ground again
+  // (or arrive from a long teleport, below).
+  if (player.hasTag(TP_TAG)) {
+    if (!moved) {
+      reset(s, loc, dim.id, now);
+      return;
+    }
+    if (player.isOnGround && h <= M.maxTickDistance && dy <= 5) player.removeTag(TP_TAG);
+  }
+
   const gm = gameModeOf(player);
   const riding = !!player.getComponent("minecraft:riding");
   if (gm === "creative" || gm === "spectator" || riding || exempt(player, "speed") || isFrozen(player)) {

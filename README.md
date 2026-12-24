@@ -150,6 +150,10 @@ From weakest to strongest. You can only punish or change players **below** you.
   * Joining a world whose Rubedo data was new (nobody is Owner yet) with your old **Owner**
     tag said *"Ownership was handed over while you were away"* and made you Co-Owner.
     That only happens now when someone else really is Owner.
+  * **Command block jails** that teleport a player to the same spot **every tick** held
+    them still in the air, which was flagged as *"hovering without moving"*. Add
+    `tag @p add rubedo:tp` before the `tp` (same as for long teleports): while it's held
+    there, it isn't hovering. The tag comes off once they're back on the ground.
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
   340"*), one alert per vein, a mild *"might want to check on them"* at 30–49 of one ore
