@@ -2805,4 +2805,17 @@ if (!BETA_MODE) {
   expect(logs.some(l=>l.includes("Jailed failed fly (hovering without moving")), "…and hovering without the tag is caught again");
   leave(jl);
 }
+// ── Server freeze: a 2 second tick, players' movement arrives all at once
+{
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed"));
+  const fr=makePlayer("FrozenServer"); join(fr); fr.location={x:52000.5,y:64,z:52000.5}; fr.isOnGround=true; run(45);
+  run(10,()=>{fr.location={...fr.location,x:fr.location.x+0.2}});
+  const realNow=Date.now; const skew=2000; Date.now=()=>realNow()+skew;
+  fr.location={...fr.location,x:fr.location.x+28}; run(1);
+  run(10,()=>{fr.location={...fr.location,x:fr.location.x+0.2}});
+  expect(!failed("FrozenServer"), "a server freeze (one 2 s tick): 28 blocks of catch-up isn't blink or speed");
+  run(10); fr.location={...fr.location,x:fr.location.x+25}; run(2);
+  expect(logs.some(l=>l.includes("FrozenServer failed fly (blink")), "…and blink is caught again once the server runs normally");
+  Date.now=realNow; leave(fr);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

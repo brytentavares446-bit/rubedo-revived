@@ -539,7 +539,7 @@ function check(player) {
     s.last = undefined;
     return;
   }
-  if (!s.last || s.lastDim !== dim.id || now < s.ignoreUntil) {
+  if (!s.last || s.lastDim !== dim.id || now < s.ignoreUntil || now <= freezeUntil) {
     reset(s, loc, dim.id, now);
     if (player.isOnGround) s.safe = { x: loc.x, y: loc.y, z: loc.z, dim: dim.id };
     return;
@@ -860,7 +860,19 @@ function check(player) {
   }
 }
 
+// Server freezes: when a server tick takes much longer than 50 ms (a clear
+// lag command, a big save, the server "running slowly"), players keep moving
+// on their own screens and it all arrives in one tick, like a teleport. Skip
+// the movement checks for that tick and a few after, so it isn't blink or speed.
+const FREEZE_MS = 150;
+const FREEZE_GRACE = 3;
+let lastTickMs = 0;
+let freezeUntil = -1;
+
 system.runInterval(() => {
+  const ms = Date.now();
+  if (lastTickMs && ms - lastTickMs > FREEZE_MS) freezeUntil = system.currentTick + FREEZE_GRACE;
+  lastTickMs = ms;
   trackPearls();
   for (const player of world.getPlayers()) {
     try {

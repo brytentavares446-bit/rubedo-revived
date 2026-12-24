@@ -155,6 +155,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   * Joining a world whose Rubedo data was new (nobody is Owner yet) with your old **Owner**
     tag said *"Ownership was handed over while you were away"* and made you Co-Owner.
     That only happens now when someone else really is Owner.
+  * **Server freezes** (a clear-lag command, the server "running slowly"): everyone's movement
+    arrived in one tick after the freeze, which was flagged as *blink* and *speed* for several
+    players at once. The tick after a freeze is skipped now.
   * **Command block jails** that teleport a player to the same spot **every tick** held
     them still in the air, which was flagged as *"hovering without moving"*. Add
     `tag @p add rubedo:tp` before the `tp` (same as for long teleports): while it's held
