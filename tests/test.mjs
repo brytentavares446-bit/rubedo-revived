@@ -2748,4 +2748,19 @@ if (!BETA_MODE) {
   expect(!failed("HopOff"), "B-hop and V-hop can be turned off (Nerd Settings → General)");
   for(const p of [lh,bh,ch,vh,hh,off]) leave(p);
 }
+// ── Owner tag on join: "handed over" only when someone else is Owner
+{
+  const { db_settings } = await import("../scripts/core/db.js");
+  const { OWNER_TAG, CO_OWNER_TAG } = await import("../scripts/config.js");
+  const saved=db_settings.get("roles.owner");
+  const tick=async(n=1)=>{for(let i=0;i<n;i++){system.step(); await new Promise(r=>setImmediate(r));}};
+  db_settings.set("roles.owner", undefined);
+  const fresh=makePlayer("OldOwner"); fresh.addTag(OWNER_TAG); joinFresh(fresh); await tick(2);
+  expect(fresh.hasTag(OWNER_TAG) && !fresh.hasTag(CO_OWNER_TAG) && !fresh.msgs.some(m=>m.includes("handed over")), "nobody is Owner (new Rubedo data): an Owner tag isn't 'handed over' to Co-Owner");
+  db_settings.set("roles.owner", {id:"someone-else",name:"NewOwner"});
+  const stray=makePlayer("StrayOwner"); stray.addTag(OWNER_TAG); joinFresh(stray); await tick(2);
+  expect(!stray.hasTag(OWNER_TAG) && stray.hasTag(CO_OWNER_TAG) && stray.msgs.some(m=>m.includes("handed over")), "someone else is Owner: a stray Owner tag becomes Co-Owner and they're told");
+  db_settings.set("roles.owner", saved);
+  leave(fresh); leave(stray);
+}
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

@@ -145,6 +145,9 @@ From weakest to strongest. You can only punish or change players **below** you.
     (a whole chest taken at once is still caught).
   * **Phase** and **Speed:** being pulled back by the server counted as walking through a
     wall or as speed.
+  * Joining a world whose Rubedo data was new (nobody is Owner yet) with your old **Owner**
+    tag said *"Ownership was handed over while you were away"* and made you Co-Owner.
+    That only happens now when someone else really is Owner.
 * **v2.15.0:** **Ore Alerts** (Rubedo Settings, off by default): staff get a message
   when someone mines a vein of a tracked ore (*"Steve mined 4 Diamond Ore at 120, -58,
   340"*), one alert per vein, a mild *"might want to check on them"* at 30–49 of one ore

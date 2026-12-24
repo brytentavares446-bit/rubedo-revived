@@ -208,12 +208,15 @@ export function roleCounts() {
   return out;
 }
 
-// Tidy up on join: a stray Owner tag (ownership was handed over while they
-// were offline) becomes Co-Owner; a deleted custom role's tag is removed.
+// Tidy up on join: a stray Owner tag (ownership was handed over to someone
+// else while they were offline) becomes Co-Owner; a deleted custom role's tag
+// is removed. With nobody as Owner (the world's Rubedo data is new), nothing
+// was handed over: their tag is left alone.
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   if (!initialSpawn) return;
   system.run(() => {
-    if (player.hasTag(OWNER_TAG) && ownerRecord()?.id !== player.id) {
+    const owner = ownerRecord();
+    if (player.hasTag(OWNER_TAG) && owner && owner.id !== player.id) {
       player.removeTag(OWNER_TAG);
       player.addTag(ADMIN_TAG);
       player.addTag(CO_OWNER_TAG);
