@@ -1001,6 +1001,19 @@ world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
   if (itemStack.typeId === "minecraft:ender_pearl") s.lastPearl = system.currentTick;
   if (itemStack.typeId === "minecraft:wind_charge" || itemStack.typeId === "minecraft:firework_rocket") s.lastLaunch = system.currentTick;
 });
+// A spear with Lunge throws the player forward on every jab: like a short
+// launch (1.5 s, not the 4 s of a wind charge). Plain spears don't.
+world.afterEvents.playerSwingStart?.subscribe(({ player, heldItemStack }) => {
+  if (!heldItemStack?.typeId.endsWith("_spear")) return;
+  let lunge = false;
+  try {
+    const e = /** @type {any} */ (heldItemStack.getComponent("minecraft:enchantable"))?.getEnchantments() ?? [];
+    lunge = e.some((/** @type {any} */ x) => String(x.type?.id ?? x.type).replace("minecraft:", "") === "lunge");
+  } catch {}
+  if (!lunge) return;
+  const s = getState(player);
+  s.lastLaunch = Math.max(s.lastLaunch, system.currentTick - 50); // launches last 80 ticks: 30 left
+});
 // A mace smash cancels the attacker's fall damage: their fall starts over
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity }) => {
   if (damagingEntity?.typeId !== "minecraft:player") return;

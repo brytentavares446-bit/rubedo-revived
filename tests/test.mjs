@@ -2818,4 +2818,18 @@ if (!BETA_MODE) {
   expect(logs.some(l=>l.includes("FrozenServer failed fly (blink")), "…and blink is caught again once the server runs normally");
   Date.now=realNow; leave(fr);
 }
+// ── Lunge spear: each jab throws the player forward
+{ const { ItemStack: IS, world: W2 } = await import("@minecraft/server");
+  const failed=(n)=>logs.some(l=>l.includes(n+" failed speed"));
+  const lg=makePlayer("Lunger"); join(lg); lg.location={x:53000.5,y:64,z:53000.5}; lg.isOnGround=true; run(45);
+  const spear=new IS("minecraft:iron_spear"); spear.ench=[{type:{id:"lunge",maxLevel:3},level:3}];
+  for(let j=0;j<3;j++){ W2.afterEvents.playerSwingStart.fire({player:lg,heldItemStack:spear,swingSource:"Attack"}); run(8,()=>{lg.location={...lg.location,x:lg.location.x+1.0}}); run(4); }
+  expect(!failed("Lunger"), "a jab with a Lunge spear throws them forward: not speed");
+  const plain=makePlayer("PlainSpear"); join(plain); plain.location={x:53500.5,y:64,z:53500.5}; plain.isOnGround=true; run(45);
+  for(let j=0;j<3;j++){ W2.afterEvents.playerSwingStart.fire({player:plain,heldItemStack:new IS("minecraft:iron_spear"),swingSource:"Attack"}); run(8,()=>{plain.location={...plain.location,x:plain.location.x+1.0}}); run(4); }
+  expect(failed("PlainSpear"), "…a spear without Lunge doesn't excuse speed");
+  run(40); W2.afterEvents.playerSwingStart.fire({player:lg,heldItemStack:spear,swingSource:"Attack"}); run(40);
+  run(20,()=>{lg.location={...lg.location,x:lg.location.x+1.0}});
+  expect(failed("Lunger"), "…and it only lasts 1.5 s after the jab");
+  leave(lg); leave(plain); }
 W(logs.filter(l=>/Bob failed|Miner failed/.test(l)).slice(0,4).join("\n")); W(ok?"\nALL PASSED":"\nSOME FAILED");

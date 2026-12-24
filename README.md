@@ -155,6 +155,9 @@ From weakest to strongest. You can only punish or change players **below** you.
   * Joining a world whose Rubedo data was new (nobody is Owner yet) with your old **Owner**
     tag said *"Ownership was handed over while you were away"* and made you Co-Owner.
     That only happens now when someone else really is Owner.
+  * **Lunge spears**: every jab with a Lunge spear throws the player forward, which was
+    flagged as *speed*. It's skipped like a wind charge now (for 1.5 seconds after the jab).
+    Spears without Lunge don't count.
   * **Server freezes** (a clear-lag command, the server "running slowly"): everyone's movement
     arrived in one tick after the freeze, which was flagged as *blink* and *speed* for several
     players at once. The tick after a freeze is skipped now.
