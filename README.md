@@ -173,6 +173,11 @@ From weakest to strongest. You can only punish or change players **below** you.
     as *Phase* (walked through stone), Rubedo pulled them out, the command block put them
     back, and it flagged again and again. Ending up inside a block isn't walking through it
     now: only coming out the other side is (walking around inside it is still noclip).
+  * **Fast mining on a generator** (a netherite pickaxe with a Haste event, the block coming
+    straight back): a block every tick is about 50 ms apart, which *Nuker* flagged as
+    under 70 ms, and 20 blocks a second went over its limit of 10. Nuker now only flags
+    blocks broken in the **same tick** (that's what a nuker does), and the blocks-a-second
+    limit goes up with how fast the block can be mined.
   * **False-flag check of every module.** Things real players do that were flagged:
     * **Speed:** sprint-jumping in a **2-high tunnel** (you jump again sooner, so it's
       faster than open ground), **Soul Speed** boots on soul sand or soul soil, the speed you

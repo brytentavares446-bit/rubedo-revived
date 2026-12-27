@@ -195,7 +195,7 @@ function fastBreak(ev) {
   return false;
 }
 
-/** @type {Map<string, number>} */
+/** @type {Map<string, {ms: number, tick: number}>} */
 const lastBreak = new Map();
 /** @type {Map<string, number[]>} */
 const breaksPerSecond = new Map();
@@ -322,19 +322,27 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 
   // Nuker 2: too many blocks too fast. Blocks they can legitimately mine
   // instantly (Efficiency V + Haste II on stone) don't count.
-  if (breakTicks(player, block, ev.itemStack ?? heldItem(player)) === 0) return;
+  const need = breakTicks(player, block, ev.itemStack ?? heldItem(player));
+  if (need === 0) return;
   const now = Date.now();
-  const old = lastBreak.get(player.id) ?? 0;
-  lastBreak.set(player.id, now);
-
   const tick = system.currentTick;
+  const old = lastBreak.get(player.id) ?? { ms: 0, tick: -1 };
+  lastBreak.set(player.id, { ms: now, tick });
+
   const recent = (breaksPerSecond.get(player.id) ?? []).filter((t) => tick - t < 20);
   recent.push(tick);
   breaksPerSecond.set(player.id, recent);
 
-  if (now - old < LIVE.impossibleBreakTime || recent.length > NUKER.maxPerSecond) {
+  // A nuker breaks many blocks in the same tick. A fast pickaxe (Haste, a
+  // generator that puts the block straight back) can break one every tick,
+  // about 50 ms apart: that's fine. The blocks-a-second limit goes up with
+  // how fast this block can be mined (up to one a tick; a block worked out
+  // to take 2 ticks can really go in 1, so a tick is taken off).
+  const sameTick = tick === old.tick && now - old.ms < LIVE.impossibleBreakTime;
+  const perSecond = Math.max(NUKER.maxPerSecond, need === undefined ? 21 : Math.ceil(20 / Math.max(1, need - 1)) + 1);
+  if (sameTick || recent.length > perSecond) {
     ev.cancel = true;
-    flag(player, "nuker", now - old < LIVE.impossibleBreakTime ? `${now - old}ms between breaks` : `${recent.length} blocks in 1 second (max ${NUKER.maxPerSecond})`, 0.5);
+    flag(player, "nuker", sameTick ? `${now - old.ms}ms between breaks` : `${recent.length} blocks in 1 second (max ${perSecond})`, 0.5);
   }
 });
 

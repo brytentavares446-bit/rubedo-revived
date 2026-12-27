@@ -2001,6 +2001,12 @@ if (!BETA_MODE) {
   const dp=new ItemStack("minecraft:diamond_pickaxe"); dp.ench.push({type:{id:"efficiency"},level:5});
   let imc=0; for(let i=0;i<12;i++){ const bb=blk("stone",27070+(i%3)); im.view={x:0,y:-1,z:0}; im.location={x:27070.5+(i%3),y:64,z:27000.5}; if(brk(im,bb,dp).cancel) imc++; run(1); }
   expect(imc===0 && !logs.some(l=>l.includes("InstaMiner failed")), "legit insta-mining (Efficiency V + Haste II on stone) isn't nuker or fast break");
+  // a cobblestone generator: Efficiency V netherite + a Haste I event mines the block every tick as it comes back
+  { const gm=makePlayer("GenMiner"); join(gm); gm.location={x:27100.5,y:64,z:27000.5}; gm.view={x:0,y:-1,z:0}; gm.effects.haste={amplifier:0,duration:99999}; run(2);
+    const np=new ItemStack("minecraft:netherite_pickaxe"); np.ench.push({type:{id:"efficiency"},level:5}); gm.inv[0]=np; gm.selectedSlotIndex=0;
+    let gc=0; for(let i=0;i<30;i++){ const b={typeId:"minecraft:stone",location:{x:27100,y:63,z:27000},getTags:()=>PICK}; if(i===0) world.afterEvents.entityHitBlock.fire({damagingEntity:gm,hitBlock:b}); run(1); if(world.beforeEvents.playerBreakBlock.fire({player:gm,block:b,itemStack:np,dimension:gm.dimension,cancel:false}).cancel) gc++; }
+    expect(gc===0 && !logs.some(l=>l.includes("GenMiner failed")), "a fast pickaxe + Haste on a generator (a block every tick, about 50ms apart, 20 a second) isn't nuker");
+    leave(gm); }
   for(const p of [hd,hl,nl,im]) leave(p);
   // staff are never checked
   b=blk("stone",27030); hit(staff,b); ev=brk(staff,b,wood);
